@@ -7,6 +7,8 @@
 //!                                press/release events) is AUTODETECTED
 //!                                via the CSI ? u / DA handshake;
 //!                                --kitty forces it on, --no-kitty off.
+//!   smb --classic                use the original v0.1.0 player sprite
+//!     (alias: --player original|current)  works with --shot etc. too
 //!   smb --shot N out.png [x]     headless: demo-bot plays N frames,
 //!                                screenshot (optional spawn x in px)
 //!   smb --title-shot N out.png   headless: title screen at frame N
@@ -40,14 +42,32 @@ pub fn main() !void {
     const args = try std.process.argsAlloc(allocator);
     defer std.process.argsFree(allocator, args);
 
+    // Player sprite style — scanned up front so it applies to every mode
+    // (interactive + all headless screenshot modes). `--classic` /
+    // `--player original` -> original v0.1.0 sprite; default -> current.
+    for (args, 0..) |a, ai| {
+        if (std.mem.eql(u8, a, "--classic")) cfg.player_classic = true;
+        if (std.mem.eql(u8, a, "--player") and ai + 1 < args.len) {
+            const v = args[ai + 1];
+            if (std.mem.eql(u8, v, "original") or std.mem.eql(u8, v, "orig") or
+                std.mem.eql(u8, v, "classic"))
+            {
+                cfg.player_classic = true;
+            } else if (std.mem.eql(u8, v, "current") or std.mem.eql(u8, v, "new")) {
+                cfg.player_classic = false;
+            }
+        }
+    }
+
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--shot")) {
         if (args.len < 4) {
             std.debug.print("usage: smb --shot <frames> <out.png> [x]\n", .{});
             return;
         }
         const frames = try std.fmt.parseInt(u32, args[2], 10);
+        // optional spawn x; tolerate a trailing flag (e.g. --classic) here
         const start_x: ?i32 = if (args.len >= 5)
-            try std.fmt.parseInt(i32, args[4], 10)
+            (std.fmt.parseInt(i32, args[4], 10) catch null)
         else
             null;
         try runHeadless(allocator, frames, args[3], false, start_x, false, 0);
@@ -109,7 +129,7 @@ pub fn main() !void {
             return;
         }
         const lvl_idx: usize = if (args.len >= 4)
-            try std.fmt.parseInt(usize, args[3], 10)
+            (std.fmt.parseInt(usize, args[3], 10) catch 0)
         else
             0;
         try renderMap(allocator, args[2], lvl_idx);

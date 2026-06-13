@@ -86,6 +86,7 @@ pub const PLAYER_DARK = v3(0.03, 0.30, 0.40);
 pub const PLAYER_TRAIL = v3(0.020, 0.140, 0.170);
 pub const PLAYER_LED = v3(1.00, 0.22, 0.30); // red LED — contrasts the cyan
 pub const PLAYER_ARC = v3(0.85, 0.95, 1.00); // orbiting energy arc
+pub const PLAYER_GLOW = v3(0.05, 0.27, 0.34); // cyan bloom halo (cf. ENEMY_GLOW)
 
 // ------------------------------------------------------------ hostiles
 pub const ENEMY_BODY = v3(0.95, 0.52, 0.08);

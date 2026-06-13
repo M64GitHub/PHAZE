@@ -6,6 +6,9 @@ const std = @import("std");
 // ---------------------------------------------------------------- view
 /// Viewport width adapts to the terminal at startup (handled in main).
 pub var view_w: i32 = 150; // logical pixels (terminal columns)
+/// Player sprite style: false = current humanoid, true = original v0.1.0.
+/// Set once from the cmdline (`--player original` / `--classic`).
+pub var player_classic: bool = false;
 pub const MIN_VIEW_W: i32 = 110;
 pub const MAX_VIEW_W: i32 = 160;
 pub const VIEW_H: i32 = 74; // logical pixel rows (37 terminal lines)

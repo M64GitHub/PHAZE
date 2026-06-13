@@ -220,6 +220,108 @@ pub const Player = struct {
         god: bool,
         t: f32,
     ) void {
+        if (cfg.player_classic) {
+            self.renderClassic(f, cam, god);
+            return;
+        }
+
+        const sx = cam.sx(self.pxX());
+        const sy = cam.sy(self.pxY());
+
+        // invulnerability blink (still faintly visible)
+        const blink = self.invuln > 0 and (self.invuln / 4) % 2 == 1;
+        const dim: f32 = if (blink) 0.35 else 1.0;
+
+        const spd = @abs(@as(f32, @floatFromInt(self.vx))) /
+            @as(f32, @floatFromInt(cfg.SUB));
+
+        const right = self.facing > 0;
+        const bodyc = pal.PLAYER_BODY.scale(dim);
+        const dark = pal.PLAYER_DARK.scale(dim);
+        const core = pal.PLAYER_CORE.scale(dim);
+
+        // ---- soft glow halo: a blurred bloom hugging the figure. This is the
+        // "antialiasing" — the hostiles read as smooth for exactly this reason.
+        // It trails a little while moving and settles into a stable aura when
+        // still. A dimmer velocity trail rides behind it.
+        f.grect(sx - 1, sy - 2, 6, 11, pal.PLAYER_GLOW.scale((0.42 + spd * 0.12) * dim));
+        f.grect(sx, sy, cfg.P_W, cfg.P_H, pal.PLAYER_TRAIL.scale((0.28 + spd * 0.45) * dim));
+        if (god) f.grect(sx - 1, sy - 2, 6, 11, pal.WHITE.scale(0.05));
+
+        // HUMANOID — head, neck, torso, legs. Head is the SAME width as the
+        // body (4px); it reads distinct via a narrow neck pinch and a bright
+        // animated VISOR, not by shrinking. No arm — facing is shown by the
+        // visor "eye" leaning forward. Detail is carried by the glow + motion.
+        const moving = self.on_ground and spd > 0.25;
+        const step = @mod(@as(i32, @intFromFloat(@floor(self.run_anim / 4.0))), 2);
+
+        const edge = bodyc.lerp(dark, 0.45); // side columns -> rounded volume
+
+        // ---- HEAD: dim crown, bright VISOR band. Column shading throughout
+        // gives left-right volume and fights the horizontal scanline banding.
+        f.hline(sx, sy - 1, 4, edge.scale(0.8)); // rounded crown
+        const vis = 0.6 + 0.4 * @sin(t * 4.5);
+        const visc = bodyc.lerp(core, 0.35);
+        f.px(sx, sy, edge);
+        f.px(sx + 1, sy, visc);
+        f.px(sx + 2, sy, visc);
+        f.px(sx + 3, sy, edge);
+        // bright "eye" pair on the facing side, with a glow bloom
+        const ex = if (right) sx + 2 else sx;
+        const eyec = core.scale(0.72 + 0.28 * vis);
+        f.px(ex, sy, eyec);
+        f.px(ex + 1, sy, eyec);
+        f.gpx(ex, sy, pal.PLAYER_CORE.scale(vis * 0.55 * dim));
+        f.gpx(ex + 1, sy, pal.PLAYER_CORE.scale(vis * 0.55 * dim));
+        // neck (2px, recessed) so the head sits on shoulders
+        f.px(sx + 1, sy + 1, dark);
+        f.px(sx + 2, sy + 1, dark);
+
+        // ---- TORSO: vertical volume shading (bright core columns, dark sides)
+        // + a pulsing chest glint, dark waist.
+        f.vline(sx, sy + 2, 3, edge);
+        f.vline(sx + 1, sy + 2, 3, bodyc);
+        f.vline(sx + 2, sy + 2, 3, bodyc);
+        f.vline(sx + 3, sy + 2, 3, edge);
+        f.hline(sx, sy + 5, 4, dark); // waist
+        const cpulse = 0.5 + 0.5 * @sin(t * 3.0);
+        const ccx = sx + (if (right) @as(i32, 2) else 1);
+        f.px(ccx, sy + 3, core.scale(0.45 + 0.55 * cpulse));
+        f.gpx(ccx, sy + 3, pal.PLAYER_CORE.scale(0.22 * cpulse * dim));
+
+        // ---- LEGS: 2-frame run cycle moving, planted stance idle, tucked airborne.
+        if (!self.on_ground) {
+            f.px(sx + 1, sy + 6, bodyc);
+            f.px(sx + 2, sy + 6, bodyc);
+            f.px(sx + 1, sy + 7, dark);
+            f.px(sx + 2, sy + 7, dark);
+        } else if (moving) {
+            if (step == 0) {
+                f.px(sx, sy + 6, bodyc); // planted left leg
+                f.px(sx, sy + 7, dark);
+                f.px(sx + 2, sy + 6, bodyc); // right leg swinging toward center
+            } else {
+                f.px(sx + 3, sy + 6, bodyc); // planted right leg
+                f.px(sx + 3, sy + 7, dark);
+                f.px(sx + 1, sy + 6, bodyc); // left leg swinging toward center
+            }
+        } else {
+            f.px(sx, sy + 6, bodyc); // idle: both legs down
+            f.px(sx, sy + 7, dark);
+            f.px(sx + 3, sy + 6, bodyc);
+            f.px(sx + 3, sy + 7, dark);
+        }
+    }
+
+    /// Original v0.1.0 sprite — a 2px head, torso with a back-edge shadow +
+    /// energy core line, tuck/spread jump legs and a 2-frame run cycle.
+    /// Selectable with `--classic` / `--player original`.
+    fn renderClassic(
+        self: *const Player,
+        f: *gfx.Frame,
+        cam: *const camera.Camera,
+        god: bool,
+    ) void {
         const sx = cam.sx(self.pxX());
         const sy = cam.sy(self.pxY());
 
@@ -240,52 +342,51 @@ pub const Player = struct {
         );
         if (god) f.grect(sx - 1, sy - 1, 6, 10, pal.WHITE.scale(0.05));
 
-        // DROID — two rectangles (head hovering above body) kept alive by a
-        // pulsing vertical energy spine, a facing arm, a breathing head gap,
-        // a red LED, and an occasional horizontal energy spark that sweeps
-        // across the body (toward the back).
-        const right = self.facing > 0;
-        const bodyc = pal.PLAYER_BODY.scale(dim);
+        const body = pal.PLAYER_BODY.scale(dim);
         const dark = pal.PLAYER_DARK.scale(dim);
         const core = pal.PLAYER_CORE.scale(dim);
 
-        // head bobs, varying its distance from the body (gap 0..2)
-        const hb: i32 = @intFromFloat(@round(@sin(t * 1.8)));
-        const hy = sy + hb;
+        // head
+        f.rect(sx + 1, sy, 2, 2, body.scale(1.1));
+        f.px(sx + (if (self.facing > 0) @as(i32, 2) else 1), sy + 1, core);
 
-        // body rectangle (4x4), darker chassis bottom
-        f.rect(sx, sy + 3, 4, 4, bodyc);
-        f.hline(sx, sy + 6, 4, dark);
+        // torso with energy core line
+        f.rect(sx, sy + 2, 4, 4, body);
+        f.vline(sx + (if (self.facing > 0) @as(i32, 0) else 3), sy + 2, 4, dark);
+        f.vline(
+            sx + (if (self.facing > 0) @as(i32, 2) else 1),
+            sy + 2,
+            3,
+            core.scale(0.85),
+        );
 
-        // vertical energy spine — pulses, and breaks up the flat banding
-        const spine = 0.5 + 0.5 * @sin(t * 4.0);
-        const spx = sx + (if (right) @as(i32, 2) else 1);
-        f.vline(spx, sy + 3, 4, core.scale(0.45 + 0.55 * spine));
-
-        // arm on the facing side (a small gun nub, overhangs cosmetically)
-        const armx = if (right) sx + 4 else sx - 1;
-        f.px(armx, sy + 4, bodyc);
-        f.px(armx, sy + 5, dark);
-
-        // head rectangle (2x2)
-        f.rect(sx + 1, hy, 2, 2, bodyc);
-
-        // red LED on the facing side of the head, pulsing
-        const led = 0.5 + 0.5 * @sin(t * 6.0);
-        const lx = sx + (if (right) @as(i32, 2) else 1);
-        f.px(lx, hy, pal.PLAYER_LED.scale((0.55 + 0.45 * led) * dim));
-        f.gpx(lx, hy, pal.PLAYER_LED.scale(led * 0.7 * dim));
-
-        // occasional horizontal energy spark sweeping across (not always on)
-        const period: f32 = 2.4;
-        const ph = @mod(t + @as(f32, @floatFromInt(self.pxX())) * 0.013, period);
-        if (ph < 0.34) {
-            const p = ph / 0.34; // 0..1
-            // facing right -> sweep right->left; facing left -> left->right
-            const frac = if (right) 1.0 - p else p;
-            const skx = sx + @as(i32, @intFromFloat(frac * 3.0));
-            f.vline(skx, sy + 3, 4, pal.PLAYER_ARC.scale(dim));
-            f.gvline(skx, sy + 2, 5, pal.PLAYER_BODY.scale(0.9 * dim));
+        // legs
+        if (!self.on_ground) {
+            if (self.vy < 0) {
+                // rising: legs tucked
+                f.px(sx + 1, sy + 6, dark);
+                f.px(sx + 2, sy + 6, dark);
+                f.px(sx + 1, sy + 7, body);
+                f.px(sx + 2, sy + 7, body);
+            } else {
+                // falling: legs spread
+                f.px(sx, sy + 6, dark);
+                f.px(sx + 3, sy + 6, dark);
+                f.px(sx, sy + 7, body);
+                f.px(sx + 3, sy + 7, body);
+            }
+        } else if (spd > 0.15) {
+            const phase = @mod(@as(i32, @intFromFloat(self.run_anim)), 2);
+            if (phase == 0) {
+                f.vline(sx, sy + 6, 2, body);
+                f.vline(sx + 3, sy + 6, 2, body);
+            } else {
+                f.vline(sx + 1, sy + 6, 2, body);
+                f.vline(sx + 2, sy + 6, 2, body);
+            }
+        } else {
+            f.vline(sx + 1, sy + 6, 2, body);
+            f.vline(sx + 2, sy + 6, 2, body);
         }
     }
 };
