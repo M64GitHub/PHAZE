@@ -8,6 +8,12 @@ pub fn build(b: *std.Build) void {
         "optimization mode (default: ReleaseFast)",
     ) orelse .ReleaseFast;
 
+    const enable_audio = b.option(
+        bool,
+        "audio",
+        "build with miniaudio sound (default: true)",
+    ) orelse true;
+
     const dep_movy = b.dependency("movy", .{});
     const mod_movy = dep_movy.module("movy");
 
@@ -18,11 +24,36 @@ pub fn build(b: *std.Build) void {
     });
     exe_mod.addImport("movy", mod_movy);
 
+    // build_options.audio drives comptime compile-out of the audio module
+    const opts = b.addOptions();
+    opts.addOption(bool, "audio", enable_audio);
+    exe_mod.addOptions("build_options", opts);
+
     const exe = b.addExecutable(.{
         .name = "smb",
         .root_module = exe_mod,
     });
     exe.linkLibC();
+
+    if (enable_audio) {
+        exe_mod.addIncludePath(b.path("vendor/miniaudio"));
+        exe_mod.addIncludePath(b.path("src/audio"));
+        exe_mod.addCSourceFile(.{
+            .file = b.path("src/audio/ma_shim.c"),
+            .flags = &.{"-std=c99"},
+        });
+        if (target.result.os.tag == .macos) {
+            exe.linkFramework("CoreFoundation");
+            exe.linkFramework("CoreAudio");
+            exe.linkFramework("AudioToolbox");
+            exe.linkFramework("AudioUnit");
+        } else if (target.result.os.tag == .linux) {
+            exe.linkSystemLibrary("pthread");
+            exe.linkSystemLibrary("m");
+            exe.linkSystemLibrary("dl");
+        }
+    }
+
     b.installArtifact(exe);
 
     const run_cmd = b.addRunArtifact(exe);

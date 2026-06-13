@@ -3,6 +3,40 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.1.4] — 2026-06-13
+
+### Added
+- **Audio** via miniaudio (single vendored public-domain header): looping
+  MP3 music + a 24-voice WAV SFX mixer, behind a thin C shim
+  (`src/audio/ma_shim.c`). On macOS it's pure CoreAudio — no SDL2, no
+  FFmpeg, no SID, nothing to install. `M` mutes, `--mute` starts silent,
+  `-Daudio=false` compiles audio out entirely (frameworks not linked).
+- **15 procedurally-synthesized SFX** (`src/sfxgen.zig`, `--gen-sfx`):
+  square/saw/noise oscillators + exponential sweeps + AD envelopes,
+  peak-normalized 16-bit mono WAVs. Wired to every game event (fire ×3,
+  jump, land, stomp, hit, explosion ×2, pickups, checkpoint, portal,
+  death, enemy bolt). Per-shot pitch wobble so rapid fire isn't robotic.
+- Kitty autodetection moved into movy as `movy.input.detectKittyKeyboard`
+  (with a unit test); smb now calls the engine version.
+- `--audio-test` dev mode.
+
+### Learned
+12. **Reuse beats re-port — but check the coupling first.** 1st-shot's
+    WAV mixer looked reusable but is welded to reSID (the mixer needs a
+    SID `DumpPlayer` to construct; its callback *is* the SID callback).
+    GR1D's SDL2+FFmpeg path was cleaner but FFmpeg is 4 libs for one MP3.
+    The actual win was a third option already on disk: miniaudio decodes
+    MP3+WAV, mixes, and drives CoreAudio from one header — lighter than
+    both existing stacks. Survey before adopting.
+13. **Synthesized SFX fit synthesized graphics.** The game is abstract
+    neon blocks; chiptune oscillator+noise SFX are "the same material as
+    the visuals" and need zero sourced assets. Validate generated audio
+    headlessly by peak/RMS/duration, not by ear.
+14. **Keep audio a build option + runtime-safe no-op.** `-Daudio=false`
+    comptime-excludes the C import and frameworks; at runtime every
+    play() early-returns until `start()` succeeds, so headless tools and
+    devices-without-audio never crash.
+
 ## [0.1.3] — 2026-06-13
 
 ### Added

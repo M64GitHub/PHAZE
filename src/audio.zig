@@ -1,0 +1,122 @@
+//! Audio manager — miniaudio behind a tiny C shim.
+//!
+//! The whole module is compiled out when built with `-Daudio=false`:
+//! then `enabled` is comptime-false, the C shim is never imported, and
+//! every call is a no-op (so the game stays dependency-free).
+//!
+//! Always safe to call even when audio failed to start (e.g. headless,
+//! no device, or `--mute`): `start()` flips `live`, every play()/music
+//! call early-returns until then.
+
+const std = @import("std");
+const build_options = @import("build_options");
+
+pub const enabled = build_options.audio;
+
+const c = if (enabled) @cImport({
+    @cInclude("ma_shim.h");
+}) else struct {};
+
+pub const Sound = enum {
+    pulse,
+    disc,
+    rail,
+    explosion,
+    explosion_big,
+    jump,
+    land,
+    stomp,
+    cube,
+    cell,
+    checkpoint,
+    portal,
+    death,
+    bolt,
+    hit,
+
+    fn file(self: Sound) [:0]const u8 {
+        return switch (self) {
+            .pulse => "assets/sounds/pulse.wav",
+            .disc => "assets/sounds/disc.wav",
+            .rail => "assets/sounds/rail.wav",
+            .explosion => "assets/sounds/explosion.wav",
+            .explosion_big => "assets/sounds/explosion_big.wav",
+            .jump => "assets/sounds/jump.wav",
+            .land => "assets/sounds/land.wav",
+            .stomp => "assets/sounds/stomp.wav",
+            .cube => "assets/sounds/cube.wav",
+            .cell => "assets/sounds/cell.wav",
+            .checkpoint => "assets/sounds/checkpoint.wav",
+            .portal => "assets/sounds/portal.wav",
+            .death => "assets/sounds/death.wav",
+            .bolt => "assets/sounds/bolt.wav",
+            .hit => "assets/sounds/hit.wav",
+        };
+    }
+
+    fn baseVolume(self: Sound) f32 {
+        return switch (self) {
+            .pulse => 0.35,
+            .bolt => 0.4,
+            .hit => 0.4,
+            .land => 0.45,
+            .jump => 0.5,
+            .disc => 0.55,
+            .stomp => 0.6,
+            .cube => 0.5,
+            .cell => 0.7,
+            .checkpoint => 0.7,
+            .explosion => 0.7,
+            .explosion_big => 0.85,
+            .death => 0.85,
+            .portal => 0.9,
+            .rail => 0.9,
+        };
+    }
+};
+
+pub const Manager = struct {
+    live: bool = false,
+    muted: bool = false,
+    rng: std.Random.DefaultPrng = std.Random.DefaultPrng.init(0x5717),
+
+    /// Bring audio up and (optionally) start music. Safe to call when
+    /// audio is disabled at build time or muted — becomes a no-op.
+    pub fn start(self: *Manager, music_path: ?[:0]const u8) void {
+        if (!enabled) return;
+        if (c.smb_audio_init() != 0) return;
+        self.live = true;
+        c.smb_audio_set_master_volume(0.9);
+        if (music_path) |p| _ = c.smb_audio_music_play(p, 0.55);
+    }
+
+    pub fn deinit(self: *Manager) void {
+        if (!enabled) return;
+        if (self.live) c.smb_audio_uninit();
+        self.live = false;
+    }
+
+    pub fn play(self: *Manager, s: Sound) void {
+        if (!enabled) return;
+        if (!self.live or self.muted) return;
+        // small random pitch wobble so rapid repeats don't sound robotic
+        const r = self.rng.random().float(f32);
+        const pitch = 0.94 + r * 0.12;
+        c.smb_audio_play(s.file().ptr, s.baseVolume(), pitch);
+    }
+
+    /// Same sound, exact pitch (no wobble) — for UI/confirmation blips.
+    pub fn playFlat(self: *Manager, s: Sound) void {
+        if (!enabled) return;
+        if (!self.live or self.muted) return;
+        c.smb_audio_play(s.file().ptr, s.baseVolume(), 1.0);
+    }
+
+    pub fn toggleMute(self: *Manager) void {
+        if (!enabled) return;
+        self.muted = !self.muted;
+        if (self.live) {
+            c.smb_audio_set_master_volume(if (self.muted) 0.0 else 0.9);
+        }
+    }
+};

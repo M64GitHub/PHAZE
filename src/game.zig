@@ -14,6 +14,7 @@ const enemies = @import("enemies.zig");
 const fx = @import("fx.zig");
 const particles = @import("particles.zig");
 const input = @import("input.zig");
+const audio = @import("audio.zig");
 
 pub const GState = enum { playing, dying, level_done, game_over };
 
@@ -26,6 +27,7 @@ pub const Game = struct {
     parts: particles.Particles,
     wpn: weapons.Weapons = .{},
     foes: enemies.Enemies = .{},
+    audio: audio.Manager = .{},
 
     score: u32 = 0,
     lives: u8 = cfg.START_LIVES,
@@ -59,6 +61,7 @@ pub const Game = struct {
     }
 
     pub fn deinit(self: *Game) void {
+        self.audio.deinit();
         self.lvl.deinit();
         self.allocator.destroy(self);
     }
@@ -148,6 +151,7 @@ pub const Game = struct {
                 .pulse => {
                     if (self.wpn.firePulse(pcx, gy, self.plr.facing)) {
                         self.lvl.stampEnergy(pcx, gy, 0.12, 1);
+                        self.audio.play(.pulse);
                     }
                 },
                 .disc => {
@@ -160,6 +164,7 @@ pub const Game = struct {
                             0.8,
                             .spark,
                         );
+                        self.audio.play(.disc);
                     }
                 },
                 .rail => self.fireRail(),
@@ -179,10 +184,12 @@ pub const Game = struct {
                 0.7,
                 .spark,
             );
+            self.audio.play(.jump);
         }
         if (ev.landed > 0) {
             const impact = std.math.clamp(ev.landed * 0.30, 0.15, 0.95);
             self.lvl.stampEnergy(pcx, self.plr.feetY() + 2, impact, 2);
+            if (ev.landed > 0.8) self.audio.play(.land);
             if (ev.landed > 1.7) {
                 self.fxs.addRing(
                     @floatFromInt(pcx),
@@ -200,7 +207,8 @@ pub const Game = struct {
         self.wpn.update(self.deps(), pcx, pcy);
 
         // enemies think & act
-        self.foes.update(self.lvl, &self.wpn, &self.cam, pcx, pcy);
+        const volleys = self.foes.update(self.lvl, &self.wpn, &self.cam, pcx, pcy);
+        if (volleys > 0) self.audio.play(.bolt);
 
         // player shots vs enemies
         for (&self.wpn.projs) |*p| {
@@ -261,6 +269,7 @@ pub const Game = struct {
                 self.cam.addTrauma(0.16);
                 self.fxs.stop(cfg.HITSTOP_STOMP);
                 self.lvl.stampEnergy(e.centerX(), e.pxY() + 4, 0.45, 1);
+                self.audio.play(.stomp);
                 self.damageEnemy(e, 2);
             } else if (!self.god and self.plr.invuln == 0) {
                 self.killPlayer();
@@ -319,6 +328,7 @@ pub const Game = struct {
                     self.parts.burst(fx_x, fx_y, 6, pal.CUBE, 0.9, .spark);
                     self.fxs.addRing(fx_x, fx_y, pal.RIBBON_GLOW, 0.9, 12);
                     self.lvl.stampEnergy(pk.x, pk.y, 0.35, 1);
+                    self.audio.play(.cube);
                 },
                 .cell => {
                     if (self.cells < cfg.RAIL_CELLS_MAX) self.cells += 1;
@@ -326,6 +336,7 @@ pub const Game = struct {
                     self.fxs.addRing(fx_x, fx_y, pal.CELL.scale(0.8), 1.4, 22);
                     self.addFlash(0.12, pal.CELL);
                     self.lvl.pulse(pk.x, pk.y, 0.5);
+                    self.audio.playFlat(.cell);
                 },
             }
         }
@@ -348,6 +359,7 @@ pub const Game = struct {
                 self.lvl.pulse(cx, cy, 0.8);
                 self.addFlash(0.15, pal.PLAYER_CORE);
                 self.lvl.stampEnergy(cx, cy, 1.0, 3);
+                self.audio.playFlat(.checkpoint);
             }
         }
 
@@ -415,6 +427,7 @@ pub const Game = struct {
                 20,
             );
             self.addFlash(0.08, pal.CELL);
+            self.audio.playFlat(.cell);
         }
         if (self.cells >= cfg.RAIL_CELLS_MAX) {
             // bank at most one pending cell while full
@@ -441,11 +454,15 @@ pub const Game = struct {
         if (self.wpn.rail_cd > 0) return;
         if (self.cells == 0) {
             // out of cells: blink the cell slots so the player learns
-            if (self.rail_denied == 0) self.rail_denied = 20;
+            if (self.rail_denied == 0) {
+                self.rail_denied = 20;
+                self.audio.play(.hit);
+            }
             return;
         }
         self.cells -= 1;
         self.wpn.rail_cd = 36;
+        self.audio.play(.rail);
 
         const dir = self.plr.facing;
         const gy = self.plr.centerY() - 1;
@@ -520,10 +537,12 @@ pub const Game = struct {
                 .spark,
             );
             self.lvl.stampEnergy(e.centerX(), e.centerY(), 0.25, 1);
+            self.audio.play(.hit);
         }
     }
 
     fn killEnemy(self: *Game, e: *enemies.Enemy) void {
+        const was_turret = e.kind == .turret;
         e.active = false;
         self.score += switch (e.kind) {
             .strider => cfg.SCORE_STRIDER,
@@ -551,6 +570,7 @@ pub const Game = struct {
         self.cam.addTrauma(0.18);
         self.fxs.stop(cfg.HITSTOP_KILL);
         self.addFlash(0.07, pal.ENEMY_CORE);
+        self.audio.play(if (was_turret) .explosion_big else .explosion);
     }
 
     fn killPlayer(self: *Game) void {
@@ -584,6 +604,7 @@ pub const Game = struct {
         self.addFlash(0.5, pal.v3(1.0, 0.5, 0.35));
         self.cam.addTrauma(0.8);
         self.fxs.stop(cfg.HITSTOP_DEATH);
+        self.audio.play(.death);
         // kill any out discs
         for (&self.wpn.projs) |*p| {
             if (p.active and p.kind == .disc) p.active = false;
@@ -615,6 +636,7 @@ pub const Game = struct {
         self.addFlash(0.65, pal.WHITE);
         self.cam.addTrauma(0.35);
         self.score += 1000;
+        self.audio.playFlat(.portal);
     }
 
     fn updateIdle(self: *Game) void {

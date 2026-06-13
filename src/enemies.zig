@@ -105,6 +105,7 @@ pub const Enemies = struct {
         }
     }
 
+    /// Returns the number of turret volleys fired this frame (for SFX).
     pub fn update(
         self: *Enemies,
         lvl: *const level.Level,
@@ -112,9 +113,10 @@ pub const Enemies = struct {
         cam: *const camera.Camera,
         plr_cx: i32,
         plr_cy: i32,
-    ) void {
+    ) u8 {
         const view_min = @as(i32, @intFromFloat(cam.x)) - 40;
         const view_max = @as(i32, @intFromFloat(cam.x)) + cfg.view_w + 40;
+        var volleys: u8 = 0;
 
         for (&self.pool) |*e| {
             if (!e.active) continue;
@@ -127,9 +129,12 @@ pub const Enemies = struct {
             switch (e.kind) {
                 .strider => updateStrider(e, lvl),
                 .drone => updateDrone(e, plr_cx, plr_cy),
-                .turret => updateTurret(e, wpn, plr_cx, plr_cy),
+                .turret => if (updateTurret(e, wpn, plr_cx, plr_cy)) {
+                    volleys +|= 1;
+                },
             }
         }
+        return volleys;
     }
 
     fn updateStrider(e: *Enemy, lvl: *const level.Level) void {
@@ -215,7 +220,8 @@ pub const Enemies = struct {
         wpn: *weapons.Weapons,
         plr_cx: i32,
         plr_cy: i32,
-    ) void {
+    ) bool {
+        var fired = false;
         e.dir = if (plr_cx < e.centerX()) -1 else 1;
         switch (e.state) {
             T_IDLE => {
@@ -248,6 +254,7 @@ pub const Enemies = struct {
                     _ = d;
                     e.state = T_RECOVER;
                     e.t = 0;
+                    fired = true;
                 }
             },
             T_RECOVER => {
@@ -258,6 +265,7 @@ pub const Enemies = struct {
             },
             else => e.state = T_IDLE,
         }
+        return fired;
     }
 
     pub fn draw(

@@ -50,6 +50,7 @@ input.
 | weapon  | `1` `2` `3` or `TAB`  |
 | pause   | `P`                   |
 | restart | `R`                   |
+| mute    | `M`                   |
 | quit    | `ESC` / `Q`           |
 | perf    | `F1` (timing overlay) |
 
@@ -85,6 +86,27 @@ collect data gems, light the mid-level checkpoint, reach the portal.
 
 ![strider](shots/strider.png)
 
+## Audio
+
+Music (an MP3) plus synthesized sound effects, via
+[miniaudio](https://miniaud.io) — a single vendored public-domain header.
+On macOS it uses **CoreAudio**, a system framework, so there is **nothing
+to `brew install`** (no SDL2, no FFmpeg, no SID). `M` mutes in-game,
+`--mute` starts silent, and `-Daudio=false` builds with no audio code and
+no frameworks linked at all (back to fully dependency-free).
+
+All the SFX are **procedurally synthesized** (square/saw/noise + sweeps —
+chiptune textures that match the abstract visuals), generated into
+`assets/sounds/` by:
+
+```sh
+zig-out/bin/smb --gen-sfx            # (re)write the 15 SFX WAVs
+zig-out/bin/smb --audio-test         # init engine, play a few, exit
+```
+
+Music lives in `assets/music/`. To use your own track, drop in an MP3 and
+point `MUSIC_PATH` in `src/main.zig` at it.
+
 ## Dev tools
 
 The game runs headless for development — no tty needed:
@@ -94,6 +116,8 @@ zig-out/bin/smb --bench 1200              # timing (0.08 ms/frame ReleaseFast)
 zig-out/bin/smb --shot 300 out.png        # demo bot plays 300 frames, screenshot
 zig-out/bin/smb --shot 120 out.png 330    # same, spawn at x=330 px
 zig-out/bin/smb --title-shot 220 out.png  # title screen
+zig-out/bin/smb --map out.png             # whole level in one image
+zig-out/bin/smb --gen-sfx                 # regenerate sound effects
 ```
 
 Screenshots are rendered 6x nearest-neighbor from the real framebuffer.
@@ -137,7 +161,6 @@ duration — emulator-controlled), `dr` (terminal frames dropped), `rows`
 
 ## Roadmap
 
-- audio: SID music + sfx via the 1st-shot stack (SDL2 + zigreSID)
 - more transits, a boss made of destructible blocks
 - polarity mechanic (cyan/orange phase switching) as a late-level gimmick
-- kitty keyboard protocol for true key up/down events where supported
+- music ducking / beat-reactive grid pulses

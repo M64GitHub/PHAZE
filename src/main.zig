@@ -28,6 +28,7 @@ const title = @import("title.zig");
 const game_mod = @import("game.zig");
 const termout = @import("termout.zig");
 const gate = @import("gate.zig");
+const sfxgen = @import("sfxgen.zig");
 
 const AppState = enum { title, playing };
 
@@ -59,6 +60,28 @@ pub fn main() !void {
         }
         const frames = try std.fmt.parseInt(u32, args[2], 10);
         try runHeadless(allocator, frames, args[3], false, null, true);
+        return;
+    }
+    if (args.len >= 2 and std.mem.eql(u8, args[1], "--gen-sfx")) {
+        const dir = if (args.len >= 3) args[2] else "assets/sounds";
+        try sfxgen.generateAll(allocator, dir);
+        return;
+    }
+    if (args.len >= 2 and std.mem.eql(u8, args[1], "--audio-test")) {
+        const audio = @import("audio.zig");
+        var mgr = audio.Manager{};
+        mgr.start(MUSIC_PATH);
+        std.debug.print("audio live: {}\n", .{mgr.live});
+        const seq = [_]audio.Sound{
+            .pulse, .disc, .rail, .explosion, .jump,
+            .cube,  .cell, .checkpoint, .portal, .death,
+        };
+        for (seq) |s| {
+            mgr.playFlat(s);
+            std.Thread.sleep(450 * std.time.ns_per_ms);
+        }
+        mgr.deinit();
+        std.debug.print("audio test done\n", .{});
         return;
     }
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--gate-shot")) {
@@ -98,66 +121,16 @@ pub fn main() !void {
     }
 
     var kitty_arg: KittyArg = .auto;
+    var mute = false;
     for (args[1..]) |arg| {
         if (std.mem.eql(u8, arg, "--kitty")) kitty_arg = .on;
         if (std.mem.eql(u8, arg, "--no-kitty")) kitty_arg = .off;
+        if (std.mem.eql(u8, arg, "--mute")) mute = true;
     }
-    try runTerminal(allocator, kitty_arg);
+    try runTerminal(allocator, kitty_arg, mute);
 }
 
 const KittyArg = enum { auto, on, off };
-
-/// Kitty keyboard protocol autodetection (the canonical handshake):
-/// send the flags query `CSI ? u` followed by Primary Device Attributes
-/// `CSI c`. Every terminal answers DA; only kitty-protocol terminals
-/// answer the flags query (CSI ? <flags> u) — and they answer it FIRST.
-/// Must run in raw mode. Consumes the replies so they never reach the
-/// game's input parser.
-fn detectKittyKeyboard() bool {
-    _ = std.posix.write(std.posix.STDOUT_FILENO, "\x1b[?u\x1b[c") catch
-        return false;
-
-    var buf: [256]u8 = undefined;
-    var len: usize = 0;
-    var kitty = false;
-    var waited_ms: u32 = 0;
-
-    while (waited_ms < 300) {
-        var fds = [_]std.posix.pollfd{.{
-            .fd = std.posix.STDIN_FILENO,
-            .events = std.posix.POLL.IN,
-            .revents = 0,
-        }};
-        const ready = std.posix.poll(&fds, 25) catch break;
-        waited_ms += 25;
-        if (ready == 0) continue;
-
-        const n = std.posix.read(std.posix.STDIN_FILENO, buf[len..]) catch
-            break;
-        if (n == 0) continue;
-        len += n;
-
-        // scan complete CSI sequences; ignore anything else (keystrokes)
-        var i: usize = 0;
-        while (i + 1 < len) {
-            if (buf[i] == 0x1b and buf[i + 1] == '[') {
-                var j = i + 2;
-                while (j < len and (buf[j] < 0x40 or buf[j] > 0x7e)) {
-                    j += 1;
-                }
-                if (j >= len) break; // incomplete, wait for more bytes
-                const private = i + 2 < len and buf[i + 2] == '?';
-                if (private and buf[j] == 'u') kitty = true;
-                if (private and buf[j] == 'c') return kitty; // DA = done
-                i = j + 1;
-            } else {
-                i += 1;
-            }
-        }
-        if (len >= buf.len - 8) break; // someone is mashing the keyboard
-    }
-    return kitty;
-}
 
 // ---------------------------------------------------------------- headless
 
@@ -278,7 +251,9 @@ const Tty = struct {
     }
 };
 
-fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg) !void {
+const MUSIC_PATH = "assets/music/Neon-Sub-Subwoofer-2.mp3";
+
+fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !void {
     var terminal_size = try movy.terminal.getSize();
     if (terminal_size.width < gate.GATE_MIN_COLS or
         terminal_size.height < gate.GATE_MIN_ROWS)
@@ -315,7 +290,7 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg) !void {
     const kitty = switch (kitty_arg) {
         .on => true,
         .off => false,
-        .auto => detectKittyKeyboard(),
+        .auto => movy.input.detectKittyKeyboard(300),
     };
     if (kitty) movy.input.enableKittyKeyboard();
     defer if (kitty) movy.input.disableKittyKeyboard();
@@ -355,6 +330,11 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg) !void {
     defer frame.deinit();
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
+
+    // audio: opens the device + starts looping music (no-op if built with
+    // -Daudio=false). --mute starts silent; M toggles at runtime.
+    game.audio.start(MUSIC_PATH);
+    if (mute) game.audio.toggleMute();
 
     // dirty-row encoder + non-blocking writer thread
     const term_out = try termout.TermOut.init(
@@ -405,6 +385,7 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg) !void {
         }
         if (in.quit) break;
         if (in.perf) perf_on = !perf_on;
+        if (in.mute) game.audio.toggleMute();
 
         // ---------------- update
         switch (app) {
