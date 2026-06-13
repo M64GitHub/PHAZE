@@ -71,6 +71,16 @@ instead.
   Cells come from the violet diamond pickups AND from combat: every 12
   collected derez shards charge one cell (progress bar under the cell
   slots, top right). Firing with no cells blinks the slots red.
+- **SEEKER** — homing darts that curve to the nearest target in *any*
+  direction (so they reach airborne enemies and the boss). **Collected**
+  from a glowing pickup in FIREWALL-02. Weapon slot `4`.
+- **ROTO** — a planted sweeping beam (Turrican-style): hold fire to root
+  in place, `←`/`→` aim the beam through the upper arc, a meter drains
+  (~4s) then recharges. You can't move while beaming — pick your moment.
+  **Collected** at the boss arena. Weapon slot `5`.
+
+New weapons start **locked**; grab the animated pickup to unlock (it
+auto-equips). `1`–`5` select, `TAB` cycles unlocked weapons.
 
 Plus the classics: **stomp** orange enemies (not the spiky drones),
 collect data gems, light the mid-level checkpoint, reach the portal.
@@ -102,8 +112,11 @@ next.
   **opposite** phase to it — which is exactly when its bolts are deadly. So
   you flip constantly: same-phase to soak a barrage (and charge rail),
   opposite-phase to unload. At low HP it **splits into two locked cores**,
-  one blue and one red — the duality made literal. Rail is your burst
-  payoff; the arena stocks cells.
+  one blue and one red — the duality made literal. And it **slams into
+  the floor** periodically (telegraph → dive → grounded), sitting exposed
+  and damageable by *any* phase for ~2.5s — your big window to unload rail.
+  Reach it in the air with SEEKER darts (collected in FIREWALL) or the
+  planted ROTO beam (collected here in the arena).
 
 ![boss](shots/boss_dualitycore.png)
 

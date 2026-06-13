@@ -111,6 +111,7 @@ pub const Events = struct {
     morphed: bool = false,
     split: bool = false,
     died: bool = false,
+    slammed: bool = false, // impacted the ground this frame
 };
 
 pub const Boss = struct {
@@ -134,7 +135,16 @@ pub const Boss = struct {
     did_split: bool = false,
     total_max: i32 = 1,
 
+    // slam state (big node)
+    mode: Mode = .hover,
+    mode_t: u32 = 0,
+    slam_t: u32 = 0,
+    exposed: bool = false, // grounded = damageable in ANY phase
+    floor_y: f32 = 0,
+
     prng: std.Random.DefaultPrng = std.Random.DefaultPrng.init(0xB055),
+
+    const Mode = enum { hover, telegraph, dive, grounded, rise };
 
     pub fn spawn(self: *Boss, cx: i32, cy: i32, arena_px_w: i32) void {
         self.* = .{};
@@ -151,6 +161,8 @@ pub const Boss = struct {
         };
         self.total_max = 60;
         self.intro_t = 60;
+        // arena floor top sits ~2 tiles from the bottom of a 14-tall level
+        self.floor_y = @as(f32, @floatFromInt(cfg.PLAY_H - 2 * cfg.TILE)) - 2;
     }
 
     pub fn alive(self: *const Boss) bool {
@@ -191,18 +203,15 @@ pub const Boss = struct {
         self.phase_t += 1;
         for (&self.nodes) |*n| n.hit_flash -|= 1;
 
-        // ---- core phase flip (big node leads; telegraph then swap)
-        const flip_at: u32 = 200;
-        if (self.nodes[0].big and self.nodes[0].alive and
-            self.phase_t >= flip_at)
-        {
-            self.phase_t = 0;
-            self.nodes[0].phase = self.nodes[0].phase.opposite();
-            ev.flipped = true;
-        }
+        const big_active = self.nodes[0].big and self.nodes[0].alive;
 
-        // ---- morph cycle (big node only)
-        if (self.nodes[0].big and self.nodes[0].alive) {
+        // flip + morph only while hovering (not mid-slam)
+        if (big_active and self.mode == .hover) {
+            if (self.phase_t >= 200) {
+                self.phase_t = 0;
+                self.nodes[0].phase = self.nodes[0].phase.opposite();
+                ev.flipped = true;
+            }
             if (self.morphing) {
                 self.morph_t += 1;
                 if (self.morph_t >= 50) {
@@ -213,38 +222,99 @@ pub const Boss = struct {
             } else {
                 self.form_t += 1;
                 const dur: u32 = @intFromFloat(360.0 / self.aggr);
-                if (self.form_t >= dur) {
-                    self.startMorph(parts);
-                }
+                if (self.form_t >= dur) self.startMorph(parts);
             }
         }
 
-        // ---- movement: hover/bob + slow horizontal tracking
+        // ---- slam state machine (big node): hover -> telegraph -> dive ->
+        // grounded (EXPOSED, any-phase vulnerable) -> rise
+        self.exposed = big_active and self.mode == .grounded;
+        if (big_active) {
+            switch (self.mode) {
+                .hover => {
+                    self.slam_t += 1;
+                    const every: u32 =
+                        @intFromFloat(@as(f32, cfg.BOSS_SLAM_EVERY) / self.aggr);
+                    if (!self.morphing and self.slam_t >= every) {
+                        self.mode = .telegraph;
+                        self.mode_t = 0;
+                    }
+                },
+                .telegraph => {
+                    self.mode_t += 1;
+                    if (self.mode_t >= cfg.BOSS_TELEGRAPH) {
+                        self.mode = .dive;
+                        self.mode_t = 0;
+                    }
+                },
+                .dive => {},
+                .grounded => {
+                    self.mode_t += 1;
+                    if (self.mode_t >= cfg.BOSS_GROUNDED) {
+                        self.mode = .rise;
+                        self.mode_t = 0;
+                    }
+                },
+                .rise => {},
+            }
+        }
+
+        // ---- movement
         for (&self.nodes, 0..) |*n, i| {
             if (!n.alive) continue;
             const phase_off = @as(f32, @floatFromInt(i)) * 3.14159;
             const bob = @sin(self.spin * 1.3 + phase_off) * 5.0;
-            const ty = self.home_y + bob;
-            n.cy += (ty - n.cy) * 0.08;
-            // track player x, offset for split cores so they flank
-            const want_dx: f32 = if (n.big) 0 else (if (i == 0) -26 else 26);
-            const tx = std.math.clamp(
-                @as(f32, @floatFromInt(plr_cx)) + want_dx,
-                30,
-                self.arena_w - 30,
-            );
-            const spd: f32 = if (n.big) 0.45 else 0.9;
-            n.cx += std.math.clamp(tx - n.cx, -spd, spd);
+            const pcxf = @as(f32, @floatFromInt(plr_cx));
+
+            if (n.big) {
+                // vertical depends on slam mode
+                switch (self.mode) {
+                    .hover => n.cy += (self.home_y + bob - n.cy) * 0.08,
+                    .telegraph => n.cy += (self.home_y - 7 - n.cy) * 0.2,
+                    .dive => {
+                        n.cy += 4.2;
+                        if (n.cy >= self.floor_y) {
+                            n.cy = self.floor_y;
+                            self.mode = .grounded;
+                            self.mode_t = 0;
+                            ev.slammed = true;
+                        }
+                    },
+                    .grounded => n.cy = self.floor_y,
+                    .rise => {
+                        n.cy -= 2.5;
+                        if (n.cy <= self.home_y) {
+                            n.cy = self.home_y;
+                            self.mode = .hover;
+                            self.slam_t = 0;
+                        }
+                    },
+                }
+                // horizontal: track player while hovering/telegraphing,
+                // lock once committed to the dive
+                if (self.mode == .hover or self.mode == .telegraph) {
+                    const tx = std.math.clamp(pcxf, 30, self.arena_w - 30);
+                    n.cx += std.math.clamp(tx - n.cx, -0.7, 0.7);
+                }
+            } else {
+                // split cores: bob + flank the player
+                n.cy += (self.home_y + 10 + bob - n.cy) * 0.08;
+                const want_dx: f32 = if (i == 0) -26 else 26;
+                const tx = std.math.clamp(pcxf + want_dx, 30, self.arena_w - 30);
+                n.cx += std.math.clamp(tx - n.cx, -0.95, 0.95);
+            }
         }
 
-        // ---- attacks (skip while morphing)
+        // ---- attacks (big node only while hovering; split cores always)
         if (!self.morphing) {
             self.attack_t += 1;
             const interval: u32 = @intFromFloat(64.0 / self.aggr);
             if (self.attack_t >= interval) {
                 self.attack_t = 0;
                 for (&self.nodes) |*n| {
-                    if (n.alive) self.fire(n, wpn, plr_cx, plr_cy, rnd);
+                    if (!n.alive) continue;
+                    if (n.big and self.mode != .hover) continue;
+                    self.fire(n, wpn, plr_cx, plr_cy, rnd);
                 }
             }
         }
@@ -376,8 +446,9 @@ pub const Boss = struct {
     }
 
     /// Is this node currently damageable by a player of the given phase?
-    fn vulnerable(n: *const Node, player_phase: cfg.Phase) bool {
-        return n.alive and player_phase != n.phase;
+    /// During a grounded slam the core is EXPOSED — any phase damages it.
+    fn vulnerable(self: *const Boss, n: *const Node, player_phase: cfg.Phase) bool {
+        return n.alive and (self.exposed or player_phase != n.phase);
     }
 
     /// A shot/beam at (px,py). Applies damage if it lands on a vulnerable
@@ -396,7 +467,7 @@ pub const Boss = struct {
             const ny: i32 = @intFromFloat(n.cy);
             if (px < nx - n.halfW() or px > nx + n.halfW() or
                 py < ny - n.halfH() or py > ny + n.halfH()) continue;
-            if (!vulnerable(n, player_phase)) return .fizzle;
+            if (!self.vulnerable(n, player_phase)) return .fizzle;
             n.hp -= dmg;
             n.hit_flash = 8;
             if (n.hp <= 0) {
@@ -429,7 +500,7 @@ pub const Boss = struct {
             const ny: i32 = @intFromFloat(n.cy);
             if (y < ny - n.halfH() or y > ny + n.halfH()) continue;
             if (nx + n.halfW() < lo or nx - n.halfW() > hi) continue;
-            if (!vulnerable(n, player_phase)) continue;
+            if (!self.vulnerable(n, player_phase)) continue;
             n.hp -= dmg;
             n.hit_flash = 8;
             if (n.hp <= 0) n.alive = false;
@@ -473,6 +544,19 @@ pub const Boss = struct {
         };
         self.morphing = false;
         return true;
+    }
+
+    /// Is (px,py) inside any live node's body? (beam stop test, no damage)
+    pub fn containsPoint(self: *Boss, px: i32, py: i32) bool {
+        if (!self.active or self.intro_t > 0) return false;
+        for (&self.nodes) |*n| {
+            if (!n.alive) continue;
+            const nx: i32 = @intFromFloat(n.cx);
+            const ny: i32 = @intFromFloat(n.cy);
+            if (px >= nx - n.halfW() and px <= nx + n.halfW() and
+                py >= ny - n.halfH() and py <= ny + n.halfH()) return true;
+        }
+        return false;
     }
 
     /// Does the boss body overlap the player rect (contact damage)?
@@ -522,7 +606,7 @@ pub const Boss = struct {
             smooth(@as(f32, @floatFromInt(self.morph_t)) / 50.0)
         else
             1.0;
-        const vuln = player_phase != n.phase;
+        const vuln = self.exposed or player_phase != n.phase;
         const flash: f32 = if (n.hit_flash > 0) 1.0 else 0.0;
         const cxs = cam.sx(@intFromFloat(n.cx));
         const cys = cam.sy(@intFromFloat(n.cy));

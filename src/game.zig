@@ -38,6 +38,16 @@ pub const Game = struct {
     shard_charge: u32 = 0, // collected shards toward the next rail cell
     rail_denied: u8 = 0, // HUD blink when firing rail with no cells
     cur_weapon: weapons.WeaponKind = .pulse,
+    unlocked: [weapons.WeaponKind.COUNT]bool =
+        .{ true, true, true, false, false },
+    roto_angle: f32 = -1.5708, // beam angle (starts straight up)
+    roto_meter: i32 = cfg.ROTO_METER_MAX,
+    roto_active: bool = false, // planted + beaming this frame
+    roto_hit_t: u32 = 0,
+    roto_x0: i32 = 0, // beam endpoints (world px) for render
+    roto_y0: i32 = 0,
+    roto_x1: i32 = 0,
+    roto_y1: i32 = 0,
     god: bool = false,
 
     state: GState = .playing,
@@ -146,6 +156,8 @@ pub const Game = struct {
         self.shard_charge = 0;
         self.rail_denied = 0;
         self.cur_weapon = .pulse;
+        self.unlocked = .{ true, true, true, false, false };
+        self.roto_meter = cfg.ROTO_METER_MAX;
         self.beginLevel();
     }
 
@@ -172,6 +184,134 @@ pub const Game = struct {
 
     fn deps(self: *Game) weapons.Deps {
         return .{ .lvl = self.lvl, .fxs = &self.fxs, .parts = &self.parts };
+    }
+
+    fn enemyAt(self: *Game, px: i32, py: i32) ?*enemies.Enemy {
+        for (&self.foes.pool) |*e| {
+            if (!e.active) continue;
+            if (px >= e.pxX() and px < e.pxX() + e.w and
+                py >= e.pxY() and py < e.pxY() + e.h) return e;
+        }
+        return null;
+    }
+
+    /// ROTO beam: hitscan ray from (ox,oy) at roto_angle to first
+    /// enemy/boss/solid tile; damages on tick frames. Stores endpoints.
+    fn rotoBeam(self: *Game, ox: i32, oy: i32) void {
+        const dx = @cos(self.roto_angle);
+        const dy = @sin(self.roto_angle);
+        var hitx = ox;
+        var hity = oy;
+        var hit_enemy: ?*enemies.Enemy = null;
+        var hit_boss = false;
+        var len: f32 = 3;
+        const maxlen: f32 = @floatFromInt(cfg.ROTO_LEN);
+        while (len < maxlen) : (len += 2) {
+            const px = ox + @as(i32, @intFromFloat(dx * len));
+            const py = oy + @as(i32, @intFromFloat(dy * len));
+            hitx = px;
+            hity = py;
+            if (self.enemyAt(px, py)) |e| {
+                hit_enemy = e;
+                break;
+            }
+            if (self.boss.active and self.boss.containsPoint(px, py)) {
+                hit_boss = true;
+                break;
+            }
+            if (self.lvl.pointBlocksShot(px, py)) break;
+        }
+        self.roto_x0 = ox;
+        self.roto_y0 = oy;
+        self.roto_x1 = hitx;
+        self.roto_y1 = hity;
+
+        self.roto_hit_t +%= 1;
+        if (self.roto_hit_t % 10 == 0) self.audio.play(.roto);
+        self.lvl.stampEnergy(hitx, hity, 0.16, 1);
+
+        if (self.roto_hit_t % cfg.ROTO_HIT_EVERY == 0) {
+            self.parts.burst(
+                @floatFromInt(hitx),
+                @floatFromInt(hity),
+                3,
+                pal.ROTO,
+                1.0,
+                .spark,
+            );
+            if (hit_enemy) |e| self.damageEnemy(e, 1);
+            if (hit_boss) {
+                const res = self.boss.hitAt(hitx, hity, self.plr.phase, 1);
+                if (res == .hit or res == .killed) {
+                    self.onBossHit(hitx, hity);
+                    if (res == .killed) self.onBossNodeKilled();
+                }
+                self.checkBossSplit();
+            }
+        }
+    }
+
+    fn checkBossSplit(self: *Game) void {
+        if (self.boss.maybeSplit()) {
+            self.fxs.addRing(
+                self.boss.nodes[0].cx,
+                self.boss.nodes[0].cy,
+                pal.WHITE,
+                2.4,
+                30,
+            );
+            self.addFlash(0.6, pal.WHITE);
+            self.cam.addTrauma(0.6);
+            self.fxs.stop(cfg.HITSTOP_RAIL);
+            self.audio.play(.explosion_big);
+        }
+    }
+
+    /// Steer active homing darts toward the nearest target each frame.
+    fn steerSeekers(self: *Game) void {
+        for (&self.wpn.projs) |*p| {
+            if (!p.active or p.kind != .seeker) continue;
+            const sx = p.pxX();
+            const sy = p.pxY();
+            var best_dx: f32 = 0;
+            var best_dy: f32 = 0;
+            var best_d2: f32 = 1e18;
+            var found = false;
+            for (&self.foes.pool) |*e| {
+                if (!e.active) continue;
+                const ddx: f32 = @floatFromInt(e.centerX() - sx);
+                const ddy: f32 = @floatFromInt(e.centerY() - sy);
+                const d2 = ddx * ddx + ddy * ddy;
+                if (d2 < best_d2) {
+                    best_d2 = d2;
+                    best_dx = ddx;
+                    best_dy = ddy;
+                    found = true;
+                }
+            }
+            if (self.boss.active) {
+                for (&self.boss.nodes) |*nd| {
+                    if (!nd.alive) continue;
+                    const ddx: f32 = nd.cx - @as(f32, @floatFromInt(sx));
+                    const ddy: f32 = nd.cy - @as(f32, @floatFromInt(sy));
+                    const d2 = ddx * ddx + ddy * ddy;
+                    if (d2 < best_d2) {
+                        best_d2 = d2;
+                        best_dx = ddx;
+                        best_dy = ddy;
+                        found = true;
+                    }
+                }
+            }
+            if (!found) continue;
+            const d = @max(@sqrt(best_d2), 0.001);
+            const tvx = best_dx / d * @as(f32, @floatFromInt(cfg.SEEKER_SPEED));
+            const tvy = best_dy / d * @as(f32, @floatFromInt(cfg.SEEKER_SPEED));
+            const cur_vx: f32 = @floatFromInt(p.vx);
+            const cur_vy: f32 = @floatFromInt(p.vy);
+            p.vx = @intFromFloat(cur_vx + (tvx - cur_vx) * cfg.SEEKER_TURN);
+            p.vy = @intFromFloat(cur_vy + (tvy - cur_vy) * cfg.SEEKER_TURN);
+        }
     }
 
     fn addFlash(self: *Game, amt: f32, col: pal.V3) void {
@@ -208,13 +348,20 @@ pub const Game = struct {
             return;
         }
 
-        // weapon selection
+        // weapon selection (only unlocked weapons)
         if (in.weapon) |w| {
-            if (w <= 2) self.cur_weapon = @enumFromInt(w);
+            if (w < weapons.WeaponKind.COUNT and self.unlocked[w]) {
+                self.cur_weapon = @enumFromInt(w);
+            }
         }
         if (in.cycle) {
-            self.cur_weapon =
-                @enumFromInt((@intFromEnum(self.cur_weapon) + 1) % 3);
+            var i: usize = @intFromEnum(self.cur_weapon);
+            var n: usize = 0;
+            while (n < weapons.WeaponKind.COUNT) : (n += 1) {
+                i = (i + 1) % weapons.WeaponKind.COUNT;
+                if (self.unlocked[i]) break;
+            }
+            self.cur_weapon = @enumFromInt(i);
         }
 
         // polarity flip
@@ -231,35 +378,57 @@ pub const Game = struct {
         }
         self.lvl.active_phase = self.plr.phase;
 
-        // firing
-        if (in.fireHeld()) {
-            const gy = pcy - 1;
-            switch (self.cur_weapon) {
-                .pulse => {
-                    if (self.wpn.firePulse(pcx, gy, self.plr.facing)) {
-                        self.lvl.stampEnergy(pcx, gy, 0.12, 1);
-                        self.audio.play(.pulse);
-                    }
-                },
-                .disc => {
-                    if (self.wpn.fireDisc(pcx, gy, self.plr.facing)) {
-                        self.parts.burst(
-                            @floatFromInt(pcx),
-                            @floatFromInt(gy),
-                            4,
-                            pal.DISC,
-                            0.8,
-                            .spark,
-                        );
-                        self.audio.play(.disc);
-                    }
-                },
-                .rail => self.fireRail(),
+        // ROTO-BEAM: planted, sweeping; roots the player while held
+        self.roto_active = false;
+        const rooted = self.cur_weapon == .roto and in.fireHeld() and
+            self.plr.on_ground and self.roto_meter > 0;
+        if (rooted) {
+            self.roto_active = true;
+            if (in.leftHeld()) self.roto_angle -= cfg.ROTO_ROT_SPEED;
+            if (in.rightHeld()) self.roto_angle += cfg.ROTO_ROT_SPEED;
+            // upper hemisphere: -pi (left) .. 0 (right), through -pi/2 (up)
+            self.roto_angle = std.math.clamp(self.roto_angle, -std.math.pi, 0);
+            self.roto_meter -= 1;
+            self.rotoBeam(pcx, pcy - 1);
+        } else {
+            if (self.roto_meter < cfg.ROTO_METER_MAX)
+                self.roto_meter += cfg.ROTO_RECHARGE;
+            // firing (discrete weapons)
+            if (in.fireHeld()) {
+                const gy = pcy - 1;
+                switch (self.cur_weapon) {
+                    .pulse => {
+                        if (self.wpn.firePulse(pcx, gy, self.plr.facing)) {
+                            self.lvl.stampEnergy(pcx, gy, 0.12, 1);
+                            self.audio.play(.pulse);
+                        }
+                    },
+                    .disc => {
+                        if (self.wpn.fireDisc(pcx, gy, self.plr.facing)) {
+                            self.parts.burst(
+                                @floatFromInt(pcx),
+                                @floatFromInt(gy),
+                                4,
+                                pal.DISC,
+                                0.8,
+                                .spark,
+                            );
+                            self.audio.play(.disc);
+                        }
+                    },
+                    .rail => self.fireRail(),
+                    .seeker => {
+                        if (self.wpn.fireSeeker(pcx, pcy, self.plr.facing)) {
+                            self.audio.play(.seeker);
+                        }
+                    },
+                    .roto => {}, // not grounded / no meter: nothing
+                }
             }
         }
 
-        // player physics
-        const ev = self.plr.update(in, self.lvl);
+        // player physics (rooted while beaming)
+        const ev = self.plr.update(in, self.lvl, rooted);
 
         if (ev.jumped) {
             self.lvl.stampEnergy(pcx, self.plr.feetY() + 1, 0.30, 1);
@@ -292,6 +461,7 @@ pub const Game = struct {
 
         // projectiles
         self.wpn.update(self.deps(), pcx, pcy);
+        self.steerSeekers();
 
         // enemies think & act
         const volleys = self.foes.update(self.lvl, &self.wpn, &self.cam, pcx, pcy);
@@ -311,6 +481,20 @@ pub const Game = struct {
                 self.audio.play(.flip);
             }
             if (bev.flipped) self.audio.play(.flip);
+            if (bev.slammed) {
+                const c = &self.boss.nodes[0];
+                const ix: i32 = @intFromFloat(c.cx);
+                const iy: i32 = @intFromFloat(c.cy + 13);
+                self.fxs.addRing(c.cx, c.cy + 13, pal.WHITE, 2.6, 26);
+                self.fxs.addRing(c.cx, c.cy + 13, pal.BOSS_EDGE, 1.6, 20);
+                self.parts.burst(c.cx, c.cy + 13, 20, pal.BOSS_EDGE, 2.0, .ember);
+                self.lvl.pulse(ix, iy, 1.3);
+                self.lvl.stampEnergy(ix, iy, 1.2, 3);
+                self.addFlash(0.4, pal.WHITE);
+                self.cam.addTrauma(0.7);
+                self.fxs.stop(cfg.HITSTOP_KILL);
+                self.audio.play(.slam);
+            }
         }
 
         // player shots vs enemies
@@ -329,7 +513,7 @@ pub const Game = struct {
                     e.h,
                 )) continue;
                 switch (p.kind) {
-                    .pulse => {
+                    .pulse, .seeker => {
                         p.active = false;
                         self.damageEnemy(e, 1);
                     },
@@ -431,13 +615,14 @@ pub const Game = struct {
             for (&self.wpn.projs) |*p| {
                 if (!p.active or p.kind == .bolt) continue;
                 const dmg: i32 = if (p.kind == .disc) 2 else 1;
+                const single = p.kind == .pulse or p.kind == .seeker;
                 const res = self.boss.hitAt(p.pxX(), p.pxY(), self.plr.phase, dmg);
                 if (res == .hit or res == .killed) {
-                    if (p.kind == .pulse) p.active = false;
+                    if (single) p.active = false;
                     self.onBossHit(p.pxX(), p.pxY());
                     if (res == .killed) self.onBossNodeKilled();
                 } else if (res == .fizzle) {
-                    if (p.kind == .pulse) p.active = false;
+                    if (single) p.active = false;
                     self.parts.burst(
                         @floatFromInt(p.pxX()),
                         @floatFromInt(p.pxY()),
@@ -448,19 +633,7 @@ pub const Game = struct {
                     );
                 }
             }
-            if (self.boss.maybeSplit()) {
-                self.fxs.addRing(
-                    self.boss.nodes[0].cx,
-                    self.boss.nodes[0].cy,
-                    pal.WHITE,
-                    2.4,
-                    30,
-                );
-                self.addFlash(0.6, pal.WHITE);
-                self.cam.addTrauma(0.6);
-                self.fxs.stop(cfg.HITSTOP_RAIL);
-                self.audio.play(.explosion_big);
-            }
+            self.checkBossSplit();
             if (!self.boss.alive()) {
                 self.bossDefeated();
                 return;
@@ -508,6 +681,8 @@ pub const Game = struct {
                     self.lvl.pulse(pk.x, pk.y, 0.5);
                     self.audio.playFlat(.cell);
                 },
+                .seeker => self.collectWeapon(.seeker, fx_x, fx_y, pal.SEEKER),
+                .roto => self.collectWeapon(.roto, fx_x, fx_y, pal.ROTO),
             }
         }
 
@@ -702,11 +877,7 @@ pub const Game = struct {
             self.boss.railHit(x_lo, x_hi, gy, self.plr.phase, 8))
         {
             self.onBossHit(self.plr.centerX() + dir * 20, gy);
-            if (self.boss.maybeSplit()) {
-                self.addFlash(0.6, pal.WHITE);
-                self.cam.addTrauma(0.6);
-                self.audio.play(.explosion_big);
-            }
+            self.checkBossSplit();
         }
         for (&self.foes.pool) |*e| {
             if (!e.active) continue;
@@ -787,6 +958,25 @@ pub const Game = struct {
         self.fxs.stop(cfg.HITSTOP_KILL);
         self.addFlash(0.07, pal.ENEMY_CORE);
         self.audio.play(if (was_turret) .explosion_big else .explosion);
+    }
+
+    fn collectWeapon(
+        self: *Game,
+        w: weapons.WeaponKind,
+        fx_x: f32,
+        fx_y: f32,
+        col: pal.V3,
+    ) void {
+        self.unlocked[@intFromEnum(w)] = true;
+        self.cur_weapon = w; // auto-equip the new toy
+        self.score += 250;
+        self.parts.burst(fx_x, fx_y, 18, col, 1.6, .spark);
+        self.fxs.addRing(fx_x, fx_y, col, 1.8, 28);
+        self.fxs.addRing(fx_x, fx_y, pal.WHITE, 1.2, 18);
+        self.addFlash(0.4, col);
+        self.cam.addTrauma(0.25);
+        self.lvl.pulse(@intFromFloat(fx_x), @intFromFloat(fx_y), 0.9);
+        self.audio.play(.powerup);
     }
 
     fn onBossHit(self: *Game, hx: i32, hy: i32) void {
@@ -969,6 +1159,7 @@ pub const Game = struct {
             self.plr.render(f, &self.cam, self.god);
         }
         self.wpn.draw(f, &self.cam, self.plr.phase);
+        if (self.roto_active and self.state == .playing) self.drawRotoBeam(f);
         self.fxs.draw(f, &self.cam);
 
         self.renderHud(f);
@@ -994,6 +1185,40 @@ pub const Game = struct {
         f.warmth = self.phase_warm;
     }
 
+    fn drawRotoBeam(self: *Game, f: *gfx.Frame) void {
+        // bresenham-ish line from origin to endpoint with glow
+        var x0 = self.cam.sx(self.roto_x0);
+        var y0 = self.cam.sy(self.roto_y0);
+        const x1 = self.cam.sx(self.roto_x1);
+        const y1 = self.cam.sy(self.roto_y1);
+        const dx: i32 = @intCast(@abs(x1 - x0));
+        const dy: i32 = -@as(i32, @intCast(@abs(y1 - y0)));
+        const sx: i32 = if (x0 < x1) 1 else -1;
+        const sy: i32 = if (y0 < y1) 1 else -1;
+        var err = dx + dy;
+        var guard: u32 = 0;
+        while (guard < 400) : (guard += 1) {
+            f.px(x0, y0, pal.ROTO);
+            f.gpx(x0, y0, pal.ROTO_GLOW.scale(1.2));
+            if (x0 == x1 and y0 == y1) break;
+            const e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+        // hot endpoint + muzzle
+        f.rect(x1 - 1, y1 - 1, 3, 3, pal.WHITE);
+        f.grect(x1 - 2, y1 - 2, 5, 5, pal.ROTO_GLOW.scale(1.4));
+        const mx = self.cam.sx(self.roto_x0);
+        const my = self.cam.sy(self.roto_y0);
+        f.grect(mx - 2, my - 2, 5, 5, pal.ROTO_GLOW.scale(1.2));
+    }
+
     fn renderHud(self: *Game, f: *gfx.Frame) void {
         f.rect(0, 0, cfg.view_w, cfg.HUD_H, pal.v3(0.008, 0.018, 0.038));
         f.hline(0, cfg.HUD_H - 1, cfg.view_w, pal.GRID_LINE);
@@ -1012,24 +1237,39 @@ pub const Game = struct {
             );
         }
 
-        // weapon pips: center
-        const pip_x0 = @divTrunc(cfg.view_w, 2) - 9;
+        // weapon pips: center (5 slots; locked = nearly dark)
+        const n_w = weapons.WeaponKind.COUNT;
+        const pip_x0 = @divTrunc(cfg.view_w, 2) - (@as(i32, n_w) * 6) / 2;
         i = 0;
-        while (i < 3) : (i += 1) {
+        while (i < n_w) : (i += 1) {
             const active = @intFromEnum(self.cur_weapon) == i;
             const col = switch (@as(weapons.WeaponKind, @enumFromInt(i))) {
                 .pulse => pal.PULSE,
                 .disc => pal.DISC,
                 .rail => pal.CELL,
+                .seeker => pal.SEEKER,
+                .roto => pal.ROTO,
             };
-            f.rect(
-                pip_x0 + i * 6,
-                1,
-                4,
-                2,
-                if (active) col else col.scale(0.18),
-            );
+            const lit = if (!self.unlocked[@intCast(i)])
+                col.scale(0.06)
+            else if (active)
+                col
+            else
+                col.scale(0.18);
+            f.rect(pip_x0 + i * 6, 1, 4, 2, lit);
             if (active) f.grect(pip_x0 + i * 6, 1, 4, 2, col.scale(0.25));
+        }
+
+        // roto meter: thin bar under the weapon pips when roto is equipped
+        if (self.unlocked[@intFromEnum(weapons.WeaponKind.roto)]) {
+            const full = @divTrunc(@as(i32, n_w) * 6 - 2, 1);
+            const filled = @divTrunc(
+                self.roto_meter * full,
+                cfg.ROTO_METER_MAX,
+            );
+            if (filled > 0) {
+                f.hline(pip_x0, cfg.HUD_H - 1, filled, pal.ROTO.scale(0.8));
+            }
         }
 
         // rail cells: right (+ shard-charge progress underneath)

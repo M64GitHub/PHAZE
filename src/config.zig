@@ -90,6 +90,24 @@ pub const RAIL_CELLS_MAX: u8 = 3;
 pub const SHARDS_PER_CELL: u32 = 12; // collected derez shards per rail cell
 pub const BOLT_SPEED: i32 = 280; // enemy bolts
 
+// SEEKER — homing dart (collected in FIREWALL). Reaches airborne targets.
+pub const SEEKER_COOLDOWN: u32 = 11;
+pub const SEEKER_SPEED: i32 = 380; // sub-px/frame cruise speed
+pub const SEEKER_LIFE: u16 = 150;
+pub const SEEKER_TURN: f32 = 0.30; // homing steer strength 0..1
+
+// ROTO-BEAM — planted rotating beam (collected at the boss arena).
+pub const ROTO_METER_MAX: i32 = 240; // ~4s of beam
+pub const ROTO_RECHARGE: i32 = 2; // meter regained per idle frame
+pub const ROTO_ROT_SPEED: f32 = 0.045; // rad/frame while sweeping
+pub const ROTO_LEN: i32 = 170; // px ray length
+pub const ROTO_HIT_EVERY: u32 = 6; // frames between damage ticks per target
+
+// BOSS slam
+pub const BOSS_SLAM_EVERY: u32 = 480; // frames between slams (scaled by aggr)
+pub const BOSS_TELEGRAPH: u32 = 38;
+pub const BOSS_GROUNDED: u32 = 150; // exposed window (~2.5s)
+
 // ---------------------------------------------------------------- game
 pub const START_LIVES: u8 = 30;
 pub const SCORE_STRIDER: u32 = 100;

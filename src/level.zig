@@ -39,7 +39,7 @@ pub const LevelDef = struct {
     uses_phase: bool,
 };
 
-pub const PickupKind = enum { cube, cell };
+pub const PickupKind = enum { cube, cell, seeker, roto };
 
 pub const Pickup = struct {
     x: i32, // px, top-left of 3x3
@@ -161,6 +161,8 @@ pub const Level = struct {
                     },
                     'o' => self.addPickup(tx, ty, .cube),
                     'e' => self.addPickup(tx, ty, .cell),
+                    'k' => self.addPickup(tx, ty, .seeker),
+                    'y' => self.addPickup(tx, ty, .roto),
                     's' => self.addEnemy(.strider, tx, ty),
                     'd' => self.addEnemy(.drone, tx, ty),
                     't' => self.addEnemy(.turret, tx, ty),
@@ -712,6 +714,69 @@ pub const Level = struct {
                     f.px(sx + 1, sy + 1, pal.WHITE.scale(puls));
                     f.grect(sx, sy, 3, 3, pal.CELL.scale(0.20 * puls));
                 },
+                .seeker => drawWeaponPickup(
+                    f,
+                    sx + 1,
+                    sy + 1,
+                    t,
+                    pal.SEEKER,
+                    pal.SEEKER_GLOW,
+                    .seeker,
+                ),
+                .roto => drawWeaponPickup(
+                    f,
+                    sx + 1,
+                    sy + 1,
+                    t,
+                    pal.ROTO,
+                    pal.ROTO_GLOW,
+                    .roto,
+                ),
+            }
+        }
+    }
+
+    /// A big animated, glowing weapon pickup emblem centered at (cx,cy).
+    fn drawWeaponPickup(
+        f: *gfx.Frame,
+        cx: i32,
+        cy: i32,
+        t: f32,
+        col: pal.V3,
+        glow: pal.V3,
+        kind: PickupKind,
+    ) void {
+        const puls = 0.6 + 0.4 * @sin(t * 3.0 + @as(f32, @floatFromInt(cx)));
+        // breathing halo
+        f.grect(cx - 4, cy - 4, 9, 9, glow.scale(0.5 + 0.5 * puls));
+        f.grect(cx - 2, cy - 2, 5, 5, glow.scale(0.8 + 0.4 * puls));
+        // diamond frame
+        f.px(cx, cy - 3, col.scale(puls));
+        f.px(cx, cy + 3, col.scale(puls));
+        f.px(cx - 3, cy, col.scale(puls));
+        f.px(cx + 3, cy, col.scale(puls));
+        f.px(cx, cy, pal.WHITE);
+
+        if (kind == .seeker) {
+            // three orbiting "homing" sparks
+            var k: i32 = 0;
+            while (k < 3) : (k += 1) {
+                const a = t * 3.0 + @as(f32, @floatFromInt(k)) * 2.094;
+                const ox: i32 = @intFromFloat(@cos(a) * 2.6);
+                const oy: i32 = @intFromFloat(@sin(a) * 2.6);
+                f.px(cx + ox, cy + oy, col);
+                f.gpx(cx + ox, cy + oy, col.scale(0.6));
+            }
+        } else {
+            // a rotating beam spoke
+            const a = t * 2.4;
+            var r: i32 = 1;
+            while (r <= 3) : (r += 1) {
+                const fx_ = @as(f32, @floatFromInt(r));
+                const ox: i32 = @intFromFloat(@cos(a) * fx_);
+                const oy: i32 = @intFromFloat(@sin(a) * fx_);
+                f.px(cx + ox, cy + oy, col.scale(puls));
+                f.px(cx - ox, cy - oy, col.scale(puls * 0.6));
             }
         }
     }

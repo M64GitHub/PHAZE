@@ -136,6 +136,12 @@ pub const Input = struct {
                             '3' => if (press) {
                                 self.weapon = 2;
                             },
+                            '4' => if (press) {
+                                self.weapon = 3;
+                            },
+                            '5' => if (press) {
+                                self.weapon = 4;
+                            },
                             'p', 'P' => if (press) {
                                 self.pause = true;
                             },

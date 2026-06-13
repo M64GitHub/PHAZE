@@ -3,6 +3,36 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.4.0] — 2026-06-13
+
+### Added
+- **Collectible weapons.** New weapons start locked and are unlocked by
+  grabbing an animated, glowing pickup (auto-equips). Slots `1`–`5`, `TAB`
+  cycles unlocked. HUD shows all five pips (locked dimmed).
+- **SEEKER** — homing darts that curve to the nearest target in any
+  direction; collected in FIREWALL-02. This is what makes the airborne
+  boss reachable on demand.
+- **ROTO-BEAM** — planted sweeping beam: hold fire to root, `←`/`→` aim
+  through the upper arc, a meter drains (~4s) then recharges; hitscan ray
+  damages along its length. Collected at the boss arena.
+- **Boss SLAM windows.** DUALITY-CORE now telegraphs, dives to the floor,
+  and sits **grounded + EXPOSED** (~2.5s, damageable in any phase) before
+  rising — a guaranteed heavy-hit window (rail payoff) with shockwave,
+  floor energy burst, and screen shake. This fixes the boss being
+  effectively unhittable (it hovered above all horizontal weapons).
+- 4 new synthesized SFX (seeker, roto, slam, powerup) — 20 total.
+
+### Learned
+20. **An airborne boss needs a way to be hit — verify reachability, not
+    just liveness.** Earlier the boss soaked fine but was actually
+    unbeatable: every weapon fired horizontally and it hovered above jump
+    height. Two fixes in tandem: homing (SEEKER) for on-demand reach, and
+    a descend/expose window (SLAM) as the heavy-damage rhythm.
+21. **Repurpose a free key instead of inventing controls.** ROTO needed
+    aiming; rather than new keys (a terminal has none to spare) it *roots*
+    the player and reuses `←`/`→` as rotation — "can't move while beaming"
+    becomes the interesting tradeoff, not a limitation.
+
 ## [0.3.0] — 2026-06-13
 
 ### Added

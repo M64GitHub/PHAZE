@@ -55,13 +55,15 @@ pub const Player = struct {
         self: *Player,
         in: *input.Input,
         lvl: *const level.Level,
+        rooted: bool,
     ) Events {
         var ev = Events{};
 
-        // ---- horizontal control
+        // ---- horizontal control (rooted = planted ROTO beam: no L/R move,
+        // no jump; L/R are repurposed to aim the beam by the caller)
         const accel: i32 = if (self.on_ground) cfg.P_ACCEL else cfg.P_AIR_ACCEL;
-        const l = in.leftHeld();
-        const r = in.rightHeld();
+        const l = in.leftHeld() and !rooted;
+        const r = in.rightHeld() and !rooted;
         if (l and !r) {
             self.vx -= accel;
             self.facing = -1;
@@ -86,7 +88,7 @@ pub const Player = struct {
         } else {
             self.coyote -|= 1;
         }
-        if (in.jump_buf > 0 and (self.on_ground or self.coyote > 0)) {
+        if (!rooted and in.jump_buf > 0 and (self.on_ground or self.coyote > 0)) {
             self.vy = cfg.P_JUMP_V;
             self.on_ground = false;
             self.coyote = 0;

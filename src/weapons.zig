@@ -17,17 +17,23 @@ pub const WeaponKind = enum(u8) {
     pulse = 0,
     disc = 1,
     rail = 2,
+    seeker = 3,
+    roto = 4,
+
+    pub const COUNT = 5;
 
     pub fn name(self: WeaponKind) []const u8 {
         return switch (self) {
             .pulse => "PULSE",
             .disc => "DISC",
             .rail => "RAIL",
+            .seeker => "SEEKER",
+            .roto => "ROTO",
         };
     }
 };
 
-pub const ProjKind = enum { pulse, disc, bolt };
+pub const ProjKind = enum { pulse, disc, bolt, seeker };
 
 pub const Proj = struct {
     active: bool = false,
@@ -68,8 +74,25 @@ pub const Weapons = struct {
     projs: [96]Proj = [_]Proj{.{}} ** 96,
     pulse_cd: u32 = 0,
     rail_cd: u32 = 0,
+    seeker_cd: u32 = 0,
     disc_out: bool = false,
     beam: Beam = .{},
+
+    pub fn fireSeeker(self: *Weapons, cx: i32, cy: i32, facing: i32) bool {
+        if (self.seeker_cd > 0) return false;
+        const p = self.alloc() orelse return false;
+        p.* = .{
+            .active = true,
+            .kind = .seeker,
+            .x = cx * cfg.SUB,
+            .y = cy * cfg.SUB,
+            .vx = facing * (cfg.SEEKER_SPEED / 2),
+            .vy = -cfg.SEEKER_SPEED / 3,
+            .life = cfg.SEEKER_LIFE,
+        };
+        self.seeker_cd = cfg.SEEKER_COOLDOWN;
+        return true;
+    }
 
     fn alloc(self: *Weapons) ?*Proj {
         for (&self.projs) |*p| {
@@ -177,6 +200,7 @@ pub const Weapons = struct {
     pub fn update(self: *Weapons, d: Deps, plr_cx: i32, plr_cy: i32) void {
         self.pulse_cd -|= 1;
         self.rail_cd -|= 1;
+        self.seeker_cd -|= 1;
         if (self.beam.active) {
             self.beam.age += 1;
             if (self.beam.age > 12) self.beam.active = false;
@@ -248,6 +272,12 @@ pub const Weapons = struct {
                         }
                     }
                 },
+                .seeker => {
+                    // homing handled by game (steerSeekers); just integrate.
+                    // ignores terrain so it can reach airborne targets.
+                    p.x += p.vx;
+                    p.y += p.vy;
+                },
                 .bolt => {
                     p.x += p.vx;
                     p.y += p.vy;
@@ -302,6 +332,13 @@ pub const Weapons = struct {
                     }
                     f.px(sx, sy, pal.WHITE);
                     f.grect(sx - 1, sy - 1, 3, 3, pal.DISC_GLOW.scale(0.55));
+                },
+                .seeker => {
+                    f.px(sx, sy, pal.WHITE);
+                    f.px(sx - 1, sy, pal.SEEKER.scale(0.7));
+                    f.px(sx, sy - 1, pal.SEEKER.scale(0.5));
+                    f.gpx(sx, sy, pal.PULSE_GLOW.scale(0.9));
+                    f.grect(sx - 1, sy - 1, 3, 3, pal.PULSE_GLOW.scale(0.3));
                 },
                 .bolt => {
                     const safe = p.absorbable and p.phase == player_phase;

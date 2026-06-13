@@ -34,6 +34,10 @@ pub const Sound = enum {
     bolt,
     hit,
     flip,
+    seeker,
+    roto,
+    slam,
+    powerup,
 
     fn file(self: Sound) [:0]const u8 {
         return switch (self) {
@@ -53,6 +57,10 @@ pub const Sound = enum {
             .bolt => "assets/sounds/bolt.wav",
             .hit => "assets/sounds/hit.wav",
             .flip => "assets/sounds/flip.wav",
+            .seeker => "assets/sounds/seeker.wav",
+            .roto => "assets/sounds/roto.wav",
+            .slam => "assets/sounds/slam.wav",
+            .powerup => "assets/sounds/powerup.wav",
         };
     }
 
@@ -62,6 +70,10 @@ pub const Sound = enum {
             .bolt => 0.4,
             .hit => 0.4,
             .flip => 0.5,
+            .seeker => 0.32,
+            .roto => 0.45,
+            .slam => 0.85,
+            .powerup => 0.8,
             .land => 0.45,
             .jump => 0.5,
             .disc => 0.55,

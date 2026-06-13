@@ -244,6 +244,30 @@ fn sFlip(g: *Gen) void {
     g.add(0, 0.12, 1200, 300, .triangle, 0.30, 0.002, 14, 0, 0);
     g.addNoise(0, 0.10, 0.10, 0.005, 16, 0.8);
 }
+fn sSeeker(g: *Gen) void {
+    // soft rising chirp with a little vibrato (homing dart launch)
+    g.add(0, 0.10, 700, 1500, .triangle, 0.4, 0.002, 18, 40, 0.05);
+    g.addNoise(0, 0.05, 0.06, 0.003, 24, 0.85);
+}
+fn sRoto(g: *Gen) void {
+    // continuous-ish beam tick: buzzy mid tone (played ~every 10 frames)
+    g.add(0, 0.10, 420, 380, .saw, 0.4, 0.003, 10, 60, 0.10);
+    g.addNoise(0, 0.08, 0.10, 0.004, 12, 0.5);
+}
+fn sSlam(g: *Gen) void {
+    // boss ground impact: deep boom + crack + debris
+    g.add(0, 0.45, 110, 30, .sine, 0.7, 0.004, 7, 0, 0);
+    g.addNoise(0, 0.12, 0.6, 0.001, 20, 0.25);
+    g.addNoise(0, 0.40, 0.2, 0.02, 6, 0.6);
+}
+fn sPowerup(g: *Gen) void {
+    // weapon get: bright ascending arpeggio + shimmer
+    g.add(0.00, 0.10, 523, 523, .triangle, 0.4, 0.003, 16, 0, 0);
+    g.add(0.07, 0.10, 784, 784, .triangle, 0.4, 0.003, 16, 0, 0);
+    g.add(0.14, 0.10, 1046, 1046, .triangle, 0.4, 0.003, 14, 0, 0);
+    g.add(0.21, 0.22, 1568, 1568, .triangle, 0.45, 0.003, 9, 0, 0);
+    g.addNoise(0.21, 0.20, 0.06, 0.02, 10, 0.92);
+}
 
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     std.fs.cwd().makePath(dir) catch {};
@@ -266,6 +290,10 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     try make(allocator, rng, dir, "death", 0.50, sDeath);
     try make(allocator, rng, dir, "hit", 0.06, sHit);
     try make(allocator, rng, dir, "flip", 0.12, sFlip);
+    try make(allocator, rng, dir, "seeker", 0.10, sSeeker);
+    try make(allocator, rng, dir, "roto", 0.10, sRoto);
+    try make(allocator, rng, dir, "slam", 0.45, sSlam);
+    try make(allocator, rng, dir, "powerup", 0.45, sPowerup);
 
-    std.debug.print("generated 16 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 20 SFX into {s}/\n", .{dir});
 }
