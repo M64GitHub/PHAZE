@@ -240,23 +240,32 @@ pub const Player = struct {
         );
         if (god) f.grect(sx - 1, sy - 1, 6, 10, pal.WHITE.scale(0.05));
 
-        // DROID — two clean rectangles (a head floating above a body) that
-        // hover "together": the gap between them breathes, the body color
-        // morphs, an energy arc orbits over it, and a red LED blinks.
+        // DROID — two rectangles (head hovering above body) kept alive by a
+        // pulsing vertical energy spine, a facing arm, a breathing head gap,
+        // a red LED, and an occasional horizontal energy spark that sweeps
+        // across the body (toward the back).
         const right = self.facing > 0;
-
-        // body color slowly morphs cyan -> brighter and back ("alive")
-        const morph = 0.10 + 0.14 * @sin(t * 2.5);
-        const bodyc = pal.PLAYER_BODY.lerp(pal.PLAYER_CORE, morph).scale(dim);
+        const bodyc = pal.PLAYER_BODY.scale(dim);
         const dark = pal.PLAYER_DARK.scale(dim);
+        const core = pal.PLAYER_CORE.scale(dim);
 
         // head bobs, varying its distance from the body (gap 0..2)
         const hb: i32 = @intFromFloat(@round(@sin(t * 1.8)));
         const hy = sy + hb;
 
-        // body rectangle (4x4) with a darker chassis bottom for a little depth
+        // body rectangle (4x4), darker chassis bottom
         f.rect(sx, sy + 3, 4, 4, bodyc);
         f.hline(sx, sy + 6, 4, dark);
+
+        // vertical energy spine — pulses, and breaks up the flat banding
+        const spine = 0.5 + 0.5 * @sin(t * 4.0);
+        const spx = sx + (if (right) @as(i32, 2) else 1);
+        f.vline(spx, sy + 3, 4, core.scale(0.45 + 0.55 * spine));
+
+        // arm on the facing side (a small gun nub, overhangs cosmetically)
+        const armx = if (right) sx + 4 else sx - 1;
+        f.px(armx, sy + 4, bodyc);
+        f.px(armx, sy + 5, dark);
 
         // head rectangle (2x2)
         f.rect(sx + 1, hy, 2, 2, bodyc);
@@ -267,18 +276,16 @@ pub const Player = struct {
         f.px(lx, hy, pal.PLAYER_LED.scale((0.55 + 0.45 * led) * dim));
         f.gpx(lx, hy, pal.PLAYER_LED.scale(led * 0.7 * dim));
 
-        // energy arc orbiting over the whole droid (a charge running around it)
-        const spin = t * 3.2 + (if (self.on_ground) @as(f32, 0) else t * 2.0);
-        const cxf = @as(f32, @floatFromInt(sx)) + 1.5;
-        const cyf = @as(f32, @floatFromInt(sy)) + 3.5;
-        var k: i32 = 0;
-        while (k < 2) : (k += 1) { // a bright head + a dim trail
-            const a = spin - @as(f32, @floatFromInt(k)) * 0.5;
-            const ax: i32 = @intFromFloat(cxf + @cos(a) * 3.2);
-            const ay: i32 = @intFromFloat(cyf + @sin(a) * 4.2);
-            const b: f32 = if (k == 0) 1.0 else 0.45;
-            f.px(ax, ay, pal.PLAYER_ARC.scale(b * dim));
-            f.gpx(ax, ay, pal.PLAYER_BODY.scale(b * 0.8 * dim));
+        // occasional horizontal energy spark sweeping across (not always on)
+        const period: f32 = 2.4;
+        const ph = @mod(t + @as(f32, @floatFromInt(self.pxX())) * 0.013, period);
+        if (ph < 0.34) {
+            const p = ph / 0.34; // 0..1
+            // facing right -> sweep right->left; facing left -> left->right
+            const frac = if (right) 1.0 - p else p;
+            const skx = sx + @as(i32, @intFromFloat(frac * 3.0));
+            f.vline(skx, sy + 3, 4, pal.PLAYER_ARC.scale(dim));
+            f.gvline(skx, sy + 2, 5, pal.PLAYER_BODY.scale(0.9 * dim));
         }
     }
 };

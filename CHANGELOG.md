@@ -6,11 +6,12 @@ sections are the point: findings worth more than the code.
 ## [0.4.1] — 2026-06-13
 
 ### Changed
-- Player is a minimal **DROID**: two clean rectangles (a head hovering
-  above the body with a *breathing* gap), a pulsing **red LED** on the
-  facing side (contrasts the cyan body), a slow body **color-morph**, and
-  an **energy arc orbiting** over the whole figure. No legs/tread — it
-  floats. 4×8 hitbox unchanged.
+- Player is a minimal **DROID**: two rectangles (a head hovering above the
+  body with a breathing gap) kept alive by a pulsing **vertical energy
+  spine** (which also breaks the flat scanline banding), a small **arm** on
+  the facing side, a red **LED**, and an **occasional horizontal spark**
+  that sweeps across the body toward the back. No legs/tread — it floats.
+  4×8 hitbox unchanged.
 - Weapon pickups now use the **weapon's own colour** (ROTO pickup + HUD
   pip + meter are pink to match its beam; SEEKER stays cyan).
 
