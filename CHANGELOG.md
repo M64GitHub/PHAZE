@@ -3,6 +3,42 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.2.0] — 2026-06-13
+
+### Added
+- **FIREWALL-02 — the polarity sector**, and multi-level progression
+  (clearing a portal advances to the next sector; last sector = victory).
+- **Phase mechanic.** The player has a phase (BLUE/RED); `F` flips it.
+  One consistent rule: same phase = intangible & safe, opposite phase =
+  solid & dangerous. Implemented across:
+  - **Palette swap:** flipping lerps the whole frame between a cool and a
+    hot grade via a channel-mix in the compositor (`gfx.warmth`) — keyed
+    to your phase, so the screen colour *is* your phase readout.
+  - **Phased gate tiles** (`b`/`r`): solid only when opposite your phase
+    (filled + hatched), intangible ghost wireframe when matching. Phase-
+    aware collision via `level.solidTile()`; an un-embed nudge stops you
+    being trapped if you flip while inside a gate.
+  - **Phased turret bolts:** same-phase bolts pass through and **charge
+    your rail**; opposite-phase bolts damage. Rendered bright (danger) vs
+    dim-hollow (safe) relative to your current phase.
+  - HUD phase indicator; `flip` SFX (now 16 synthesized sounds); FIREWALL
+    background variant (sweeping data-wall bars).
+- Multi-level plumbing: `leveldata.LEVELS` array of `LevelDef`
+  (data+theme+uses_phase); `game.loadLevel/devGoto`; `--map <png> [idx]`
+  and `--levelshot <idx> <frames> <png>` dev tools; demo bot flips phase.
+
+### Learned
+15. **One rule, many systems.** Tying blocks, bolts, and hazards to a
+    single "same = safe/intangible, opposite = solid/dangerous" rule keeps
+    a phase mechanic learnable. Communicate state by *brightness*
+    (filled = interacting now) rather than hue, because the global palette
+    swap deliberately scrambles hue — so colour can't carry identity, but
+    the swap itself becomes the phase readout.
+16. **A palette swap is nearly free here.** The float compositor already
+    grades every pixel; a per-pixel channel-mix toward warm (blue→red) is
+    a few ops and yields a full-screen, lerp-able phase flip — the spectacle
+    the renderer was built for.
+
 ## [0.1.4] — 2026-06-13
 
 ### Added

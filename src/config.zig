@@ -20,6 +20,20 @@ pub const MIN_TERM_ROWS: usize = 38;
 pub const FPS: u64 = 60;
 pub const FRAME_NS: u64 = std.time.ns_per_s / FPS;
 
+// ---------------------------------------------------------------- polarity
+// FIREWALL sector mechanic. Rule: SAME phase = intangible & safe (pass
+// through your-color blocks & bolts, bolts charge rail); OPPOSITE phase =
+// solid & dangerous.
+pub const Phase = enum(u1) {
+    blue,
+    red,
+    pub inline fn opposite(self: Phase) Phase {
+        return if (self == .blue) .red else .blue;
+    }
+};
+pub const FLIP_COOLDOWN: u32 = 7; // frames between phase flips (anti-spam)
+pub const FLIP_EASE: f32 = 0.34; // palette-swap lerp speed (snappy)
+
 // ---------------------------------------------------------------- world
 pub const TILE: i32 = 5; // tile size in pixels
 

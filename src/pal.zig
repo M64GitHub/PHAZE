@@ -72,6 +72,13 @@ pub const DESTRUCT_BODY = v3(0.115, 0.075, 0.150); // violet-ish blocks
 pub const DESTRUCT_EDGE = v3(0.46, 0.32, 0.78);
 pub const HAZARD = v3(1.00, 0.30, 0.05);
 
+// phased gate blocks (FIREWALL). Drawn cool; the global warmth swap
+// recolors them in red phase. Filled = solid now, wireframe = passable.
+pub const GATE_FILL = v3(0.12, 0.30, 0.52);
+pub const GATE_EDGE = v3(0.52, 0.93, 1.00);
+pub const GATE_GLOW = v3(0.07, 0.28, 0.44);
+pub const GATE_HATCH = v3(0.26, 0.55, 0.72);
+
 // ------------------------------------------------------------ player
 pub const PLAYER_CORE = v3(0.92, 1.00, 1.00);
 pub const PLAYER_BODY = v3(0.10, 0.78, 0.92);

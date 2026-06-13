@@ -36,6 +36,7 @@ pub const Input = struct {
     confirm: bool = false, // space/enter on menus
     perf: bool = false, // F1: toggle perf overlay
     mute: bool = false, // M: toggle audio
+    flip: bool = false, // F / Shift: flip polarity phase
 
     /// Call once per frame BEFORE feeding events.
     pub fn newFrame(self: *Input) void {
@@ -53,6 +54,7 @@ pub const Input = struct {
         self.confirm = false;
         self.perf = false;
         self.mute = false;
+        self.flip = false;
     }
 
     fn hold(timer: *u8) void {
@@ -143,6 +145,9 @@ pub const Input = struct {
                             },
                             'm', 'M' => if (press) {
                                 self.mute = true;
+                            },
+                            'f', 'F' => if (press) {
+                                self.flip = true;
                             },
                             'q', 'Q' => if (press) {
                                 self.quit = true;

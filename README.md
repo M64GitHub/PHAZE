@@ -48,6 +48,7 @@ input.
 | jump    | `^` / `W` / `K`       |
 | fire    | `SPACE` / `J`         |
 | weapon  | `1` `2` `3` or `TAB`  |
+| flip    | `F` (polarity, FIREWALL) |
 | pause   | `P`                   |
 | restart | `R`                   |
 | mute    | `M`                   |
@@ -75,6 +76,25 @@ Plus the classics: **stomp** orange enemies (not the spiky drones),
 collect data gems, light the mid-level checkpoint, reach the portal.
 
 ![skybridge](shots/skybridge.png)
+
+## Sectors
+
+The game runs as a sequence of sectors; clearing a portal advances to the
+next.
+
+- **TRANSIT-01** — the original TRON grid: striders, drones, turrets,
+  destructible walls, the Living Grid.
+- **FIREWALL-02** — the **polarity** sector. You have a phase, **BLUE** or
+  **RED**; `F` flips it, swapping the whole screen between a cool and a hot
+  palette. One rule governs everything:
+
+  > **Same phase = intangible & safe. Opposite phase = solid & dangerous.**
+
+  So your-color blocks are passable (drawn as ghost wireframes) while
+  opposite-color blocks are solid walls/platforms; opposite-color turret
+  bolts hurt you, but **matching their phase lets the bolt pass through and
+  charges your rail**. Read it by brightness: filled/bright = interacting
+  with you now; dim/hollow = passive now.
 
 ## Enemies
 

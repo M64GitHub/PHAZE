@@ -12,7 +12,15 @@ where the real work and the memorability live.
 
 ## Level 2 directions (pick one hero mechanic)
 
-### ★ A. Polarity — "FIREWALL"
+### ✅ A. Polarity — "FIREWALL" (BUILT in 0.2.0)
+Shipped: phase flip + full-screen palette swap, phased gate tiles
+(ghost/solid), phased turret bolts (absorb-on-match charges rail),
+multi-level progression. STILL TODO from this direction: the **polarity
+boss** (see Bosses), a MIRROR enemy, phased *hazards*, and phased thin
+*one-way* platforms (current gates are full blocks). Notes below kept for
+reference.
+
+### A. Polarity — "FIREWALL" (original notes)
 The deferred 2nd design pillar; the most *Tron* idea we have.
 
 - **Mechanic:** one key flips your phase **BLUE ↔ RED**.

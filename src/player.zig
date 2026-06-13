@@ -26,6 +26,7 @@ pub const Player = struct {
     facing: i32 = 1,
     run_anim: f32 = 0,
     invuln: u32 = 0,
+    phase: cfg.Phase = .blue,
 
     pub fn spawnAt(self: *Player, px_x: i32, px_y: i32) void {
         self.* = .{
@@ -204,9 +205,8 @@ pub const Player = struct {
         var tx = @divFloor(self.pxX(), cfg.TILE);
         const tx1 = @divFloor(self.pxX() + cfg.P_W - 1, cfg.TILE);
         while (tx <= tx1) : (tx += 1) {
-            const t = lvl.tileAt(tx, ty);
-            if (level.Level.isBody(t)) return true;
-            if (t == .platform and top_aligned) return true;
+            if (lvl.solidTile(tx, ty)) return true;
+            if (lvl.tileAt(tx, ty) == .platform and top_aligned) return true;
         }
         return false;
     }

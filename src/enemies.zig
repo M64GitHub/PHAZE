@@ -33,6 +33,8 @@ pub const Enemy = struct {
     anchor_x: i32 = 0, // px (drone hover / turret aim origin)
     anchor_y: i32 = 0,
     hit_flash: u8 = 0,
+    phase: cfg.Phase = .blue, // turret bolt polarity (FIREWALL)
+    bolts_absorbable: bool = false, // phased bolts vs always-hurt
 
     pub inline fn pxX(self: *const Enemy) i32 {
         return @divFloor(self.x, cfg.SUB);
@@ -77,6 +79,10 @@ pub const Enemies = struct {
             e.active = true;
             e.kind = sp.kind;
             e.t = @intCast(self.count * 17); // desync timers
+            // in phase levels turret bolts are phased (absorb on match);
+            // alternate turret polarity by spawn order
+            e.bolts_absorbable = lvl.uses_phase;
+            e.phase = if ((self.count - 1) % 2 == 0) .blue else .red;
             switch (sp.kind) {
                 .strider => {
                     e.x = sp.tx * cfg.TILE * cfg.SUB;
@@ -249,6 +255,8 @@ pub const Enemies = struct {
                             e.centerY(),
                             @intFromFloat(@cos(a) * sp),
                             @intFromFloat(@sin(a) * sp),
+                            e.phase,
+                            e.bolts_absorbable,
                         );
                     }
                     _ = d;

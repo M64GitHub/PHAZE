@@ -50,7 +50,7 @@ pub fn main() !void {
             try std.fmt.parseInt(i32, args[4], 10)
         else
             null;
-        try runHeadless(allocator, frames, args[3], false, start_x, false);
+        try runHeadless(allocator, frames, args[3], false, start_x, false, 0);
         return;
     }
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--title-shot")) {
@@ -59,7 +59,7 @@ pub fn main() !void {
             return;
         }
         const frames = try std.fmt.parseInt(u32, args[2], 10);
-        try runHeadless(allocator, frames, args[3], false, null, true);
+        try runHeadless(allocator, frames, args[3], false, null, true, 0);
         return;
     }
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--gen-sfx")) {
@@ -73,8 +73,8 @@ pub fn main() !void {
         mgr.start(MUSIC_PATH);
         std.debug.print("audio live: {}\n", .{mgr.live});
         const seq = [_]audio.Sound{
-            .pulse, .disc, .rail, .explosion, .jump,
-            .cube,  .cell, .checkpoint, .portal, .death,
+            .pulse, .disc, .rail,       .explosion, .jump,
+            .cube,  .cell, .checkpoint, .portal,    .death,
         };
         for (seq) |s| {
             mgr.playFlat(s);
@@ -105,10 +105,27 @@ pub fn main() !void {
     }
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--map")) {
         if (args.len < 3) {
-            std.debug.print("usage: smb --map <out.png>\n", .{});
+            std.debug.print("usage: smb --map <out.png> [levelIndex]\n", .{});
             return;
         }
-        try renderMap(allocator, args[2]);
+        const lvl_idx: usize = if (args.len >= 4)
+            try std.fmt.parseInt(usize, args[3], 10)
+        else
+            0;
+        try renderMap(allocator, args[2], lvl_idx);
+        return;
+    }
+    if (args.len >= 2 and std.mem.eql(u8, args[1], "--levelshot")) {
+        if (args.len < 5) {
+            std.debug.print(
+                "usage: smb --levelshot <idx> <frames> <out.png>\n",
+                .{},
+            );
+            return;
+        }
+        const idx = try std.fmt.parseInt(usize, args[2], 10);
+        const frames = try std.fmt.parseInt(u32, args[3], 10);
+        try runHeadless(allocator, frames, args[4], false, null, false, idx);
         return;
     }
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--bench")) {
@@ -116,7 +133,7 @@ pub fn main() !void {
             try std.fmt.parseInt(u32, args[2], 10)
         else
             600;
-        try runHeadless(allocator, frames, null, true, null, false);
+        try runHeadless(allocator, frames, null, true, null, false, 0);
         return;
     }
 
@@ -141,6 +158,7 @@ fn botInput(in: *input.Input, i: u32) void {
     in.right = 2;
     if (i % 42 == 0) in.jump_buf = 5;
     if (i % 80 < 22) in.fire = 2;
+    if (i % 55 == 0) in.flip = true; // exercise polarity on phase levels
     if (i == 300) in.weapon = 1;
     if (i == 460) in.weapon = 0;
     if (i == 700) in.weapon = 2;
@@ -154,11 +172,14 @@ fn runHeadless(
     bench: bool,
     start_x: ?i32,
     title_mode: bool,
+    level_index: usize,
 ) !void {
     const frame = try gfx.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
     defer frame.deinit();
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
+
+    if (level_index != 0) try game.devGoto(level_index);
 
     if (start_x) |sx| {
         game.plr.spawnAt(sx, 20);
@@ -201,9 +222,14 @@ fn runHeadless(
 
 /// Dev tool: render the whole level into one wide PNG (every junction
 /// visible at once).
-fn renderMap(allocator: std.mem.Allocator, path: [:0]const u8) !void {
+fn renderMap(
+    allocator: std.mem.Allocator,
+    path: [:0]const u8,
+    level_index: usize,
+) !void {
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
+    if (level_index != 0) try game.devGoto(level_index);
 
     cfg.view_w = game.lvl.w * cfg.TILE; // see everything
     const frame = try gfx.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
@@ -251,7 +277,7 @@ const Tty = struct {
     }
 };
 
-const MUSIC_PATH = "assets/music/Neon-Sub-Subwoofer-2.mp3";
+const MUSIC_PATH = "assets/music/music.mp3";
 
 fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !void {
     var terminal_size = try movy.terminal.getSize();
@@ -441,7 +467,7 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !v
                         tty.center(">>  PRESS SPACE TO RUN  <<", 23, TXT_GOLD);
                     }
                     tty.center("move A/D or arrows   jump W/K/up   fire SPACE/J   weapon 1/2/3", 27, TXT_DIM);
-                    tty.center("stomp the orange - derez the violet - ride the grid", 29, TXT_DIM);
+                    tty.center("F: flip polarity (FIREWALL)   stomp orange - derez violet", 29, TXT_DIM);
                     if (kitty) {
                         tty.center("[ kitty keyboard: exact key events ]", 32, TXT_DIM);
                     }
@@ -475,8 +501,33 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !v
                     TXT_BG,
                 );
 
+                // phase indicator (FIREWALL): stable colored label
+                if (game.lvl.uses_phase) {
+                    const red = game.plr.phase == .red;
+                    const lbl = if (red) " PHASE:RED " else " PHASE:BLUE";
+                    const col = if (red)
+                        movy.core.types.Rgb{ .r = 0xff, .g = 0x9a, .b = 0x3a }
+                    else
+                        movy.core.types.Rgb{ .r = 0x5a, .g = 0xd8, .b = 0xff };
+                    const w: usize = @intCast(cfg.view_w);
+                    _ = screen.output_surface.putStrXYTransparent(
+                        lbl,
+                        w / 2 - 6,
+                        tty.row0,
+                        col,
+                        TXT_BG,
+                    );
+                }
+
                 if (paused) {
                     tty.center("  P A U S E D  ", 17, TXT_BRIGHT);
+                }
+
+                // brief sector-transition banner between levels
+                if (game.state == .level_done and !game.isLastLevel() and
+                    game.state_t < 80)
+                {
+                    tty.center("  S E C T O R   C L E A R  ", 15, TXT_GOLD);
                 }
                 if (game.state == .game_over and game.state_t > 40) {
                     tty.center("  G A M E   O V E R  ", 15, TXT_BRIGHT);
@@ -490,8 +541,10 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !v
                         tty.center("  SPACE: BACK TO TITLE  ", 21, TXT_GOLD);
                     }
                 }
-                if (game.state == .level_done and game.state_t > 90) {
-                    tty.center("  T R A N S I T - 0 1   C O M P L E T E  ", 14, TXT_BRIGHT);
+                if (game.state == .level_done and game.isLastLevel() and
+                    game.state_t > 90)
+                {
+                    tty.center("  S Y S T E M   C L E A R  ", 14, TXT_BRIGHT);
                     const s = try std.fmt.bufPrint(
                         &hud_buf,
                         "  SCORE {d}   LIVES {d}  ",

@@ -39,6 +39,8 @@ pub const Proj = struct {
     life: u16 = 0,
     travelled: i32 = 0, // px, for disc range
     returning: bool = false,
+    phase: cfg.Phase = .blue, // bolts: which polarity (for absorb)
+    absorbable: bool = false, // bolts: phased (FIREWALL) vs always-hurt
 
     pub inline fn pxX(self: *const Proj) i32 {
         return @divFloor(self.x, cfg.SUB);
@@ -106,7 +108,15 @@ pub const Weapons = struct {
         return true;
     }
 
-    pub fn fireBolt(self: *Weapons, x: i32, y: i32, vx: i32, vy: i32) void {
+    pub fn fireBolt(
+        self: *Weapons,
+        x: i32,
+        y: i32,
+        vx: i32,
+        vy: i32,
+        phase: cfg.Phase,
+        absorbable: bool,
+    ) void {
         const p = self.alloc() orelse return;
         p.* = .{
             .active = true,
@@ -116,6 +126,8 @@ pub const Weapons = struct {
             .vx = vx,
             .vy = vy,
             .life = 240,
+            .phase = phase,
+            .absorbable = absorbable,
         };
     }
 
@@ -260,6 +272,7 @@ pub const Weapons = struct {
         self: *Weapons,
         f: *gfx.Frame,
         cam: *const camera.Camera,
+        player_phase: cfg.Phase,
     ) void {
         for (&self.projs) |*p| {
             if (!p.active) continue;
@@ -291,9 +304,18 @@ pub const Weapons = struct {
                     f.grect(sx - 1, sy - 1, 3, 3, pal.DISC_GLOW.scale(0.55));
                 },
                 .bolt => {
-                    f.rect(sx, sy, 2, 2, pal.BOLT);
-                    f.px(sx, sy, pal.ENEMY_CORE);
-                    f.grect(sx - 1, sy - 1, 4, 4, pal.BOLT_GLOW.scale(0.4));
+                    const safe = p.absorbable and p.phase == player_phase;
+                    if (safe) {
+                        // matches your phase: harmless, drawn hollow/dim
+                        f.px(sx, sy, pal.PULSE.scale(0.55));
+                        f.px(sx + 1, sy, pal.PULSE.scale(0.30));
+                        f.gpx(sx, sy, pal.PULSE_GLOW.scale(0.25));
+                    } else {
+                        // opposite phase (or neutral): dangerous, bright
+                        f.rect(sx, sy, 2, 2, pal.BOLT);
+                        f.px(sx, sy, pal.ENEMY_CORE);
+                        f.grect(sx - 1, sy - 1, 4, 4, pal.BOLT_GLOW.scale(0.4));
+                    }
                 },
             }
         }

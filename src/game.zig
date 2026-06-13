@@ -29,6 +29,7 @@ pub const Game = struct {
     foes: enemies.Enemies = .{},
     audio: audio.Manager = .{},
 
+    level_index: usize = 0,
     score: u32 = 0,
     lives: u8 = cfg.START_LIVES,
     cells: u8 = 1,
@@ -41,6 +42,9 @@ pub const Game = struct {
     state_t: u32 = 0,
     time_f: u32 = 0,
 
+    phase_warm: f32 = 0, // eased palette warmth (0 blue .. 1 red)
+    flip_cd: u32 = 0,
+
     respawn_x: i32 = 0,
     respawn_y: i32 = 0,
 
@@ -50,12 +54,19 @@ pub const Game = struct {
     pub fn init(allocator: std.mem.Allocator) !*Game {
         const self = try allocator.create(Game);
         errdefer allocator.destroy(self);
+        const def = leveldata.LEVELS[0];
         self.* = .{
             .allocator = allocator,
-            .lvl = try level.Level.init(allocator, leveldata.LEVEL_1),
+            .lvl = try level.Level.init(
+                allocator,
+                def.data,
+                def.theme,
+                def.uses_phase,
+            ),
             .cam = camera.Camera.init(0x600d5eed),
             .parts = particles.Particles.init(0xbada55),
         };
+        self.level_index = 0;
         self.resetRun();
         return self;
     }
@@ -66,17 +77,46 @@ pub const Game = struct {
         self.allocator.destroy(self);
     }
 
-    fn resetRun(self: *Game) void {
+    pub fn levelName(self: *const Game) []const u8 {
+        return leveldata.LEVELS[self.level_index].name;
+    }
+
+    pub fn isLastLevel(self: *const Game) bool {
+        return self.level_index + 1 >= leveldata.LEVELS.len;
+    }
+
+    /// Dev/headless: jump straight to a level (keeps stats).
+    pub fn devGoto(self: *Game, idx: usize) !void {
+        try self.loadLevel(idx);
+    }
+
+    /// Swap in a fresh copy of LEVELS[idx]. Keeps run stats.
+    fn loadLevel(self: *Game, idx: usize) !void {
+        const def = leveldata.LEVELS[idx];
+        const fresh = try level.Level.init(
+            self.allocator,
+            def.data,
+            def.theme,
+            def.uses_phase,
+        );
+        self.lvl.deinit();
+        self.lvl = fresh;
+        self.level_index = idx;
+        self.fxs = .{};
+        self.parts = particles.Particles.init(0xbada55);
+        self.wpn = .{};
+        self.beginLevel();
+    }
+
+    /// Place the player + reset per-level transient state for self.lvl.
+    fn beginLevel(self: *Game) void {
         self.foes.loadFrom(self.lvl);
         self.plr.spawnAt(self.lvl.spawn_x, self.lvl.spawn_y);
+        self.plr.phase = .blue;
+        self.phase_warm = 0;
+        self.flip_cd = 0;
         self.respawn_x = self.lvl.spawn_x;
         self.respawn_y = self.lvl.spawn_y;
-        self.score = 0;
-        self.lives = cfg.START_LIVES;
-        self.cells = 1;
-        self.shard_charge = 0;
-        self.rail_denied = 0;
-        self.cur_weapon = .pulse;
         self.state = .playing;
         self.state_t = 0;
         self.cam.snap(
@@ -87,13 +127,35 @@ pub const Game = struct {
         );
     }
 
+    /// Full new run from level 0.
+    fn resetRun(self: *Game) void {
+        self.score = 0;
+        self.lives = cfg.START_LIVES;
+        self.cells = 1;
+        self.shard_charge = 0;
+        self.rail_denied = 0;
+        self.cur_weapon = .pulse;
+        self.beginLevel();
+    }
+
+    /// R key / return-to-title: reload from level 0, fresh stats.
     pub fn restartLevel(self: *Game) !void {
-        const fresh = try level.Level.init(self.allocator, leveldata.LEVEL_1);
-        self.lvl.deinit();
-        self.lvl = fresh;
-        self.fxs = .{};
-        self.parts = particles.Particles.init(0xbada55);
-        self.wpn = .{};
+        if (self.level_index != 0) {
+            try self.loadLevel(0); // also resets transient state
+        } else {
+            const def = leveldata.LEVELS[0];
+            const fresh = try level.Level.init(
+                self.allocator,
+                def.data,
+                def.theme,
+                def.uses_phase,
+            );
+            self.lvl.deinit();
+            self.lvl = fresh;
+            self.fxs = .{};
+            self.parts = particles.Particles.init(0xbada55);
+            self.wpn = .{};
+        }
         self.resetRun();
     }
 
@@ -143,6 +205,20 @@ pub const Game = struct {
             self.cur_weapon =
                 @enumFromInt((@intFromEnum(self.cur_weapon) + 1) % 3);
         }
+
+        // polarity flip
+        self.flip_cd -|= 1;
+        if (in.flip and self.lvl.uses_phase and self.flip_cd == 0) {
+            self.plr.phase = self.plr.phase.opposite();
+            self.lvl.active_phase = self.plr.phase;
+            self.unembed(); // don't get trapped in a newly-solid gate
+            self.flip_cd = cfg.FLIP_COOLDOWN;
+            self.addFlash(0.30, pal.WHITE);
+            self.cam.addTrauma(0.10);
+            self.lvl.pulse(pcx, pcy, 0.5);
+            self.audio.play(.flip);
+        }
+        self.lvl.active_phase = self.plr.phase;
 
         // firing
         if (in.fireHeld()) {
@@ -280,7 +356,7 @@ pub const Game = struct {
         // enemy bolts vs player
         for (&self.wpn.projs) |*p| {
             if (!p.active or p.kind != .bolt) continue;
-            if (rectsOverlap(
+            if (!rectsOverlap(
                 p.pxX() - 1,
                 p.pxY() - 1,
                 3,
@@ -289,7 +365,24 @@ pub const Game = struct {
                 self.plr.pxY(),
                 cfg.P_W,
                 cfg.P_H,
-            )) {
+            )) continue;
+
+            // polarity: a same-phase bolt is absorbed (charges rail), an
+            // opposite-phase / neutral bolt damages
+            if (p.absorbable and p.phase == self.plr.phase) {
+                p.active = false;
+                self.shard_charge += 4;
+                self.parts.burst(
+                    @floatFromInt(p.pxX()),
+                    @floatFromInt(p.pxY()),
+                    6,
+                    pal.PULSE,
+                    1.1,
+                    .spark,
+                );
+                self.addFlash(0.06, pal.PULSE);
+                self.lvl.stampEnergy(pcx, pcy, 0.12, 1);
+            } else {
                 p.active = false;
                 self.parts.burst(
                     @floatFromInt(p.pxX()),
@@ -438,6 +531,42 @@ pub const Game = struct {
         self.lvl.update();
         self.fxs.update();
         self.camUpdate();
+    }
+
+    /// If the player is inside a now-solid gate (just flipped), nudge them
+    /// out (up first, then down); if no nearby free spot, revert the flip.
+    fn unembed(self: *Game) void {
+        if (!self.lvl.rectHitsBody(
+            self.plr.pxX(),
+            self.plr.pxY(),
+            cfg.P_W,
+            cfg.P_H,
+        )) return;
+        var d: i32 = 1;
+        while (d <= cfg.TILE + 2) : (d += 1) {
+            if (!self.lvl.rectHitsBody(
+                self.plr.pxX(),
+                self.plr.pxY() - d,
+                cfg.P_W,
+                cfg.P_H,
+            )) {
+                self.plr.y -= d * cfg.SUB;
+                return;
+            }
+            if (!self.lvl.rectHitsBody(
+                self.plr.pxX(),
+                self.plr.pxY() + d,
+                cfg.P_W,
+                cfg.P_H,
+            )) {
+                self.plr.y += d * cfg.SUB;
+                self.plr.vy = 0;
+                return;
+            }
+        }
+        // boxed in: revert
+        self.plr.phase = self.plr.phase.opposite();
+        self.lvl.active_phase = self.plr.phase;
     }
 
     fn camUpdate(self: *Game) void {
@@ -674,6 +803,12 @@ pub const Game = struct {
 
     fn updateDone(self: *Game) void {
         self.updateIdle();
+        // not the last level? auto-advance to the next sector after a beat
+        if (!self.isLastLevel() and self.state_t >= 80) {
+            self.loadLevel(self.level_index + 1) catch {};
+            self.addFlash(0.5, pal.WHITE);
+            return;
+        }
         // portal fireworks while the stats screen shows
         if (self.state_t % 26 == 5 and self.lvl.portal_tx >= 0) {
             const c = self.lvl.portalCenter();
@@ -693,14 +828,14 @@ pub const Game = struct {
     pub fn render(self: *Game, f: *gfx.Frame) void {
         const t = @as(f32, @floatFromInt(self.time_f)) / 60.0;
 
-        bg.draw(f, self.cam.x, t);
+        bg.draw(f, self.cam.x, t, self.lvl.theme == .firewall);
         self.lvl.render(f, &self.cam, t);
         self.foes.draw(f, &self.cam, t);
         self.parts.draw(f, &self.cam);
         if (self.state == .playing) {
             self.plr.render(f, &self.cam, self.god);
         }
-        self.wpn.draw(f, &self.cam);
+        self.wpn.draw(f, &self.cam, self.plr.phase);
         self.fxs.draw(f, &self.cam);
 
         self.renderHud(f);
@@ -719,6 +854,11 @@ pub const Game = struct {
             .game_over => pal.v3(0.80, 0.52, 0.50),
             else => pal.WHITE,
         };
+
+        // ease the palette toward the current phase's warmth
+        const target: f32 = if (self.plr.phase == .red) 1.0 else 0.0;
+        self.phase_warm += (target - self.phase_warm) * cfg.FLIP_EASE;
+        f.warmth = self.phase_warm;
     }
 
     fn renderHud(self: *Game, f: *gfx.Frame) void {

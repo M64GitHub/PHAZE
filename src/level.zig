@@ -17,6 +17,26 @@ pub const Tile = enum(u8) {
     platform, // thin, solid only from above
     destruct, // shootable
     hazard, // energy barbs, sits on the tile's floor
+    gate_blue, // phased block: solid when player is RED (opposite)
+    gate_red, // phased block: solid when player is BLUE (opposite)
+
+    /// The phase this tile "belongs" to (gates only).
+    pub inline fn gateColor(t: Tile) ?cfg.Phase {
+        return switch (t) {
+            .gate_blue => .blue,
+            .gate_red => .red,
+            else => null,
+        };
+    }
+};
+
+pub const Theme = enum { transit, firewall };
+
+pub const LevelDef = struct {
+    name: []const u8,
+    data: []const []const u8,
+    theme: Theme,
+    uses_phase: bool,
 };
 
 pub const PickupKind = enum { cube, cell };
@@ -62,6 +82,10 @@ pub const Level = struct {
     portal_tx: i32 = -1,
     portal_ty: i32 = -1,
 
+    theme: Theme = .transit,
+    uses_phase: bool = false,
+    active_phase: cfg.Phase = .blue, // set each frame from player phase
+
     pickups: [96]Pickup = undefined,
     pickup_count: usize = 0,
 
@@ -74,6 +98,8 @@ pub const Level = struct {
     pub fn init(
         allocator: std.mem.Allocator,
         data: []const []const u8,
+        theme: Theme,
+        uses_phase: bool,
     ) !*Level {
         const h: i32 = @intCast(data.len);
         if (h == 0) return error.EmptyLevel;
@@ -92,6 +118,8 @@ pub const Level = struct {
             .h = h,
             .tiles = try allocator.alloc(Tile, n),
             .energy = try allocator.alloc(f32, n),
+            .theme = theme,
+            .uses_phase = uses_phase,
         };
         @memset(self.tiles, .empty);
         @memset(self.energy, 0);
@@ -122,6 +150,8 @@ pub const Level = struct {
                         self.portal_tx = tx;
                         self.portal_ty = ty;
                     },
+                    'b' => self.tiles[i] = .gate_blue,
+                    'r' => self.tiles[i] = .gate_red,
                     'o' => self.addPickup(tx, ty, .cube),
                     'e' => self.addPickup(tx, ty, .cell),
                     's' => self.addEnemy(.strider, tx, ty),
@@ -182,7 +212,17 @@ pub const Level = struct {
         return t == .solid or t == .destruct;
     }
 
-    /// Does a pixel rect overlap any body-solid tile?
+    /// Phase-aware solidity for a full-block tile (walls, destructibles,
+    /// and gates). A gate is solid only when its color is OPPOSITE the
+    /// active phase; same-phase gates are intangible ghosts.
+    pub inline fn solidTile(self: *const Level, tx: i32, ty: i32) bool {
+        const t = self.tileAt(tx, ty);
+        if (isBody(t)) return true;
+        if (t.gateColor()) |gc| return gc != self.active_phase;
+        return false;
+    }
+
+    /// Does a pixel rect overlap any solid tile (phase-aware)?
     pub fn rectHitsBody(self: *const Level, x: i32, y: i32, w: i32, h: i32) bool {
         const tx0 = @divFloor(x, cfg.TILE);
         const ty0 = @divFloor(y, cfg.TILE);
@@ -192,7 +232,7 @@ pub const Level = struct {
         while (ty <= ty1) : (ty += 1) {
             var tx = tx0;
             while (tx <= tx1) : (tx += 1) {
-                if (isBody(self.tileAt(tx, ty))) return true;
+                if (self.solidTile(tx, ty)) return true;
             }
         }
         return false;
@@ -223,9 +263,13 @@ pub const Level = struct {
         return false;
     }
 
-    /// Solid for projectiles (platforms don't block shots).
+    /// Solid for projectiles (platforms don't block shots; gates block
+    /// only in their solid phase).
     pub inline fn pointBlocksShot(self: *const Level, x: i32, y: i32) bool {
-        return isBody(self.tileAtPx(x, y));
+        return self.solidTile(
+            @divFloor(x, cfg.TILE),
+            @divFloor(y, cfg.TILE),
+        );
     }
 
     /// Destroy a destructible tile at pixel pos. Returns tile coords if
@@ -354,6 +398,14 @@ pub const Level = struct {
                     .platform => drawPlatform(f, tx, sx, sy, e, ts),
                     .destruct => drawDestruct(f, sx, sy, e),
                     .hazard => drawHazard(f, tx, sx, sy, tf),
+                    .gate_blue, .gate_red => self.drawGate(
+                        f,
+                        tile,
+                        sx,
+                        sy,
+                        e,
+                        ts,
+                    ),
                     .empty => unreachable,
                 }
             }
@@ -451,6 +503,41 @@ pub const Level = struct {
         f.hline(sx, sy, cfg.TILE, pal.RIBBON.scale(shim + e * 0.5));
         f.hline(sx, sy + 1, cfg.TILE, pal.TILE_EDGE.scale(0.8 + e));
         f.ghline(sx, sy, cfg.TILE, pal.RIBBON_GLOW.scale(0.35 + e * 0.9));
+    }
+
+    fn drawGate(
+        self: *const Level,
+        f: *gfx.Frame,
+        tile: Tile,
+        sx: i32,
+        sy: i32,
+        e: f32,
+        t: f32,
+    ) void {
+        const T = cfg.TILE;
+        const gc = tile.gateColor().?;
+        const solid = gc != self.active_phase;
+        if (solid) {
+            // filled phase construct: bright, hatched, distinct from world
+            const boost = 1.0 + e * 1.6;
+            f.rect(sx, sy, T, T, pal.GATE_FILL.scale(boost));
+            // diagonal hatch marks it as a phase construct
+            var i: i32 = 0;
+            while (i < T) : (i += 1) {
+                f.px(sx + i, sy + i, pal.GATE_HATCH.scale(0.9 + e));
+            }
+            f.rectOutline(sx, sy, T, T, pal.GATE_EDGE.scale(0.85 + e));
+            f.grect(sx, sy, T, T, pal.GATE_GLOW.scale(0.30 + e * 0.6));
+        } else {
+            // ghost: passable now, shown faint (corners brighter) so the
+            // player can plan the next flip
+            const a = 0.20 + 0.07 * @sin(t * 3.0);
+            f.rectOutline(sx, sy, T, T, pal.GATE_EDGE.scale(a));
+            f.px(sx, sy, pal.GATE_EDGE.scale(a * 2.2));
+            f.px(sx + T - 1, sy, pal.GATE_EDGE.scale(a * 2.2));
+            f.px(sx, sy + T - 1, pal.GATE_EDGE.scale(a * 2.2));
+            f.px(sx + T - 1, sy + T - 1, pal.GATE_EDGE.scale(a * 2.2));
+        }
     }
 
     fn drawDestruct(f: *gfx.Frame, sx: i32, sy: i32, e: f32) void {

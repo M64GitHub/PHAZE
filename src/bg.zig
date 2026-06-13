@@ -22,7 +22,7 @@ inline fn hashf(n: u32) f32 {
     return @as(f32, @floatFromInt(hash(n) & 0xffff)) / 65535.0;
 }
 
-pub fn draw(f: *gfx.Frame, cam_x: f32, t: f32) void {
+pub fn draw(f: *gfx.Frame, cam_x: f32, t: f32, firewall: bool) void {
     // ---- sky gradient (covers whole frame; everything draws over it)
     // breathing is time-stepped so unchanged frames stay byte-identical
     // for the dirty-row output path
@@ -33,6 +33,21 @@ pub fn draw(f: *gfx.Frame, cam_x: f32, t: f32) void {
         const ty = @as(f32, @floatFromInt(y)) /
             @as(f32, @floatFromInt(f.h - 1));
         f.hline(0, y, f.w, pal.BG_TOP.lerp(pal.BG_BOT, ty * ty).scale(breath));
+    }
+
+    // ---- FIREWALL: slow vertical scan bars sweeping across (data wall)
+    if (firewall) {
+        const tb = @floor(t * 6.0) / 6.0;
+        var b: u32 = 0;
+        while (b < 5) : (b += 1) {
+            const fb = @as(f32, @floatFromInt(b));
+            const span = @as(f32, @floatFromInt(cfg.view_w + 40));
+            var bx = @mod(fb * 47.0 + tb * 7.0, span) - 20.0;
+            _ = &bx;
+            const ix: i32 = @intFromFloat(bx);
+            f.gvline(ix, 0, f.h, pal.GATE_GLOW.scale(0.10));
+            f.vline(ix, 0, f.h, pal.GATE_GLOW.scale(0.18));
+        }
     }
 
     // ---- drifting data motes (parallax 0.25)

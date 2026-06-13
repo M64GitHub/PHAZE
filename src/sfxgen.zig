@@ -238,6 +238,12 @@ fn sHit(g: *Gen) void {
     g.add(0, 0.05, 950, 600, .square, 0.3, 0.001, 40, 0, 0);
     g.addNoise(0, 0.03, 0.2, 0.001, 60, 0.3);
 }
+fn sFlip(g: *Gen) void {
+    // a quick phase "whoosh": two opposing sweeps + a soft noise sweep
+    g.add(0, 0.12, 300, 1200, .triangle, 0.35, 0.002, 14, 0, 0);
+    g.add(0, 0.12, 1200, 300, .triangle, 0.30, 0.002, 14, 0, 0);
+    g.addNoise(0, 0.10, 0.10, 0.005, 16, 0.8);
+}
 
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     std.fs.cwd().makePath(dir) catch {};
@@ -259,6 +265,7 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     try make(allocator, rng, dir, "portal", 0.70, sPortal);
     try make(allocator, rng, dir, "death", 0.50, sDeath);
     try make(allocator, rng, dir, "hit", 0.06, sHit);
+    try make(allocator, rng, dir, "flip", 0.12, sFlip);
 
-    std.debug.print("generated 15 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 16 SFX into {s}/\n", .{dir});
 }

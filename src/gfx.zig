@@ -38,6 +38,7 @@ pub const Frame = struct {
     flash: f32 = 0,
     flash_col: pal.V3 = pal.WHITE,
     tint: pal.V3 = pal.WHITE,
+    warmth: f32 = 0, // 0 = cool (blue phase), 1 = hot (red phase)
 
     pub fn init(allocator: std.mem.Allocator, w: i32, h: i32) !*Frame {
         const self = try allocator.create(Frame);
@@ -179,6 +180,18 @@ pub const Frame = struct {
                 r *= self.tint.r;
                 gg *= self.tint.g;
                 b *= self.tint.b;
+
+                // polarity palette swap: lerp toward a warm grade where the
+                // blue channel feeds red. cool cyan world -> hot amber world.
+                if (self.warmth > 0.001) {
+                    const w = self.warmth;
+                    const wr = r + (b - r) * w; // pull red up from blue
+                    const wb = b * (1.0 - 0.78 * w); // drain blue
+                    const wg = gg * (1.0 - 0.18 * w); // slightly hotter
+                    r = wr;
+                    gg = wg;
+                    b = wb;
+                }
 
                 self.surface.color_map[i] = .{
                     .r = @intFromFloat(std.math.clamp(r, 0.0, 1.0) * 255.0),
