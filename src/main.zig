@@ -26,6 +26,7 @@ const input = @import("input.zig");
 const title = @import("title.zig");
 const game_mod = @import("game.zig");
 const termout = @import("termout.zig");
+const gate = @import("gate.zig");
 
 const AppState = enum { title, playing };
 
@@ -57,6 +58,25 @@ pub fn main() !void {
         }
         const frames = try std.fmt.parseInt(u32, args[2], 10);
         try runHeadless(allocator, frames, args[3], false, null, true);
+        return;
+    }
+    if (args.len >= 2 and std.mem.eql(u8, args[1], "--gate-shot")) {
+        if (args.len < 3) {
+            std.debug.print("usage: smb --gate-shot <out.png>\n", .{});
+            return;
+        }
+        const frame = try gfx.Frame.init(allocator, 100, 66);
+        defer frame.deinit();
+        var t: f32 = 0;
+        var i: u32 = 0;
+        while (i < 24) : (i += 1) {
+            frame.beginFrame();
+            gate.renderScene(frame, 100, 33, t);
+            frame.composite();
+            t += 0.12;
+        }
+        try frame.savePng(allocator, args[2].ptr, 6);
+        std.debug.print("saved {s}\n", .{args[2]});
         return;
     }
     if (args.len >= 2 and std.mem.eql(u8, args[1], "--map")) {
@@ -203,12 +223,13 @@ const Tty = struct {
 };
 
 fn runTerminal(allocator: std.mem.Allocator, kitty: bool) !void {
-    const terminal_size = try movy.terminal.getSize();
-    if (terminal_size.width < cfg.MIN_TERM_COLS or
-        terminal_size.height < cfg.MIN_TERM_ROWS)
+    var terminal_size = try movy.terminal.getSize();
+    if (terminal_size.width < gate.GATE_MIN_COLS or
+        terminal_size.height < gate.GATE_MIN_ROWS)
     {
+        // too small even for the animated resize gate
         std.debug.print(
-            "S.M.B. needs a terminal of at least {d}x{d} " ++
+            "S.M.B. needs a terminal of at least {d}x{d} cells " ++
                 "(yours is {d}x{d}).\n" ++
                 "Zoom out (cmd/ctrl + minus) or enlarge the window.\n",
             .{
@@ -220,13 +241,6 @@ fn runTerminal(allocator: std.mem.Allocator, kitty: bool) !void {
         );
         return;
     }
-
-    // adapt viewport width to the terminal (uses full width up to the cap)
-    cfg.view_w = std.math.clamp(
-        @as(i32, @intCast(terminal_size.width)),
-        cfg.MIN_VIEW_W,
-        cfg.MAX_VIEW_W,
-    );
 
     try movy.terminal.beginRawMode();
     defer movy.terminal.endRawMode();
@@ -244,6 +258,18 @@ fn runTerminal(allocator: std.mem.Allocator, kitty: bool) !void {
     // terminals (must be pushed inside the alternate screen)
     if (kitty) movy.input.enableKittyKeyboard();
     defer if (kitty) movy.input.disableKittyKeyboard();
+
+    // animated resize gate: waits (with style) until the terminal fits
+    if (try gate.run(allocator) == .quit) return;
+    _ = try std.posix.write(std.posix.STDOUT_FILENO, "\x1b[2J");
+    terminal_size = try movy.terminal.getSize();
+
+    // adapt viewport width to the terminal (uses full width up to the cap)
+    cfg.view_w = std.math.clamp(
+        @as(i32, @intCast(terminal_size.width)),
+        cfg.MIN_VIEW_W,
+        cfg.MAX_VIEW_W,
+    );
 
     // The Screen covers ONLY the game area, not the whole terminal:
     // every byte written per frame costs terminal-emulator time, so we

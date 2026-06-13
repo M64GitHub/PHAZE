@@ -3,6 +3,17 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.1.2] — 2026-06-13
+
+### Added
+- Animated resize gate (`src/gate.zig`): when the terminal is too small,
+  instead of exiting we show glowing, pulsing stretch-arrows (per axis;
+  a satisfied axis dims), a live `current vs needed` size readout, and
+  poll at ~8 fps — the game continues automatically (with a flash) the
+  moment the window fits. `q`/ESC quits. Below 40x10 cells the gate
+  itself can't render, so a plain-text message is printed instead.
+- `--gate-shot out.png` dev preview.
+
 ## [0.1.1] — 2026-06-13
 
 ### Added

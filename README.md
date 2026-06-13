@@ -22,8 +22,10 @@ part of every kill rains down as data shards that home back to you.
 
 ## Run it
 
-Requires zig 0.15.2 and a terminal of at least **120x38** cells — the
-viewport adapts to your terminal width (up to 160 columns). The movy
+Requires zig 0.15.2 and a terminal of at least **110x38** cells — the
+viewport adapts to your terminal width (up to 160 columns). Too small?
+You get an animated resize gate with pulsing stretch-arrows and a live
+size readout; the game continues the moment the window fits. The movy
 engine is referenced as a path dependency at `../../../m64/space_64/movy`.
 
 ```sh
