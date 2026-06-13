@@ -2,10 +2,11 @@
 //! A neon block run'n'gun for the terminal, built on movy.
 //!
 //! Usage:
-//!   smb [--kitty]                play (needs a >= 110x38 terminal);
-//!                                --kitty enables the kitty keyboard
-//!                                protocol: real key press/release events
-//!                                (kitty, ghostty, wezterm, foot, iterm2)
+//!   smb [--kitty|--no-kitty]     play (needs a >= 110x38 terminal).
+//!                                The kitty keyboard protocol (real key
+//!                                press/release events) is AUTODETECTED
+//!                                via the CSI ? u / DA handshake;
+//!                                --kitty forces it on, --no-kitty off.
 //!   smb --shot N out.png [x]     headless: demo-bot plays N frames,
 //!                                screenshot (optional spawn x in px)
 //!   smb --title-shot N out.png   headless: title screen at frame N
@@ -96,11 +97,66 @@ pub fn main() !void {
         return;
     }
 
-    var kitty = false;
+    var kitty_arg: KittyArg = .auto;
     for (args[1..]) |arg| {
-        if (std.mem.eql(u8, arg, "--kitty")) kitty = true;
+        if (std.mem.eql(u8, arg, "--kitty")) kitty_arg = .on;
+        if (std.mem.eql(u8, arg, "--no-kitty")) kitty_arg = .off;
     }
-    try runTerminal(allocator, kitty);
+    try runTerminal(allocator, kitty_arg);
+}
+
+const KittyArg = enum { auto, on, off };
+
+/// Kitty keyboard protocol autodetection (the canonical handshake):
+/// send the flags query `CSI ? u` followed by Primary Device Attributes
+/// `CSI c`. Every terminal answers DA; only kitty-protocol terminals
+/// answer the flags query (CSI ? <flags> u) — and they answer it FIRST.
+/// Must run in raw mode. Consumes the replies so they never reach the
+/// game's input parser.
+fn detectKittyKeyboard() bool {
+    _ = std.posix.write(std.posix.STDOUT_FILENO, "\x1b[?u\x1b[c") catch
+        return false;
+
+    var buf: [256]u8 = undefined;
+    var len: usize = 0;
+    var kitty = false;
+    var waited_ms: u32 = 0;
+
+    while (waited_ms < 300) {
+        var fds = [_]std.posix.pollfd{.{
+            .fd = std.posix.STDIN_FILENO,
+            .events = std.posix.POLL.IN,
+            .revents = 0,
+        }};
+        const ready = std.posix.poll(&fds, 25) catch break;
+        waited_ms += 25;
+        if (ready == 0) continue;
+
+        const n = std.posix.read(std.posix.STDIN_FILENO, buf[len..]) catch
+            break;
+        if (n == 0) continue;
+        len += n;
+
+        // scan complete CSI sequences; ignore anything else (keystrokes)
+        var i: usize = 0;
+        while (i + 1 < len) {
+            if (buf[i] == 0x1b and buf[i + 1] == '[') {
+                var j = i + 2;
+                while (j < len and (buf[j] < 0x40 or buf[j] > 0x7e)) {
+                    j += 1;
+                }
+                if (j >= len) break; // incomplete, wait for more bytes
+                const private = i + 2 < len and buf[i + 2] == '?';
+                if (private and buf[j] == 'u') kitty = true;
+                if (private and buf[j] == 'c') return kitty; // DA = done
+                i = j + 1;
+            } else {
+                i += 1;
+            }
+        }
+        if (len >= buf.len - 8) break; // someone is mashing the keyboard
+    }
+    return kitty;
 }
 
 // ---------------------------------------------------------------- headless
@@ -222,7 +278,7 @@ const Tty = struct {
     }
 };
 
-fn runTerminal(allocator: std.mem.Allocator, kitty: bool) !void {
+fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg) !void {
     var terminal_size = try movy.terminal.getSize();
     if (terminal_size.width < gate.GATE_MIN_COLS or
         terminal_size.height < gate.GATE_MIN_ROWS)
@@ -256,6 +312,11 @@ fn runTerminal(allocator: std.mem.Allocator, kitty: bool) !void {
 
     // kitty keyboard protocol: real press/release events on supporting
     // terminals (must be pushed inside the alternate screen)
+    const kitty = switch (kitty_arg) {
+        .on => true,
+        .off => false,
+        .auto => detectKittyKeyboard(),
+    };
     if (kitty) movy.input.enableKittyKeyboard();
     defer if (kitty) movy.input.disableKittyKeyboard();
 

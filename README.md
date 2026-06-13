@@ -32,13 +32,13 @@ engine is referenced as a path dependency at `../../../m64/space_64/movy`.
 zig build run
 ```
 
-On a terminal speaking the kitty keyboard protocol (kitty, ghostty,
-wezterm, foot, recent iTerm2) you can opt into **real key press/release
-events** — noticeably more precise platforming:
-
-```sh
-zig-out/bin/smb --kitty
-```
+On terminals speaking the kitty keyboard protocol (kitty, ghostty,
+wezterm, foot, recent iTerm2) the game gets **real key press/release
+events** — noticeably more precise platforming. Support is
+**autodetected at startup** (the `CSI ? u` + Device Attributes
+handshake); the title screen shows an indicator when it's active.
+`--kitty` forces it on, `--no-kitty` forces the legacy hold-window
+input.
 
 ## Controls
 

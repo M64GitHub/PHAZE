@@ -3,6 +3,25 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.1.3] — 2026-06-13
+
+### Added
+- Kitty keyboard protocol **autodetection** — exact key events are now
+  the default wherever supported. Canonical handshake: emit `CSI ? u`
+  (flags query) + `CSI c` (Primary Device Attributes); every terminal
+  answers DA, only kitty-protocol terminals answer the flags query, and
+  they answer it first — so DA doubles as the end-of-detection marker
+  (300 ms timeout as safety net). Replies are consumed before the game's
+  input parser starts. `--kitty` forces on, `--no-kitty` forces legacy.
+
+### Learned
+11. **Terminal capability detection via answerback ordering.** Pair any
+    capability query with a universally-answered query (DA) sent right
+    after it: the guaranteed reply acts as the "not supported" signal
+    and bounds the wait, no timeout guessing needed in the common case.
+    Works in raw mode with a tiny CSI scanner that skips interleaved
+    keystrokes.
+
 ## [0.1.2] — 2026-06-13
 
 ### Added
