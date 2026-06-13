@@ -736,7 +736,7 @@ pub const Level = struct {
         }
     }
 
-    /// A big animated, glowing weapon pickup emblem centered at (cx,cy).
+    /// A small, very bright pulsating square weapon pickup at (cx,cy).
     fn drawWeaponPickup(
         f: *gfx.Frame,
         cx: i32,
@@ -746,38 +746,11 @@ pub const Level = struct {
         glow: pal.V3,
         kind: PickupKind,
     ) void {
-        const puls = 0.6 + 0.4 * @sin(t * 3.0 + @as(f32, @floatFromInt(cx)));
-        // breathing halo
-        f.grect(cx - 4, cy - 4, 9, 9, glow.scale(0.5 + 0.5 * puls));
-        f.grect(cx - 2, cy - 2, 5, 5, glow.scale(0.8 + 0.4 * puls));
-        // diamond frame
-        f.px(cx, cy - 3, col.scale(puls));
-        f.px(cx, cy + 3, col.scale(puls));
-        f.px(cx - 3, cy, col.scale(puls));
-        f.px(cx + 3, cy, col.scale(puls));
+        _ = kind;
+        const puls = 0.7 + 0.3 * @sin(t * 6.0 + @as(f32, @floatFromInt(cx)));
+        // tight glow + bright 3x3 square + white core
+        f.grect(cx - 2, cy - 2, 5, 5, glow.scale(0.6 + 0.6 * puls));
+        f.rect(cx - 1, cy - 1, 3, 3, col.scale(0.9 + 0.4 * puls));
         f.px(cx, cy, pal.WHITE);
-
-        if (kind == .seeker) {
-            // three orbiting "homing" sparks
-            var k: i32 = 0;
-            while (k < 3) : (k += 1) {
-                const a = t * 3.0 + @as(f32, @floatFromInt(k)) * 2.094;
-                const ox: i32 = @intFromFloat(@cos(a) * 2.6);
-                const oy: i32 = @intFromFloat(@sin(a) * 2.6);
-                f.px(cx + ox, cy + oy, col);
-                f.gpx(cx + ox, cy + oy, col.scale(0.6));
-            }
-        } else {
-            // a rotating beam spoke
-            const a = t * 2.4;
-            var r: i32 = 1;
-            while (r <= 3) : (r += 1) {
-                const fx_ = @as(f32, @floatFromInt(r));
-                const ox: i32 = @intFromFloat(@cos(a) * fx_);
-                const oy: i32 = @intFromFloat(@sin(a) * fx_);
-                f.px(cx + ox, cy + oy, col.scale(puls));
-                f.px(cx - ox, cy - oy, col.scale(puls * 0.6));
-            }
-        }
     }
 };

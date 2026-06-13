@@ -676,21 +676,28 @@ pub const Boss = struct {
         const sy = cam.sy(@intFromFloat(n.cy));
         const vuln = player_phase != n.phase;
         const flash: f32 = if (n.hit_flash > 0) 1.0 else 0.0;
-        const body = pal.BOSS_BODY.scale(1.4).lerp(pal.WHITE, flash);
-        // small diamond
-        f.px(sx, sy - 2, body);
-        f.px(sx - 1, sy - 1, body);
-        f.px(sx + 1, sy - 1, body);
-        f.px(sx - 2, sy, body);
-        f.px(sx + 2, sy, body);
-        f.px(sx - 1, sy + 1, body);
-        f.px(sx + 1, sy + 1, body);
-        f.px(sx, sy + 2, body);
+        // a mini phase-construct: bright 5x5 hollow square frame + hot core,
+        // reads as one half of the boss (not a stray bubble)
+        const edge = pal.BOSS_EDGE.scale(0.9 + 0.3 * @sin(t * 5.0)).lerp(pal.WHITE, flash);
+        f.rectOutline(sx - 2, sy - 2, 5, 5, edge);
+        // corner accents pulse
+        const acc = pal.BOSS_EDGE.lerp(pal.WHITE, flash);
+        f.px(sx - 2, sy - 2, acc);
+        f.px(sx + 2, sy - 2, acc);
+        f.px(sx - 2, sy + 2, acc);
+        f.px(sx + 2, sy + 2, acc);
         const core = if (vuln)
             pal.BOSS_CORE.scale(0.7 + 0.3 * @sin(t * 9.0))
         else
             pal.BOSS_SHIELD;
+        f.rect(sx - 1, sy - 1, 3, 3, core.scale(0.5));
         f.px(sx, sy, core);
-        f.grect(sx - 2, sy - 2, 5, 5, pal.BOSS_GLOW.scale(if (vuln) 1.0 else 0.4));
+        f.grect(
+            sx - 3,
+            sy - 3,
+            7,
+            7,
+            pal.BOSS_GLOW.scale(if (vuln) 1.1 else 0.4),
+        );
     }
 };

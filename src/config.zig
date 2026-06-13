@@ -100,8 +100,9 @@ pub const SEEKER_TURN: f32 = 0.30; // homing steer strength 0..1
 pub const ROTO_METER_MAX: i32 = 240; // ~4s of beam
 pub const ROTO_RECHARGE: i32 = 2; // meter regained per idle frame
 pub const ROTO_ROT_SPEED: f32 = 0.045; // rad/frame while sweeping
-pub const ROTO_LEN: i32 = 170; // px ray length
-pub const ROTO_HIT_EVERY: u32 = 6; // frames between damage ticks per target
+pub const ROTO_LEN: i32 = 190; // px ray length
+pub const ROTO_HIT_EVERY: u32 = 4; // frames between damage ticks
+pub const ROTO_DMG: i32 = 2; // damage per tick (pierces all on the ray)
 
 // BOSS slam
 pub const BOSS_SLAM_EVERY: u32 = 480; // frames between slams (scaled by aggr)

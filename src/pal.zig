@@ -115,6 +115,9 @@ pub const SEEKER = v3(0.55, 1.00, 0.90); // homing dart
 pub const ROTO = v3(1.00, 0.80, 0.35); // sweeping beam (gold)
 pub const SEEKER_GLOW = v3(0.10, 0.40, 0.36);
 pub const ROTO_GLOW = v3(0.40, 0.28, 0.06);
+// the ROTO beam itself: hot pink with a white core + energy wobble
+pub const ROTO_BEAM = v3(1.00, 0.30, 0.72);
+pub const ROTO_BEAM_GLOW = v3(0.55, 0.10, 0.34);
 pub const PORTAL = v3(0.90, 1.00, 1.00);
 pub const SHARD = v3(0.45, 0.95, 1.00); // derez shards (collectible)
 pub const WHITE = v3(1, 1, 1);

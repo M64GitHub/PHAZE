@@ -195,55 +195,61 @@ pub const Game = struct {
         return null;
     }
 
-    /// ROTO beam: hitscan ray from (ox,oy) at roto_angle to first
-    /// enemy/boss/solid tile; damages on tick frames. Stores endpoints.
+    /// ROTO beam: hitscan ray from (ox,oy) at roto_angle. PIERCES enemies
+    /// and the boss (continues through them), stops at the first solid
+    /// tile. On tick frames it damages every target it crosses.
     fn rotoBeam(self: *Game, ox: i32, oy: i32) void {
         const dx = @cos(self.roto_angle);
         const dy = @sin(self.roto_angle);
-        var hitx = ox;
-        var hity = oy;
-        var hit_enemy: ?*enemies.Enemy = null;
+        const tick = (self.roto_hit_t +% 1) % cfg.ROTO_HIT_EVERY == 0;
+        self.roto_hit_t +%= 1;
+        if (self.roto_hit_t % 8 == 0) self.audio.play(.roto);
+
+        var endx = ox;
+        var endy = oy;
+        var boss_hx: i32 = 0;
+        var boss_hy: i32 = 0;
         var hit_boss = false;
         var len: f32 = 3;
         const maxlen: f32 = @floatFromInt(cfg.ROTO_LEN);
         while (len < maxlen) : (len += 2) {
             const px = ox + @as(i32, @intFromFloat(dx * len));
             const py = oy + @as(i32, @intFromFloat(dy * len));
-            hitx = px;
-            hity = py;
-            if (self.enemyAt(px, py)) |e| {
-                hit_enemy = e;
-                break;
+            endx = px;
+            endy = py;
+            if (self.lvl.pointBlocksShot(px, py)) break; // beam stops at walls
+            if (tick) {
+                if (self.enemyAt(px, py)) |e| {
+                    if (e.hit_flash == 0) self.damageEnemy(e, cfg.ROTO_DMG);
+                }
+                if (self.boss.active and !hit_boss and
+                    self.boss.containsPoint(px, py))
+                {
+                    hit_boss = true;
+                    boss_hx = px;
+                    boss_hy = py;
+                }
             }
-            if (self.boss.active and self.boss.containsPoint(px, py)) {
-                hit_boss = true;
-                break;
-            }
-            if (self.lvl.pointBlocksShot(px, py)) break;
         }
         self.roto_x0 = ox;
         self.roto_y0 = oy;
-        self.roto_x1 = hitx;
-        self.roto_y1 = hity;
+        self.roto_x1 = endx;
+        self.roto_y1 = endy;
+        self.lvl.stampEnergy(endx, endy, 0.16, 1);
 
-        self.roto_hit_t +%= 1;
-        if (self.roto_hit_t % 10 == 0) self.audio.play(.roto);
-        self.lvl.stampEnergy(hitx, hity, 0.16, 1);
-
-        if (self.roto_hit_t % cfg.ROTO_HIT_EVERY == 0) {
+        if (tick) {
             self.parts.burst(
-                @floatFromInt(hitx),
-                @floatFromInt(hity),
+                @floatFromInt(endx),
+                @floatFromInt(endy),
                 3,
-                pal.ROTO,
-                1.0,
+                pal.ROTO_BEAM,
+                1.2,
                 .spark,
             );
-            if (hit_enemy) |e| self.damageEnemy(e, 1);
             if (hit_boss) {
-                const res = self.boss.hitAt(hitx, hity, self.plr.phase, 1);
+                const res = self.boss.hitAt(boss_hx, boss_hy, self.plr.phase, cfg.ROTO_DMG);
                 if (res == .hit or res == .killed) {
-                    self.onBossHit(hitx, hity);
+                    self.onBossHit(boss_hx, boss_hy);
                     if (res == .killed) self.onBossNodeKilled();
                 }
                 self.checkBossSplit();
@@ -1186,20 +1192,34 @@ pub const Game = struct {
     }
 
     fn drawRotoBeam(self: *Game, f: *gfx.Frame) void {
-        // bresenham-ish line from origin to endpoint with glow
+        // pink beam with a white-hot core + energy wobble crackle
         var x0 = self.cam.sx(self.roto_x0);
         var y0 = self.cam.sy(self.roto_y0);
         const x1 = self.cam.sx(self.roto_x1);
         const y1 = self.cam.sy(self.roto_y1);
+        // unit perpendicular for wobble (beam dir from angle)
+        const px = -@sin(self.roto_angle);
+        const py = @cos(self.roto_angle);
+        const t = @as(f32, @floatFromInt(self.time_f));
         const dx: i32 = @intCast(@abs(x1 - x0));
         const dy: i32 = -@as(i32, @intCast(@abs(y1 - y0)));
         const sx: i32 = if (x0 < x1) 1 else -1;
         const sy: i32 = if (y0 < y1) 1 else -1;
         var err = dx + dy;
-        var guard: u32 = 0;
-        while (guard < 400) : (guard += 1) {
-            f.px(x0, y0, pal.ROTO);
-            f.gpx(x0, y0, pal.ROTO_GLOW.scale(1.2));
+        var step: u32 = 0;
+        while (step < 400) : (step += 1) {
+            // glow halo, pink body, white core
+            f.gpx(x0, y0, pal.ROTO_BEAM_GLOW.scale(1.4));
+            f.px(x0, y0, pal.ROTO_BEAM);
+            f.px(x0, y0, pal.WHITE); // hot core overwrites center
+            // energy wobble: sparks oscillating off the beam axis
+            if (step % 3 == 0) {
+                const w = @sin(t * 0.9 + @as(f32, @floatFromInt(step)) * 0.7) * 2.0;
+                const wx = x0 + @as(i32, @intFromFloat(px * w));
+                const wy = y0 + @as(i32, @intFromFloat(py * w));
+                f.px(wx, wy, pal.ROTO_BEAM.scale(0.7));
+                f.gpx(wx, wy, pal.ROTO_BEAM_GLOW);
+            }
             if (x0 == x1 and y0 == y1) break;
             const e2 = 2 * err;
             if (e2 >= dy) {
@@ -1213,10 +1233,11 @@ pub const Game = struct {
         }
         // hot endpoint + muzzle
         f.rect(x1 - 1, y1 - 1, 3, 3, pal.WHITE);
-        f.grect(x1 - 2, y1 - 2, 5, 5, pal.ROTO_GLOW.scale(1.4));
+        f.grect(x1 - 2, y1 - 2, 5, 5, pal.ROTO_BEAM_GLOW.scale(1.6));
         const mx = self.cam.sx(self.roto_x0);
         const my = self.cam.sy(self.roto_y0);
-        f.grect(mx - 2, my - 2, 5, 5, pal.ROTO_GLOW.scale(1.2));
+        f.rect(mx - 1, my - 1, 3, 3, pal.ROTO_BEAM);
+        f.grect(mx - 2, my - 2, 5, 5, pal.ROTO_BEAM_GLOW.scale(1.4));
     }
 
     fn renderHud(self: *Game, f: *gfx.Frame) void {
