@@ -1,0 +1,16 @@
+.{
+    .name = .smb,
+    .version = "0.1.0",
+    .fingerprint = 0xda191a85aa20df43,
+    .minimum_zig_version = "0.15.2",
+    .dependencies = .{
+        .movy = .{
+            .path = "../../../m64/space_64/movy",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

@@ -1,0 +1,81 @@
+//! S.M.B. — SUPER MEGA BLASTER
+//! All tuning constants in one place. Tweak freely.
+
+const std = @import("std");
+
+// ---------------------------------------------------------------- view
+/// Viewport width adapts to the terminal at startup (handled in main).
+pub var view_w: i32 = 150; // logical pixels (terminal columns)
+pub const MIN_VIEW_W: i32 = 110;
+pub const MAX_VIEW_W: i32 = 160;
+pub const VIEW_H: i32 = 74; // logical pixel rows (37 terminal lines)
+pub const HUD_H: i32 = 4; // top HUD strip, in pixels
+pub const PLAY_H: i32 = VIEW_H - HUD_H; // 70 px = 14 tiles
+
+pub const MIN_TERM_COLS: usize = @intCast(MIN_VIEW_W);
+pub const MIN_TERM_ROWS: usize = 38;
+
+// Game speed is frame-locked: at 30 the whole game runs in slow motion.
+// Keep 60 — terminal stalls are handled by the writer thread instead.
+pub const FPS: u64 = 60;
+pub const FRAME_NS: u64 = std.time.ns_per_s / FPS;
+
+// ---------------------------------------------------------------- world
+pub const TILE: i32 = 5; // tile size in pixels
+
+// subpixel fixed point: SUB units per pixel
+pub const SUB: i32 = 256;
+
+// ---------------------------------------------------------------- player
+pub const P_W: i32 = 4; // hitbox width px
+pub const P_H: i32 = 8; // hitbox height px
+pub const P_ACCEL: i32 = 46; // sub-px/frame^2, ground
+pub const P_AIR_ACCEL: i32 = 32;
+pub const P_MAX_RUN: i32 = 346; // ~1.35 px/frame
+pub const P_FRICTION_NUM: i32 = 210; // vel *= 210/256 when no input
+pub const P_JUMP_V: i32 = -616; // ~2.4 px/frame up
+pub const P_GRAV_UP: i32 = 41; // rising gravity
+pub const P_GRAV_DOWN: i32 = 52; // falling gravity (heavier = snappy)
+pub const P_MAX_FALL: i32 = 717; // ~2.8 px/frame
+pub const COYOTE_FRAMES: u8 = 6;
+pub const JUMP_BUFFER_FRAMES: u8 = 7;
+pub const STOMP_BOUNCE_V: i32 = -460; // hop after stomping an enemy
+pub const RESPAWN_FRAMES: u32 = 50;
+pub const INVULN_FRAMES: u32 = 90; // after shield break / respawn
+
+// ---------------------------------------------------------------- input
+// Terminals have no key-release events; we simulate "held" keys.
+// A fresh press must survive the OS autorepeat initial delay,
+// repeats arrive fast so they get a shorter window.
+pub const KEY_FRESH_FRAMES: u8 = 32; // ~530ms
+pub const KEY_REPEAT_FRAMES: u8 = 13; // ~215ms
+
+// ---------------------------------------------------------------- fx
+// Hit-stop (frames the simulation freezes for impact feedback).
+pub const HITSTOP_STOMP: u32 = 2;
+pub const HITSTOP_KILL: u32 = 3;
+pub const HITSTOP_RAIL: u32 = 4;
+pub const HITSTOP_DEATH: u32 = 6;
+
+pub const GLOW_DECAY: f32 = 0.72; // trail persistence per frame
+pub const GLOW_BLUR: bool = true;
+pub const SCANLINE_MUL: f32 = 0.87; // odd pixel rows darkened
+pub const VIGNETTE_AMT: f32 = 0.22;
+pub const FLASH_DECAY: f32 = 0.86;
+pub const SHAKE_DECAY: f32 = 0.90;
+
+// ---------------------------------------------------------------- weapons
+pub const PULSE_COOLDOWN: u32 = 7; // frames between shots
+pub const PULSE_SPEED: i32 = 640; // sub-px/frame
+pub const DISC_SPEED: i32 = 520;
+pub const DISC_RANGE: i32 = 64; // px before returning
+pub const RAIL_CELLS_MAX: u8 = 3;
+pub const SHARDS_PER_CELL: u32 = 12; // collected derez shards per rail cell
+pub const BOLT_SPEED: i32 = 280; // enemy bolts
+
+// ---------------------------------------------------------------- game
+pub const START_LIVES: u8 = 30;
+pub const SCORE_STRIDER: u32 = 100;
+pub const SCORE_DRONE: u32 = 150;
+pub const SCORE_TURRET: u32 = 250;
+pub const SCORE_CUBE: u32 = 50;

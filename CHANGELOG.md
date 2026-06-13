@@ -1,0 +1,84 @@
+# Changelog
+
+All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
+sections are the point: findings worth more than the code.
+
+## [0.1.0] — 2026-06-13
+
+### Added
+- Complete vertical slice: level TRANSIT-01 (start → pit → striders →
+  plateau → gap bridge → derez wall → checkpoint → turret arena → zigzag
+  climb → sky bridge over hazard route → gauntlet → portal).
+- Living Grid: per-tile energy field + traveling pulse rings; landings,
+  shots, kills and pickups light up the world geometry.
+- Weapons: PULSE (rapid, breaks blocks), DISC (piercing boomerang, catch
+  to rethrow), RAIL (cell-powered full-width beam, derezzes terrain).
+- Rail economy: enemies derez into pixel shards that home to the player;
+  12 shards charge one rail cell (progress bar in HUD, red blink when
+  firing empty).
+- Enemies: STRIDER (edge patrol, stompable), DRONE (telegraphed dive),
+  TURRET (aimed 3-bolt volleys, armored, stompable).
+- Renderer: solid layer + persistent glow layer (blur+decay each frame =
+  trails and bloom for free), scanlines, vignette, flash/tint grading,
+  trauma-based camera shake, hit-stop.
+- Title screen with logo assembled from converging data particles over
+  the living level; pause; god mode (G); restart (R).
+- Terminal output path (`src/termout.zig`): dirty-row diffed ANSI with
+  run-length color elision + a writer thread with latest-wins mailbox —
+  the game loop never blocks on the terminal.
+- Headless dev tools (no tty needed): `--shot N out.png [x]` (demo bot +
+  PNG screenshot), `--title-shot`, `--map` (whole level in one image),
+  `--bench`, in-game F1 perf overlay (upd/gfx/enc/write/drops/rows).
+- Backported to movy as `movy.DiffOutput` (generalized: transparency,
+  text cells, shadow comparison; `.sync`/`.threaded`); converted
+  `demos/stars.zig` and `demos/simple_game.zig`.
+
+### Fixed
+- Corner pixels on 90° light-line junctions: (1) inside corners where a
+  walk-ribbon runs into a wall base, (2) underside corners where an
+  exposed bottom edge runs into a wall column (sky-bridge end cap). The
+  world outline now reads as continuous circuit traces.
+- Viewport width adapts to the terminal (110–160 cols) instead of
+  requiring exactly 150.
+- Lives display capped at 6 slots (30 test lives flooded the HUD).
+
+### Learned
+1. **The tmux freeze.** Keypress-correlated 45–220 ms stalls were the
+   blocking stdout `write()`, not input handling: full-frame ANSI output
+   (~200 KB/frame, ~12 MB/s) saturates the pty, and tmux's
+   single-threaded event loop stops draining it whenever it processes
+   keystrokes. Diagnosis came from a clean experiment: standing against
+   a wall (zero pixels change) and tapping a key still spiked — so it
+   could not be rendering. Fix: dirty-row diffing (10–50x fewer bytes)
+   plus a writer thread so a stalled terminal costs a dropped frame, not
+   a frozen game. Works flawlessly inside tmux now; also makes ssh play
+   feasible.
+2. **Headless FPS numbers lie.** Simulation + FX cost 0.08 ms/frame; the
+   real budget is the terminal emulator consuming ANSI. Measure the
+   write segment separately (F1 overlay) — it is the only number the
+   emulator controls.
+3. **Game speed is frame-locked.** Dropping FPS 60→30 halves game speed;
+   it is not a performance lever.
+4. **Terminals have no key-release events.** Held keys are simulated
+   with refresh-on-event hold windows — long on fresh press (~530 ms, to
+   survive the OS initial autorepeat delay), short on repeats (~215 ms).
+   Combined with acceleration/friction movement, coyote time and jump
+   buffering, terminal input can feel like a real platformer.
+5. **Hit-stop is only safe when output can't block.** Intentional impact
+   freezes read as stutter when the terminal can also stall the loop;
+   with the writer thread in place the original punchy values
+   (2/3/4/6 frames) work as designed.
+6. **Dirty-row diffing needs byte-identical static rows.** Continuous
+   sin(t) animations dirty every row they touch; stepping their clocks
+   (sky breath 2 Hz, window blinks 4 Hz, ribbon shimmer 20 Hz) is
+   visually identical and lets the differ skip them.
+7. **movy notes.** `beginRawMode` enables `?1003h` all-mouse-motion
+   reporting — disable it for keyboard games or mouse moves flood stdin.
+   `putStrXY` text lands on even pixel rows only (text y is in
+   text-line coordinates). Consumers link lodepng through the module —
+   its encoder doubles as a headless screenshot tool, which enabled the
+   entire visual dev loop (Claude can see rendered frames as PNGs).
+8. **Zig 0.15 gotchas met along the way:** `@min` range-narrows result
+   types (u32 min comptime 12 → u4); `std.mem.eql` can't compare
+   structs; `@abs` returns unsigned; `build.zig.zon` fingerprints are
+   suggested by the compiler on first build.

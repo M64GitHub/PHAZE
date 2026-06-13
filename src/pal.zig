@@ -1,0 +1,103 @@
+//! TRON palette + float color math.
+//! Discipline: friendly = cyan/white, hostile = orange, world = deep teal-blue.
+
+const std = @import("std");
+const movy = @import("movy");
+
+pub const Rgb = movy.core.types.Rgb;
+
+/// Linear float color, 0..1 range (may exceed 1 during accumulation).
+pub const V3 = struct {
+    r: f32 = 0,
+    g: f32 = 0,
+    b: f32 = 0,
+
+    pub inline fn add(a: V3, b_: V3) V3 {
+        return .{ .r = a.r + b_.r, .g = a.g + b_.g, .b = a.b + b_.b };
+    }
+
+    pub inline fn scale(a: V3, s: f32) V3 {
+        return .{ .r = a.r * s, .g = a.g * s, .b = a.b * s };
+    }
+
+    pub inline fn mul(a: V3, b_: V3) V3 {
+        return .{ .r = a.r * b_.r, .g = a.g * b_.g, .b = a.b * b_.b };
+    }
+
+    pub inline fn lerp(a: V3, b_: V3, t: f32) V3 {
+        return .{
+            .r = a.r + (b_.r - a.r) * t,
+            .g = a.g + (b_.g - a.g) * t,
+            .b = a.b + (b_.b - a.b) * t,
+        };
+    }
+};
+
+pub inline fn v3(r: f32, g: f32, b: f32) V3 {
+    return .{ .r = r, .g = g, .b = b };
+}
+
+pub inline fn toRgb(c: V3) Rgb {
+    return .{
+        .r = @intFromFloat(std.math.clamp(c.r, 0.0, 1.0) * 255.0),
+        .g = @intFromFloat(std.math.clamp(c.g, 0.0, 1.0) * 255.0),
+        .b = @intFromFloat(std.math.clamp(c.b, 0.0, 1.0) * 255.0),
+    };
+}
+
+pub inline fn fromRgb(c: Rgb) V3 {
+    return .{
+        .r = @as(f32, @floatFromInt(c.r)) / 255.0,
+        .g = @as(f32, @floatFromInt(c.g)) / 255.0,
+        .b = @as(f32, @floatFromInt(c.b)) / 255.0,
+    };
+}
+
+// ------------------------------------------------------------ background
+pub const BG_TOP = v3(0.008, 0.016, 0.045);
+pub const BG_BOT = v3(0.030, 0.075, 0.130);
+pub const GRID_LINE = v3(0.040, 0.160, 0.200);
+pub const GRID_LINE_FAR = v3(0.020, 0.080, 0.105);
+pub const TOWER = v3(0.018, 0.070, 0.095);
+pub const TOWER_EDGE = v3(0.050, 0.220, 0.280);
+pub const MOTE = v3(0.10, 0.45, 0.55);
+
+// ------------------------------------------------------------ world tiles
+pub const TILE_BODY = v3(0.014, 0.105, 0.135);
+pub const TILE_BODY_DARK = v3(0.008, 0.062, 0.082);
+pub const TILE_EDGE = v3(0.10, 0.55, 0.66); // exposed faces
+pub const RIBBON = v3(0.62, 0.97, 1.00); // walkable top line
+pub const RIBBON_GLOW = v3(0.06, 0.30, 0.36);
+pub const DESTRUCT_BODY = v3(0.115, 0.075, 0.150); // violet-ish blocks
+pub const DESTRUCT_EDGE = v3(0.46, 0.32, 0.78);
+pub const HAZARD = v3(1.00, 0.30, 0.05);
+
+// ------------------------------------------------------------ player
+pub const PLAYER_CORE = v3(0.92, 1.00, 1.00);
+pub const PLAYER_BODY = v3(0.10, 0.78, 0.92);
+pub const PLAYER_DARK = v3(0.03, 0.30, 0.40);
+pub const PLAYER_TRAIL = v3(0.020, 0.140, 0.170);
+
+// ------------------------------------------------------------ hostiles
+pub const ENEMY_BODY = v3(0.95, 0.52, 0.08);
+pub const ENEMY_CORE = v3(1.00, 0.85, 0.55);
+pub const ENEMY_DARK = v3(0.38, 0.17, 0.02);
+pub const ENEMY_GLOW = v3(0.30, 0.12, 0.01);
+pub const BOLT = v3(1.00, 0.45, 0.05);
+pub const BOLT_GLOW = v3(0.45, 0.15, 0.01);
+
+// ------------------------------------------------------------ weapons fx
+pub const PULSE = v3(0.55, 1.00, 1.00);
+pub const PULSE_GLOW = v3(0.07, 0.38, 0.45);
+pub const DISC = v3(0.85, 1.00, 1.00);
+pub const DISC_GLOW = v3(0.10, 0.45, 0.52);
+pub const RAIL_CORE = v3(1.00, 1.00, 1.00);
+pub const RAIL_HALO = v3(0.18, 0.75, 0.90);
+
+// ------------------------------------------------------------ pickups / misc
+pub const CUBE = v3(0.75, 1.00, 0.95);
+pub const CELL = v3(0.80, 0.65, 1.00);
+pub const PORTAL = v3(0.90, 1.00, 1.00);
+pub const SHARD = v3(0.45, 0.95, 1.00); // derez shards (collectible)
+pub const WHITE = v3(1, 1, 1);
+pub const BLACK = v3(0, 0, 0);

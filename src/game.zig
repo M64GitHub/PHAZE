@@ -1,0 +1,774 @@
+//! Game: owns all systems, routes events between them, drives the juice.
+
+const std = @import("std");
+const cfg = @import("config.zig");
+const pal = @import("pal.zig");
+const gfx = @import("gfx.zig");
+const bg = @import("bg.zig");
+const camera = @import("camera.zig");
+const level = @import("level.zig");
+const leveldata = @import("leveldata.zig");
+const player = @import("player.zig");
+const weapons = @import("weapons.zig");
+const enemies = @import("enemies.zig");
+const fx = @import("fx.zig");
+const particles = @import("particles.zig");
+const input = @import("input.zig");
+
+pub const GState = enum { playing, dying, level_done, game_over };
+
+pub const Game = struct {
+    allocator: std.mem.Allocator,
+    lvl: *level.Level,
+    cam: camera.Camera,
+    plr: player.Player = .{},
+    fxs: fx.Fx = .{},
+    parts: particles.Particles,
+    wpn: weapons.Weapons = .{},
+    foes: enemies.Enemies = .{},
+
+    score: u32 = 0,
+    lives: u8 = cfg.START_LIVES,
+    cells: u8 = 1,
+    shard_charge: u32 = 0, // collected shards toward the next rail cell
+    rail_denied: u8 = 0, // HUD blink when firing rail with no cells
+    cur_weapon: weapons.WeaponKind = .pulse,
+    god: bool = false,
+
+    state: GState = .playing,
+    state_t: u32 = 0,
+    time_f: u32 = 0,
+
+    respawn_x: i32 = 0,
+    respawn_y: i32 = 0,
+
+    pending_flash: f32 = 0,
+    pending_flash_col: pal.V3 = pal.WHITE,
+
+    pub fn init(allocator: std.mem.Allocator) !*Game {
+        const self = try allocator.create(Game);
+        errdefer allocator.destroy(self);
+        self.* = .{
+            .allocator = allocator,
+            .lvl = try level.Level.init(allocator, leveldata.LEVEL_1),
+            .cam = camera.Camera.init(0x600d5eed),
+            .parts = particles.Particles.init(0xbada55),
+        };
+        self.resetRun();
+        return self;
+    }
+
+    pub fn deinit(self: *Game) void {
+        self.lvl.deinit();
+        self.allocator.destroy(self);
+    }
+
+    fn resetRun(self: *Game) void {
+        self.foes.loadFrom(self.lvl);
+        self.plr.spawnAt(self.lvl.spawn_x, self.lvl.spawn_y);
+        self.respawn_x = self.lvl.spawn_x;
+        self.respawn_y = self.lvl.spawn_y;
+        self.score = 0;
+        self.lives = cfg.START_LIVES;
+        self.cells = 1;
+        self.shard_charge = 0;
+        self.rail_denied = 0;
+        self.cur_weapon = .pulse;
+        self.state = .playing;
+        self.state_t = 0;
+        self.cam.snap(
+            @floatFromInt(self.plr.centerX()),
+            @floatFromInt(self.plr.centerY()),
+            self.lvl.w * cfg.TILE,
+            self.lvl.h * cfg.TILE,
+        );
+    }
+
+    pub fn restartLevel(self: *Game) !void {
+        const fresh = try level.Level.init(self.allocator, leveldata.LEVEL_1);
+        self.lvl.deinit();
+        self.lvl = fresh;
+        self.fxs = .{};
+        self.parts = particles.Particles.init(0xbada55);
+        self.wpn = .{};
+        self.resetRun();
+    }
+
+    fn deps(self: *Game) weapons.Deps {
+        return .{ .lvl = self.lvl, .fxs = &self.fxs, .parts = &self.parts };
+    }
+
+    fn addFlash(self: *Game, amt: f32, col: pal.V3) void {
+        if (amt > self.pending_flash) {
+            self.pending_flash = amt;
+            self.pending_flash_col = col;
+        }
+    }
+
+    // -------------------------------------------------------------- update
+
+    pub fn update(self: *Game, in: *input.Input) !void {
+        self.time_f += 1;
+        if (in.god) self.god = !self.god;
+        if (in.restart) try self.restartLevel();
+
+        switch (self.state) {
+            .playing => self.updatePlaying(in),
+            .dying => self.updateDying(),
+            .level_done => self.updateDone(),
+            .game_over => self.updateIdle(),
+        }
+    }
+
+    fn updatePlaying(self: *Game, in: *input.Input) void {
+        const pcx = self.plr.centerX();
+        const pcy = self.plr.centerY();
+
+        // hitstop: freeze the world, keep camera + rings alive
+        if (self.fxs.hitstop > 0) {
+            self.fxs.hitstop -= 1;
+            self.fxs.update();
+            self.camUpdate();
+            return;
+        }
+
+        // weapon selection
+        if (in.weapon) |w| {
+            if (w <= 2) self.cur_weapon = @enumFromInt(w);
+        }
+        if (in.cycle) {
+            self.cur_weapon =
+                @enumFromInt((@intFromEnum(self.cur_weapon) + 1) % 3);
+        }
+
+        // firing
+        if (in.fireHeld()) {
+            const gy = pcy - 1;
+            switch (self.cur_weapon) {
+                .pulse => {
+                    if (self.wpn.firePulse(pcx, gy, self.plr.facing)) {
+                        self.lvl.stampEnergy(pcx, gy, 0.12, 1);
+                    }
+                },
+                .disc => {
+                    if (self.wpn.fireDisc(pcx, gy, self.plr.facing)) {
+                        self.parts.burst(
+                            @floatFromInt(pcx),
+                            @floatFromInt(gy),
+                            4,
+                            pal.DISC,
+                            0.8,
+                            .spark,
+                        );
+                    }
+                },
+                .rail => self.fireRail(),
+            }
+        }
+
+        // player physics
+        const ev = self.plr.update(in, self.lvl);
+
+        if (ev.jumped) {
+            self.lvl.stampEnergy(pcx, self.plr.feetY() + 1, 0.30, 1);
+            self.parts.burst(
+                @floatFromInt(pcx),
+                @floatFromInt(self.plr.feetY()),
+                3,
+                pal.PLAYER_TRAIL.scale(3.0),
+                0.7,
+                .spark,
+            );
+        }
+        if (ev.landed > 0) {
+            const impact = std.math.clamp(ev.landed * 0.30, 0.15, 0.95);
+            self.lvl.stampEnergy(pcx, self.plr.feetY() + 2, impact, 2);
+            if (ev.landed > 1.7) {
+                self.fxs.addRing(
+                    @floatFromInt(pcx),
+                    @floatFromInt(self.plr.feetY()),
+                    pal.RIBBON_GLOW.scale(0.9),
+                    1.2,
+                    16,
+                );
+                self.cam.addTrauma(@min(ev.landed * 0.10, 0.30));
+                self.lvl.pulse(pcx, self.plr.feetY(), 0.30);
+            }
+        }
+
+        // projectiles
+        self.wpn.update(self.deps(), pcx, pcy);
+
+        // enemies think & act
+        self.foes.update(self.lvl, &self.wpn, &self.cam, pcx, pcy);
+
+        // player shots vs enemies
+        for (&self.wpn.projs) |*p| {
+            if (!p.active or p.kind == .bolt) continue;
+            for (&self.foes.pool) |*e| {
+                if (!e.active) continue;
+                if (!rectsOverlap(
+                    p.pxX() - 1,
+                    p.pxY() - 1,
+                    3,
+                    3,
+                    e.pxX(),
+                    e.pxY(),
+                    e.w,
+                    e.h,
+                )) continue;
+                switch (p.kind) {
+                    .pulse => {
+                        p.active = false;
+                        self.damageEnemy(e, 1);
+                    },
+                    .disc => {
+                        // disc pierces; hit_flash gates re-hits
+                        if (e.hit_flash == 0) self.damageEnemy(e, 2);
+                    },
+                    .bolt => {},
+                }
+                if (!p.active) break;
+            }
+        }
+
+        // player vs enemies: stomp or die
+        for (&self.foes.pool) |*e| {
+            if (!e.active) continue;
+            if (!rectsOverlap(
+                self.plr.pxX(),
+                self.plr.pxY(),
+                cfg.P_W,
+                cfg.P_H,
+                e.pxX(),
+                e.pxY(),
+                e.w,
+                e.h,
+            )) continue;
+            const falling = self.plr.vy > 0;
+            if (falling and e.stompable() and
+                self.plr.feetY() <= e.pxY() + 2)
+            {
+                self.plr.vy = cfg.STOMP_BOUNCE_V;
+                self.parts.burst(
+                    @floatFromInt(e.centerX()),
+                    @floatFromInt(e.pxY()),
+                    8,
+                    pal.ENEMY_CORE,
+                    1.2,
+                    .spark,
+                );
+                self.cam.addTrauma(0.16);
+                self.fxs.stop(cfg.HITSTOP_STOMP);
+                self.lvl.stampEnergy(e.centerX(), e.pxY() + 4, 0.45, 1);
+                self.damageEnemy(e, 2);
+            } else if (!self.god and self.plr.invuln == 0) {
+                self.killPlayer();
+                return;
+            }
+        }
+
+        // enemy bolts vs player
+        for (&self.wpn.projs) |*p| {
+            if (!p.active or p.kind != .bolt) continue;
+            if (rectsOverlap(
+                p.pxX() - 1,
+                p.pxY() - 1,
+                3,
+                3,
+                self.plr.pxX(),
+                self.plr.pxY(),
+                cfg.P_W,
+                cfg.P_H,
+            )) {
+                p.active = false;
+                self.parts.burst(
+                    @floatFromInt(p.pxX()),
+                    @floatFromInt(p.pxY()),
+                    6,
+                    pal.BOLT,
+                    1.2,
+                    .spark,
+                );
+                if (!self.god and self.plr.invuln == 0) {
+                    self.killPlayer();
+                    return;
+                }
+            }
+        }
+
+        // pickups
+        for (self.lvl.pickups[0..self.lvl.pickup_count]) |*pk| {
+            if (!pk.alive) continue;
+            if (!rectsOverlap(
+                pk.x,
+                pk.y,
+                3,
+                3,
+                self.plr.pxX(),
+                self.plr.pxY(),
+                cfg.P_W,
+                cfg.P_H,
+            )) continue;
+            pk.alive = false;
+            const fx_x: f32 = @floatFromInt(pk.x + 1);
+            const fx_y: f32 = @floatFromInt(pk.y + 1);
+            switch (pk.kind) {
+                .cube => {
+                    self.score += cfg.SCORE_CUBE;
+                    self.parts.burst(fx_x, fx_y, 6, pal.CUBE, 0.9, .spark);
+                    self.fxs.addRing(fx_x, fx_y, pal.RIBBON_GLOW, 0.9, 12);
+                    self.lvl.stampEnergy(pk.x, pk.y, 0.35, 1);
+                },
+                .cell => {
+                    if (self.cells < cfg.RAIL_CELLS_MAX) self.cells += 1;
+                    self.parts.burst(fx_x, fx_y, 12, pal.CELL, 1.3, .spark);
+                    self.fxs.addRing(fx_x, fx_y, pal.CELL.scale(0.8), 1.4, 22);
+                    self.addFlash(0.12, pal.CELL);
+                    self.lvl.pulse(pk.x, pk.y, 0.5);
+                },
+            }
+        }
+
+        // checkpoint
+        if (self.lvl.checkpoint_tx >= 0 and !self.lvl.checkpoint_active) {
+            const cx = self.lvl.checkpoint_tx * cfg.TILE + 2;
+            const cy = (self.lvl.checkpoint_ty + 1) * cfg.TILE;
+            if (@abs(pcx - cx) < 9 and @abs(self.plr.feetY() - cy) < 14) {
+                self.lvl.checkpoint_active = true;
+                self.respawn_x = cx - cfg.P_W / 2;
+                self.respawn_y = cy - cfg.P_H;
+                self.fxs.addRing(
+                    @floatFromInt(cx),
+                    @floatFromInt(cy - 5),
+                    pal.RIBBON_GLOW.scale(1.2),
+                    1.5,
+                    26,
+                );
+                self.lvl.pulse(cx, cy, 0.8);
+                self.addFlash(0.15, pal.PLAYER_CORE);
+                self.lvl.stampEnergy(cx, cy, 1.0, 3);
+            }
+        }
+
+        // portal
+        if (self.lvl.portal_tx >= 0) {
+            const c = self.lvl.portalCenter();
+            if (rectsOverlap(
+                c.x - 4,
+                c.y - 15,
+                9,
+                16,
+                self.plr.pxX(),
+                self.plr.pxY(),
+                cfg.P_W,
+                cfg.P_H,
+            )) {
+                self.enterPortal();
+                return;
+            }
+        }
+
+        // deaths
+        const in_pit = self.plr.pxY() > self.lvl.h * cfg.TILE + 12;
+        if (ev.died) {
+            if (self.god) {
+                if (in_pit) {
+                    // god mode: teleport back instead of dying
+                    self.plr.spawnAt(self.respawn_x, self.respawn_y);
+                }
+            } else if (self.plr.invuln == 0 or in_pit) {
+                self.killPlayer();
+                return;
+            }
+        }
+
+        // particles (shards home to player and charge the rail)
+        const collected = self.parts.update(
+            self.lvl,
+            @floatFromInt(pcx),
+            @floatFromInt(pcy),
+        );
+        if (collected > 0) {
+            self.score += collected * 5;
+            self.shard_charge += collected;
+            self.lvl.stampEnergy(pcx, pcy, 0.10, 1);
+        }
+        while (self.shard_charge >= cfg.SHARDS_PER_CELL and
+            self.cells < cfg.RAIL_CELLS_MAX)
+        {
+            self.shard_charge -= cfg.SHARDS_PER_CELL;
+            self.cells += 1;
+            self.parts.burst(
+                @floatFromInt(pcx),
+                @floatFromInt(pcy),
+                10,
+                pal.CELL,
+                1.2,
+                .spark,
+            );
+            self.fxs.addRing(
+                @floatFromInt(pcx),
+                @floatFromInt(pcy),
+                pal.CELL.scale(0.8),
+                1.4,
+                20,
+            );
+            self.addFlash(0.08, pal.CELL);
+        }
+        if (self.cells >= cfg.RAIL_CELLS_MAX) {
+            // bank at most one pending cell while full
+            self.shard_charge = @min(self.shard_charge, cfg.SHARDS_PER_CELL);
+        }
+        self.rail_denied -|= 1;
+
+        self.lvl.update();
+        self.fxs.update();
+        self.camUpdate();
+    }
+
+    fn camUpdate(self: *Game) void {
+        self.cam.update(
+            @floatFromInt(self.plr.centerX()),
+            @floatFromInt(self.plr.centerY()),
+            self.plr.facing,
+            self.lvl.w * cfg.TILE,
+            self.lvl.h * cfg.TILE,
+        );
+    }
+
+    fn fireRail(self: *Game) void {
+        if (self.wpn.rail_cd > 0) return;
+        if (self.cells == 0) {
+            // out of cells: blink the cell slots so the player learns
+            if (self.rail_denied == 0) self.rail_denied = 20;
+            return;
+        }
+        self.cells -= 1;
+        self.wpn.rail_cd = 36;
+
+        const dir = self.plr.facing;
+        const gy = self.plr.centerY() - 1;
+        const start_x = self.plr.centerX() + dir * 3;
+        var x = start_x;
+        var guard: u32 = 0;
+        while (guard < 600) : (guard += 1) {
+            const t = self.lvl.tileAtPx(x, gy);
+            if (t == .destruct) {
+                _ = weapons.Weapons.tryDerez(self.deps(), x, gy);
+            } else if (t == .solid) {
+                self.parts.burst(
+                    @floatFromInt(x),
+                    @floatFromInt(gy),
+                    10,
+                    pal.RAIL_HALO,
+                    1.6,
+                    .spark,
+                );
+                break;
+            }
+            if (x < 0 or x > self.lvl.w * cfg.TILE) break;
+            x += dir * 2;
+        }
+        self.wpn.startBeam(start_x, x, gy);
+
+        // the beam vaporizes every hostile along its path
+        const x_lo = @min(start_x, x);
+        const x_hi = @max(start_x, x);
+        for (&self.foes.pool) |*e| {
+            if (!e.active) continue;
+            if (e.centerX() >= x_lo and e.centerX() <= x_hi and
+                gy >= e.pxY() - 1 and gy <= e.pxY() + e.h)
+            {
+                self.killEnemy(e);
+            }
+        }
+
+        self.addFlash(0.45, pal.WHITE);
+        self.cam.addTrauma(0.55);
+        self.fxs.stop(cfg.HITSTOP_RAIL);
+        self.lvl.pulse(start_x, gy, 1.0);
+        self.fxs.addRing(
+            @floatFromInt(start_x),
+            @floatFromInt(gy),
+            pal.RAIL_HALO,
+            2.2,
+            20,
+        );
+        self.parts.burst(
+            @floatFromInt(start_x),
+            @floatFromInt(gy),
+            8,
+            pal.RAIL_CORE,
+            1.4,
+            .spark,
+        );
+    }
+
+    fn damageEnemy(self: *Game, e: *enemies.Enemy, dmg: i8) void {
+        e.hp -= dmg;
+        e.hit_flash = 8;
+        if (e.hp <= 0) {
+            self.killEnemy(e);
+        } else {
+            self.parts.burst(
+                @floatFromInt(e.centerX()),
+                @floatFromInt(e.centerY()),
+                4,
+                pal.ENEMY_CORE,
+                0.9,
+                .spark,
+            );
+            self.lvl.stampEnergy(e.centerX(), e.centerY(), 0.25, 1);
+        }
+    }
+
+    fn killEnemy(self: *Game, e: *enemies.Enemy) void {
+        e.active = false;
+        self.score += switch (e.kind) {
+            .strider => cfg.SCORE_STRIDER,
+            .drone => cfg.SCORE_DRONE,
+            .turret => cfg.SCORE_TURRET,
+        };
+        self.parts.derezRect(
+            e.pxX(),
+            e.pxY(),
+            e.w,
+            e.h,
+            pal.ENEMY_BODY,
+            pal.ENEMY_CORE,
+            0.5,
+        );
+        self.fxs.addRing(
+            @floatFromInt(e.centerX()),
+            @floatFromInt(e.centerY()),
+            pal.ENEMY_BODY.scale(0.9),
+            1.5,
+            22,
+        );
+        self.lvl.pulse(e.centerX(), e.centerY(), 0.7);
+        self.lvl.stampEnergy(e.centerX(), e.centerY(), 0.8, 2);
+        self.cam.addTrauma(0.18);
+        self.fxs.stop(cfg.HITSTOP_KILL);
+        self.addFlash(0.07, pal.ENEMY_CORE);
+    }
+
+    fn killPlayer(self: *Game) void {
+        self.state = .dying;
+        self.state_t = 0;
+        self.parts.derezRect(
+            self.plr.pxX(),
+            self.plr.pxY(),
+            cfg.P_W,
+            cfg.P_H,
+            pal.PLAYER_BODY,
+            pal.PLAYER_CORE,
+            0,
+        );
+        self.parts.burst(
+            @floatFromInt(self.plr.centerX()),
+            @floatFromInt(self.plr.centerY()),
+            14,
+            pal.PLAYER_BODY,
+            1.6,
+            .ember,
+        );
+        self.fxs.addRing(
+            @floatFromInt(self.plr.centerX()),
+            @floatFromInt(self.plr.centerY()),
+            pal.PLAYER_BODY,
+            1.8,
+            26,
+        );
+        self.lvl.pulse(self.plr.centerX(), self.plr.centerY(), 1.1);
+        self.addFlash(0.5, pal.v3(1.0, 0.5, 0.35));
+        self.cam.addTrauma(0.8);
+        self.fxs.stop(cfg.HITSTOP_DEATH);
+        // kill any out discs
+        for (&self.wpn.projs) |*p| {
+            if (p.active and p.kind == .disc) p.active = false;
+        }
+        self.wpn.disc_out = false;
+    }
+
+    fn enterPortal(self: *Game) void {
+        self.state = .level_done;
+        self.state_t = 0;
+        self.parts.derezRect(
+            self.plr.pxX(),
+            self.plr.pxY(),
+            cfg.P_W,
+            cfg.P_H,
+            pal.PLAYER_CORE,
+            pal.PLAYER_BODY,
+            0,
+        );
+        const c = self.lvl.portalCenter();
+        self.fxs.addRing(
+            @floatFromInt(c.x),
+            @floatFromInt(c.y - 8),
+            pal.PORTAL,
+            2.0,
+            30,
+        );
+        self.lvl.pulse(c.x, c.y - 8, 1.4);
+        self.addFlash(0.65, pal.WHITE);
+        self.cam.addTrauma(0.35);
+        self.score += 1000;
+    }
+
+    fn updateIdle(self: *Game) void {
+        self.state_t += 1;
+        _ = self.parts.update(
+            self.lvl,
+            @floatFromInt(self.plr.centerX()),
+            @floatFromInt(self.plr.centerY()),
+        );
+        self.lvl.update();
+        self.fxs.update();
+        self.camUpdate();
+    }
+
+    fn updateDying(self: *Game) void {
+        self.updateIdle();
+        if (self.state_t >= 55) {
+            if (self.lives > 0) {
+                self.lives -= 1;
+                self.plr.spawnAt(self.respawn_x, self.respawn_y);
+                self.plr.invuln = cfg.INVULN_FRAMES;
+                self.cam.snap(
+                    @floatFromInt(self.plr.centerX()),
+                    @floatFromInt(self.plr.centerY()),
+                    self.lvl.w * cfg.TILE,
+                    self.lvl.h * cfg.TILE,
+                );
+                self.state = .playing;
+            } else {
+                self.state = .game_over;
+                self.state_t = 0;
+            }
+        }
+    }
+
+    fn updateDone(self: *Game) void {
+        self.updateIdle();
+        // portal fireworks while the stats screen shows
+        if (self.state_t % 26 == 5 and self.lvl.portal_tx >= 0) {
+            const c = self.lvl.portalCenter();
+            self.fxs.addRing(
+                @floatFromInt(c.x),
+                @floatFromInt(c.y - 8 - @as(i32, @intCast(self.state_t % 3)) * 3),
+                pal.PORTAL.scale(0.8),
+                1.6,
+                26,
+            );
+            self.lvl.pulse(c.x, c.y - 8, 0.5);
+        }
+    }
+
+    // -------------------------------------------------------------- render
+
+    pub fn render(self: *Game, f: *gfx.Frame) void {
+        const t = @as(f32, @floatFromInt(self.time_f)) / 60.0;
+
+        bg.draw(f, self.cam.x, t);
+        self.lvl.render(f, &self.cam, t);
+        self.foes.draw(f, &self.cam, t);
+        self.parts.draw(f, &self.cam);
+        if (self.state == .playing) {
+            self.plr.render(f, &self.cam, self.god);
+        }
+        self.wpn.draw(f, &self.cam);
+        self.fxs.draw(f, &self.cam);
+
+        self.renderHud(f);
+
+        // grading
+        if (self.pending_flash > 0) {
+            if (self.pending_flash > f.flash) {
+                f.flash = self.pending_flash;
+                f.flash_col = self.pending_flash_col;
+            }
+            self.pending_flash = 0;
+        }
+        f.flash *= cfg.FLASH_DECAY;
+        f.tint = switch (self.state) {
+            .dying => pal.v3(1.0, 0.62, 0.55),
+            .game_over => pal.v3(0.80, 0.52, 0.50),
+            else => pal.WHITE,
+        };
+    }
+
+    fn renderHud(self: *Game, f: *gfx.Frame) void {
+        f.rect(0, 0, cfg.view_w, cfg.HUD_H, pal.v3(0.008, 0.018, 0.038));
+        f.hline(0, cfg.HUD_H - 1, cfg.view_w, pal.GRID_LINE);
+
+        // lives: cyan blocks, left (display capped at 6 slots)
+        const live_slots: i32 = @min(@as(i32, cfg.START_LIVES), 6);
+        var i: i32 = 0;
+        while (i < live_slots) : (i += 1) {
+            const on = i < self.lives;
+            f.rect(
+                2 + i * 5,
+                1,
+                3,
+                2,
+                if (on) pal.PLAYER_BODY else pal.PLAYER_BODY.scale(0.15),
+            );
+        }
+
+        // weapon pips: center
+        const pip_x0 = @divTrunc(cfg.view_w, 2) - 9;
+        i = 0;
+        while (i < 3) : (i += 1) {
+            const active = @intFromEnum(self.cur_weapon) == i;
+            const col = switch (@as(weapons.WeaponKind, @enumFromInt(i))) {
+                .pulse => pal.PULSE,
+                .disc => pal.DISC,
+                .rail => pal.CELL,
+            };
+            f.rect(
+                pip_x0 + i * 6,
+                1,
+                4,
+                2,
+                if (active) col else col.scale(0.18),
+            );
+            if (active) f.grect(pip_x0 + i * 6, 1, 4, 2, col.scale(0.25));
+        }
+
+        // rail cells: right (+ shard-charge progress underneath)
+        const cell_x0 = cfg.view_w - 20;
+        const denied_blink = self.rail_denied > 0 and
+            (self.rail_denied / 3) % 2 == 0;
+        i = 0;
+        while (i < cfg.RAIL_CELLS_MAX) : (i += 1) {
+            const on = i < self.cells;
+            const col = if (on)
+                pal.CELL
+            else if (denied_blink)
+                pal.HAZARD.scale(0.55)
+            else
+                pal.CELL.scale(0.15);
+            f.rect(cell_x0 + i * 6, 1, 4, 2, col);
+        }
+        const charge: u32 = @min(self.shard_charge, cfg.SHARDS_PER_CELL);
+        const fill: i32 = @intCast(charge * 16 / cfg.SHARDS_PER_CELL);
+        if (fill > 0) {
+            f.hline(cell_x0, cfg.HUD_H - 1, fill, pal.CELL.scale(0.75));
+        }
+    }
+};
+
+pub fn rectsOverlap(
+    ax: i32,
+    ay: i32,
+    aw: i32,
+    ah: i32,
+    bx: i32,
+    by: i32,
+    bw: i32,
+    bh: i32,
+) bool {
+    return ax < bx + bw and ax + aw > bx and ay < by + bh and ay + ah > by;
+}

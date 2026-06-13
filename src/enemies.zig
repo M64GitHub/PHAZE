@@ -1,0 +1,380 @@
+//! Enemies — geometric hostiles, all orange (hostile = warm, friendly = cyan).
+//!   STRIDER — edge-walking patroller. Stompable.
+//!   DRONE   — hovering diamond; telegraphs, then dives. NOT stompable.
+//!   TURRET  — mounted cannon; telegraphed aimed volleys. Stompable (armored).
+//! All of them derez into shard-rich particle bursts — enemies are the
+//! main source of collectible data shards.
+
+const std = @import("std");
+const cfg = @import("config.zig");
+const pal = @import("pal.zig");
+const gfx = @import("gfx.zig");
+const camera = @import("camera.zig");
+const level = @import("level.zig");
+const weapons = @import("weapons.zig");
+const fx = @import("fx.zig");
+const particles = @import("particles.zig");
+
+pub const EKind = level.EnemyKind;
+
+pub const Enemy = struct {
+    active: bool = false,
+    kind: EKind = .strider,
+    x: i32 = 0, // sub-px top-left
+    y: i32 = 0,
+    vx: i32 = 0,
+    vy: i32 = 0,
+    w: i32 = 5,
+    h: i32 = 5,
+    hp: i8 = 2,
+    dir: i32 = -1,
+    t: u32 = 0,
+    state: u8 = 0,
+    anchor_x: i32 = 0, // px (drone hover / turret aim origin)
+    anchor_y: i32 = 0,
+    hit_flash: u8 = 0,
+
+    pub inline fn pxX(self: *const Enemy) i32 {
+        return @divFloor(self.x, cfg.SUB);
+    }
+    pub inline fn pxY(self: *const Enemy) i32 {
+        return @divFloor(self.y, cfg.SUB);
+    }
+    pub inline fn centerX(self: *const Enemy) i32 {
+        return self.pxX() + @divTrunc(self.w, 2);
+    }
+    pub inline fn centerY(self: *const Enemy) i32 {
+        return self.pxY() + @divTrunc(self.h, 2);
+    }
+
+    pub fn stompable(self: *const Enemy) bool {
+        return self.kind != .drone;
+    }
+};
+
+// drone states
+const D_HOVER: u8 = 0;
+const D_TELEGRAPH: u8 = 1;
+const D_DIVE: u8 = 2;
+const D_RETURN: u8 = 3;
+
+// turret states
+const T_IDLE: u8 = 0;
+const T_CHARGE: u8 = 1;
+const T_RECOVER: u8 = 2;
+
+pub const Enemies = struct {
+    pool: [32]Enemy = [_]Enemy{.{}} ** 32,
+    count: usize = 0,
+
+    pub fn loadFrom(self: *Enemies, lvl: *const level.Level) void {
+        self.pool = [_]Enemy{.{}} ** 32;
+        self.count = 0;
+        for (lvl.enemy_spawns[0..lvl.enemy_spawn_count]) |sp| {
+            if (self.count >= self.pool.len) break;
+            var e = &self.pool[self.count];
+            self.count += 1;
+            e.active = true;
+            e.kind = sp.kind;
+            e.t = @intCast(self.count * 17); // desync timers
+            switch (sp.kind) {
+                .strider => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 5;
+                    e.h = 5;
+                    e.hp = 2;
+                },
+                .drone => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 5;
+                    e.h = 5;
+                    e.hp = 2;
+                    e.anchor_x = sp.tx * cfg.TILE;
+                    e.anchor_y = sp.ty * cfg.TILE;
+                },
+                .turret => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = (sp.ty * cfg.TILE + 1) * cfg.SUB;
+                    e.w = 5;
+                    e.h = 4;
+                    e.hp = 4;
+                },
+            }
+        }
+    }
+
+    pub fn update(
+        self: *Enemies,
+        lvl: *const level.Level,
+        wpn: *weapons.Weapons,
+        cam: *const camera.Camera,
+        plr_cx: i32,
+        plr_cy: i32,
+    ) void {
+        const view_min = @as(i32, @intFromFloat(cam.x)) - 40;
+        const view_max = @as(i32, @intFromFloat(cam.x)) + cfg.view_w + 40;
+
+        for (&self.pool) |*e| {
+            if (!e.active) continue;
+            e.t +%= 1;
+            e.hit_flash -|= 1;
+
+            // sleep when far off-screen
+            if (e.centerX() < view_min or e.centerX() > view_max) continue;
+
+            switch (e.kind) {
+                .strider => updateStrider(e, lvl),
+                .drone => updateDrone(e, plr_cx, plr_cy),
+                .turret => updateTurret(e, wpn, plr_cx, plr_cy),
+            }
+        }
+    }
+
+    fn updateStrider(e: *Enemy, lvl: *const level.Level) void {
+        const speed: i32 = 110;
+        e.vx = e.dir * speed;
+        const old_px = e.pxX();
+        e.x += e.vx;
+        const new_px = e.pxX();
+        if (new_px != old_px) {
+            // wall ahead?
+            if (lvl.rectHitsBody(new_px, e.pxY(), e.w, e.h)) {
+                e.x = old_px * cfg.SUB;
+                e.dir = -e.dir;
+                return;
+            }
+            // edge ahead? (front foot loses support)
+            const front_x = if (e.dir > 0) new_px + e.w - 1 else new_px;
+            const below = e.pxY() + e.h;
+            if (!level.Level.isBody(lvl.tileAtPx(front_x, below))) {
+                e.x = old_px * cfg.SUB;
+                e.dir = -e.dir;
+            }
+        }
+    }
+
+    fn updateDrone(e: *Enemy, plr_cx: i32, plr_cy: i32) void {
+        const tf = @as(f32, @floatFromInt(e.t));
+        switch (e.state) {
+            D_HOVER => {
+                const hover_y = @as(f32, @floatFromInt(e.anchor_y)) +
+                    @sin(tf * 0.045) * 3.5;
+                const hover_x = @as(f32, @floatFromInt(e.anchor_x)) +
+                    @sin(tf * 0.021) * 2.0;
+                e.x = @as(i32, @intFromFloat(hover_x)) * cfg.SUB;
+                e.y = @as(i32, @intFromFloat(hover_y)) * cfg.SUB;
+                // spot the player?
+                const dx = plr_cx - e.centerX();
+                const dy = plr_cy - e.centerY();
+                if (@abs(dx) < 42 and dy > -6 and dy < 50 and
+                    e.t % 90 > 60)
+                {
+                    e.state = D_TELEGRAPH;
+                    e.t = 0;
+                }
+            },
+            D_TELEGRAPH => {
+                if (e.t >= 24) {
+                    // lock dive vector toward player
+                    const dx = @as(f32, @floatFromInt(plr_cx - e.centerX()));
+                    const dy = @as(f32, @floatFromInt(plr_cy - e.centerY()));
+                    const d = @max(@sqrt(dx * dx + dy * dy), 0.001);
+                    const sp = 1.55 * @as(f32, @floatFromInt(cfg.SUB));
+                    e.vx = @intFromFloat(dx / d * sp);
+                    e.vy = @intFromFloat(dy / d * sp);
+                    e.state = D_DIVE;
+                    e.t = 0;
+                }
+            },
+            D_DIVE => {
+                e.x += e.vx;
+                e.y += e.vy;
+                if (e.t >= 30) {
+                    e.state = D_RETURN;
+                    e.t = 0;
+                }
+            },
+            D_RETURN => {
+                const dx = e.anchor_x * cfg.SUB - e.x;
+                const dy = e.anchor_y * cfg.SUB - e.y;
+                e.x += std.math.clamp(dx, -160, 160);
+                e.y += std.math.clamp(dy, -160, 160);
+                if (@abs(dx) < 200 and @abs(dy) < 200) {
+                    e.state = D_HOVER;
+                    e.t = 0;
+                }
+            },
+            else => e.state = D_HOVER,
+        }
+    }
+
+    fn updateTurret(
+        e: *Enemy,
+        wpn: *weapons.Weapons,
+        plr_cx: i32,
+        plr_cy: i32,
+    ) void {
+        e.dir = if (plr_cx < e.centerX()) -1 else 1;
+        switch (e.state) {
+            T_IDLE => {
+                const dx = plr_cx - e.centerX();
+                const dy = plr_cy - e.centerY();
+                if (@abs(dx) < 74 and @abs(dy) < 26 and e.t % 130 > 95) {
+                    e.state = T_CHARGE;
+                    e.t = 0;
+                }
+            },
+            T_CHARGE => {
+                if (e.t >= 30) {
+                    // 3-bolt aimed volley
+                    const fdx = @as(f32, @floatFromInt(plr_cx - e.centerX()));
+                    const fdy = @as(f32, @floatFromInt(plr_cy - e.centerY()));
+                    const d = @max(@sqrt(fdx * fdx + fdy * fdy), 0.001);
+                    const base = std.math.atan2(fdy, fdx);
+                    var k: i32 = -1;
+                    while (k <= 1) : (k += 1) {
+                        const a = base + @as(f32, @floatFromInt(k)) * 0.14;
+                        const sp: f32 =
+                            @floatFromInt(cfg.BOLT_SPEED);
+                        wpn.fireBolt(
+                            e.centerX() + e.dir * 3,
+                            e.centerY(),
+                            @intFromFloat(@cos(a) * sp),
+                            @intFromFloat(@sin(a) * sp),
+                        );
+                    }
+                    _ = d;
+                    e.state = T_RECOVER;
+                    e.t = 0;
+                }
+            },
+            T_RECOVER => {
+                if (e.t >= 50) {
+                    e.state = T_IDLE;
+                    e.t = 0;
+                }
+            },
+            else => e.state = T_IDLE,
+        }
+    }
+
+    pub fn draw(
+        self: *Enemies,
+        f: *gfx.Frame,
+        cam: *const camera.Camera,
+        t: f32,
+    ) void {
+        for (&self.pool) |*e| {
+            if (!e.active) continue;
+            const sx = cam.sx(e.pxX());
+            const sy = cam.sy(e.pxY());
+            const flash: f32 = if (e.hit_flash > 0) 1.0 else 0.0;
+            switch (e.kind) {
+                .strider => drawStrider(f, e, sx, sy, flash),
+                .drone => drawDrone(f, e, sx, sy, flash, t),
+                .turret => drawTurret(f, e, sx, sy, flash),
+            }
+        }
+    }
+
+    fn drawStrider(f: *gfx.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+        const body = pal.ENEMY_BODY.lerp(pal.WHITE, flash);
+        const dark = pal.ENEMY_DARK.lerp(pal.WHITE, flash);
+        // body block
+        f.rect(sx, sy, 5, 3, body);
+        f.hline(sx, sy, 5, pal.ENEMY_CORE.lerp(pal.WHITE, flash));
+        f.px(
+            sx + (if (e.dir > 0) @as(i32, 4) else 0),
+            sy + 1,
+            pal.WHITE,
+        );
+        // legs, 2-frame
+        const phase = @mod(e.t / 7, 2);
+        if (phase == 0) {
+            f.vline(sx, sy + 3, 2, dark);
+            f.vline(sx + 4, sy + 3, 2, dark);
+            f.px(sx + 2, sy + 3, dark);
+        } else {
+            f.vline(sx + 1, sy + 3, 2, dark);
+            f.vline(sx + 3, sy + 3, 2, dark);
+        }
+        f.grect(sx, sy, 5, 5, pal.ENEMY_GLOW.scale(0.45 + flash));
+    }
+
+    fn drawDrone(
+        f: *gfx.Frame,
+        e: *Enemy,
+        sx: i32,
+        sy: i32,
+        flash: f32,
+        t: f32,
+    ) void {
+        var heat: f32 = 0.55;
+        if (e.state == D_TELEGRAPH) {
+            heat = 0.75 + 0.45 * @sin(t * 22.0); // angry blink
+        } else if (e.state == D_DIVE) {
+            heat = 1.15;
+        }
+        const body = pal.ENEMY_BODY.scale(heat).lerp(pal.WHITE, flash);
+        // diamond
+        f.px(sx + 2, sy, body);
+        f.px(sx + 1, sy + 1, body);
+        f.px(sx + 3, sy + 1, body);
+        f.px(sx, sy + 2, body);
+        f.px(sx + 4, sy + 2, body);
+        f.px(sx + 1, sy + 3, body);
+        f.px(sx + 3, sy + 3, body);
+        f.px(sx + 2, sy + 4, body);
+        f.px(
+            sx + 2,
+            sy + 2,
+            pal.ENEMY_CORE.scale(0.8 + heat * 0.4),
+        );
+        const glow_amt: f32 = if (e.state == D_DIVE) 1.1 else 0.5;
+        f.grect(
+            sx,
+            sy,
+            5,
+            5,
+            pal.ENEMY_GLOW.scale(glow_amt + flash * 0.8),
+        );
+    }
+
+    fn drawTurret(f: *gfx.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+        var charge: f32 = 0;
+        if (e.state == T_CHARGE) {
+            charge = @as(f32, @floatFromInt(e.t)) / 30.0;
+        }
+        const body = pal.ENEMY_DARK.lerp(pal.WHITE, flash);
+        const dome = pal.ENEMY_BODY.scale(0.8 + charge * 0.7)
+            .lerp(pal.WHITE, flash);
+        // base
+        f.rect(sx, sy + 2, 5, 2, body);
+        f.hline(sx, sy + 3, 5, pal.ENEMY_DARK.scale(0.6));
+        // dome
+        f.rect(sx + 1, sy, 3, 2, dome);
+        // barrel toward player
+        f.px(
+            sx + (if (e.dir > 0) @as(i32, 4) else 0),
+            sy + 1,
+            pal.ENEMY_CORE.scale(0.7 + charge),
+        );
+        // charge glow builds up
+        f.grect(
+            sx,
+            sy,
+            5,
+            4,
+            pal.ENEMY_GLOW.scale(0.30 + charge * 1.3 + flash * 0.8),
+        );
+        if (charge > 0.4) {
+            f.gpx(
+                sx + (if (e.dir > 0) @as(i32, 5) else -1),
+                sy + 1,
+                pal.BOLT.scale(charge * 0.8),
+            );
+        }
+    }
+};

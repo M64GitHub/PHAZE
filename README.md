@@ -1,0 +1,131 @@
+# S.M.B. — SUPER MEGA BLASTER
+
+A neon block run'n'gun for the terminal, built on the
+[movy](../../../m64/space_64/movy) engine.
+
+**Mario's bones, Turrican's arms, Tron's skin.** Everything — the world,
+the runner, the enemies, the bullets, the explosions — is made of glowing
+rectangles, because in a terminal, pixels *are* rectangles. The game leans
+into it.
+
+![title](shots/title.png)
+
+## The Living Grid
+
+The world is energy-reactive. Every landing, shot, kill and pickup stamps
+energy into nearby tiles and launches pulse rings that travel through the
+geometry — the grid literally lights up under your feet and around your
+fights. Enemies and destructible blocks **derez** into their own pixels;
+part of every kill rains down as data shards that home back to you.
+
+![railgun](shots/railgun.png)
+
+## Run it
+
+Requires zig 0.15.2 and a terminal of at least **120x38** cells — the
+viewport adapts to your terminal width (up to 160 columns). The movy
+engine is referenced as a path dependency at `../../../m64/space_64/movy`.
+
+```sh
+zig build run
+```
+
+## Controls
+
+| action  | keys                  |
+| ------- | --------------------- |
+| move    | `<-` `->` or `A` `D`  |
+| jump    | `^` / `W` / `K`       |
+| fire    | `SPACE` / `J`         |
+| weapon  | `1` `2` `3` or `TAB`  |
+| pause   | `P`                   |
+| restart | `R`                   |
+| quit    | `ESC` / `Q`           |
+| perf    | `F1` (timing overlay) |
+
+Movement has coyote time and jump buffering; keys use hold-windows tuned
+for terminal autorepeat (terminals have no key-release events).
+
+## Arsenal
+
+- **PULSE** — rapid cyan bolts, infinite ammo. Breaks one violet block
+  per hit.
+- **DISC** — thrown light disc, infinite: flies out, pierces everything,
+  returns to your hand. One out at a time — catch it to throw again.
+- **RAIL** — consumes one cell: an instant white-hot beam across the
+  screen that vaporizes every hostile and destructible block in its path.
+  Cells come from the violet diamond pickups AND from combat: every 12
+  collected derez shards charge one cell (progress bar under the cell
+  slots, top right). Firing with no cells blinks the slots red.
+
+Plus the classics: **stomp** orange enemies (not the spiky drones),
+collect data gems, light the mid-level checkpoint, reach the portal.
+
+![skybridge](shots/skybridge.png)
+
+## Enemies
+
+- **STRIDER** — patrols platform edges. Stomp it or shoot it.
+- **DRONE** — hovering diamond; blinks angrily, then dives at you. Do not
+  touch. Shoot it.
+- **TURRET** — armored cannon; glows while charging, then fires an aimed
+  3-bolt volley. Stomp it twice or unload on it.
+
+![strider](shots/strider.png)
+
+## Dev tools
+
+The game runs headless for development — no tty needed:
+
+```sh
+zig-out/bin/smb --bench 1200              # timing (0.08 ms/frame ReleaseFast)
+zig-out/bin/smb --shot 300 out.png        # demo bot plays 300 frames, screenshot
+zig-out/bin/smb --shot 120 out.png 330    # same, spawn at x=330 px
+zig-out/bin/smb --title-shot 220 out.png  # title screen
+```
+
+Screenshots are rendered 6x nearest-neighbor from the real framebuffer.
+
+## How the renderer works
+
+Two layers over a 150x74 logical framebuffer (movy half-blocks = 2 pixels
+per terminal cell):
+
+- **solid** — opaque world colors, fully repainted each frame.
+- **glow** — additive light that *persists*: each frame it is blurred and
+  decayed, then new emissions are added. Trails, bloom and phosphor decay
+  fall out of this for free.
+
+Composite = `clamp(solid + glow)` -> vignette -> scanlines -> flash ->
+tint, then quantized into a movy `RenderSurface`. Palette discipline is
+strict: friendly is cyan/white, hostile is orange, the world is deep
+teal — so every color on screen carries gameplay information.
+
+All tuning constants live in `src/config.zig`.
+
+Performance notes: the simulation + FX cost ~0.08 ms/frame; the real
+budget goes to the terminal emulator consuming the ANSI stream. The
+output path is built around that reality:
+
+- **Dirty-row encoding** (`src/termout.zig`): only rows that changed since
+  the previous frame are emitted (absolute cursor addressing per row), and
+  colors already active are never re-sent. Background animations run on
+  stepped clocks so visually-static rows are byte-identical.
+- **Writer thread**: the blocking `write()` lives on its own thread with a
+  latest-wins mailbox. If the emulator stalls (it does, e.g. while
+  processing keystrokes), the game drops that terminal frame instead of
+  freezing the simulation.
+- Frames pace against an absolute deadline; impact hit-stops are 1–3
+  frames (`HITSTOP_*` in config, 0 disables).
+
+The `F1` overlay shows it live: `upd` (simulation), `gfx`
+(render+composite), `enc` (ANSI encoding), `w` (last terminal write
+duration — emulator-controlled), `dr` (terminal frames dropped), `rows`
+(rows emitted last frame).
+
+## Roadmap
+
+- audio: SID music + sfx via the 1st-shot stack (SDL2 + zigreSID)
+- more transits, a boss made of destructible blocks
+- polarity mechanic (cyan/orange phase switching) as a late-level gimmick
+- kitty keyboard protocol for true key up/down events where supported
