@@ -728,8 +728,8 @@ pub const Level = struct {
                     sx + 1,
                     sy + 1,
                     t,
-                    pal.ROTO,
-                    pal.ROTO_GLOW,
+                    pal.ROTO_BEAM,
+                    pal.ROTO_BEAM_GLOW,
                     .roto,
                 ),
             }

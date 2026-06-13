@@ -3,6 +3,16 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.4.1] — 2026-06-13
+
+### Changed
+- Player redesigned as a **SENTRY MECH**: visor face (bright eye shows
+  facing), shoulder pads, a glowing reactor core, piston legs with planted
+  feet, and a blinking sensor antenna — full pixel-art robot in the 4×8
+  body (limb overhang is cosmetic; hitbox unchanged).
+- Weapon pickups now use the **weapon's own colour** (ROTO pickup + HUD
+  pip + meter are pink to match its beam; SEEKER stays cyan).
+
 ## [0.4.0] — 2026-06-13
 
 ### Added

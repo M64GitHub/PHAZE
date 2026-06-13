@@ -239,51 +239,77 @@ pub const Player = struct {
         );
         if (god) f.grect(sx - 1, sy - 1, 6, 10, pal.WHITE.scale(0.05));
 
+        // SENTRY MECH — a blocky robot in a 4px-wide body (sx..sx+3) with
+        // 1px shoulder/limb overhang. Hitbox stays 4x8; overhang is cosmetic.
         const body = pal.PLAYER_BODY.scale(dim);
         const dark = pal.PLAYER_DARK.scale(dim);
         const core = pal.PLAYER_CORE.scale(dim);
+        const right = self.facing > 0;
 
-        // head
-        f.rect(sx + 1, sy, 2, 2, body.scale(1.1));
-        f.px(sx + (if (self.facing > 0) @as(i32, 2) else 1), sy + 1, core);
+        // antenna / sensor light (blinks), leaning the way we face
+        const ant_x = sx + (if (right) @as(i32, 2) else 1);
+        const sensor = (self.run_anim / 1.0);
+        const blinkon = @mod(@as(i32, @intFromFloat(sensor)), 6) < 3;
+        f.px(ant_x, sy - 1, if (blinkon) core else dark);
 
-        // torso with energy core line
-        f.rect(sx, sy + 2, 4, 4, body);
-        f.vline(sx + (if (self.facing > 0) @as(i32, 0) else 3), sy + 2, 4, dark);
-        f.vline(
-            sx + (if (self.facing > 0) @as(i32, 2) else 1),
-            sy + 2,
-            3,
-            core.scale(0.85),
-        );
+        // head: a 2px helmet, dark "jaw" pixel on the back side
+        f.px(sx + 1, sy, body.scale(1.15));
+        f.px(sx + 2, sy, body.scale(1.15));
+        // visor band: bright eye on the facing side, dim on the other
+        f.px(sx + 1, sy + 1, if (right) dark else core);
+        f.px(sx + 2, sy + 1, if (right) core else dark);
 
-        // legs
+        // shoulders: pads overhang the body for a mech silhouette
+        f.px(sx - 1, sy + 2, dark);
+        f.px(sx + 4, sy + 2, dark);
+        f.rect(sx, sy + 2, 4, 1, body.scale(1.05));
+
+        // torso with a glowing reactor core down the middle
+        f.rect(sx, sy + 3, 4, 3, body);
+        f.vline(sx, sy + 3, 3, dark); // left plating shade
+        f.px(sx + 1, sy + 3, core);
+        f.px(sx + 2, sy + 3, core);
+        f.px(sx + 1, sy + 4, core.scale(0.8));
+        f.px(sx + 2, sy + 4, core.scale(0.8));
+        f.grect(sx + 1, sy + 3, 2, 2, pal.PLAYER_BODY.scale(0.5 * dim));
+
+        // legs: mechanical pistons, animated
         if (!self.on_ground) {
             if (self.vy < 0) {
-                // rising: legs tucked
+                // thrusting up: legs tucked, jets below
                 f.px(sx + 1, sy + 6, dark);
                 f.px(sx + 2, sy + 6, dark);
                 f.px(sx + 1, sy + 7, body);
                 f.px(sx + 2, sy + 7, body);
+                f.gpx(sx + 1, sy + 8, core.scale(0.5));
+                f.gpx(sx + 2, sy + 8, core.scale(0.5));
             } else {
-                // falling: legs spread
-                f.px(sx, sy + 6, dark);
-                f.px(sx + 3, sy + 6, dark);
+                // falling: legs braced wide
+                f.px(sx, sy + 6, body);
+                f.px(sx + 3, sy + 6, body);
+                f.px(sx - 1, sy + 7, dark);
+                f.px(sx + 4, sy + 7, dark);
                 f.px(sx, sy + 7, body);
                 f.px(sx + 3, sy + 7, body);
             }
         } else if (spd > 0.15) {
+            // striding: 2-frame piston gait with planted feet
             const phase = @mod(@as(i32, @intFromFloat(self.run_anim)), 2);
             if (phase == 0) {
                 f.vline(sx, sy + 6, 2, body);
-                f.vline(sx + 3, sy + 6, 2, body);
+                f.vline(sx + 3, sy + 6, 2, dark);
+                f.px(sx - 1, sy + 7, body); // front foot
             } else {
-                f.vline(sx + 1, sy + 6, 2, body);
-                f.vline(sx + 2, sy + 6, 2, body);
+                f.vline(sx, sy + 6, 2, dark);
+                f.vline(sx + 3, sy + 6, 2, body);
+                f.px(sx + 4, sy + 7, body); // front foot
             }
         } else {
-            f.vline(sx + 1, sy + 6, 2, body);
-            f.vline(sx + 2, sy + 6, 2, body);
+            // idle stance: two planted legs + small feet
+            f.vline(sx, sy + 6, 2, body);
+            f.vline(sx + 3, sy + 6, 2, body);
+            f.px(sx, sy + 6, dark);
+            f.px(sx + 3, sy + 6, dark);
         }
     }
 };

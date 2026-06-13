@@ -688,7 +688,7 @@ pub const Game = struct {
                     self.audio.playFlat(.cell);
                 },
                 .seeker => self.collectWeapon(.seeker, fx_x, fx_y, pal.SEEKER),
-                .roto => self.collectWeapon(.roto, fx_x, fx_y, pal.ROTO),
+                .roto => self.collectWeapon(.roto, fx_x, fx_y, pal.ROTO_BEAM),
             }
         }
 
@@ -1269,7 +1269,7 @@ pub const Game = struct {
                 .disc => pal.DISC,
                 .rail => pal.CELL,
                 .seeker => pal.SEEKER,
-                .roto => pal.ROTO,
+                .roto => pal.ROTO_BEAM,
             };
             const lit = if (!self.unlocked[@intCast(i)])
                 col.scale(0.06)
@@ -1289,7 +1289,7 @@ pub const Game = struct {
                 cfg.ROTO_METER_MAX,
             );
             if (filled > 0) {
-                f.hline(pip_x0, cfg.HUD_H - 1, filled, pal.ROTO.scale(0.8));
+                f.hline(pip_x0, cfg.HUD_H - 1, filled, pal.ROTO_BEAM.scale(0.8));
             }
         }
 
