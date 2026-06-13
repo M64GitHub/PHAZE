@@ -240,54 +240,45 @@ pub const Player = struct {
         );
         if (god) f.grect(sx - 1, sy - 1, 6, 10, pal.WHITE.scale(0.05));
 
-        // DROID — two clean rectangles (head + body, disconnected by a gap),
-        // a single pulsing LED eye, and a scrolling dotted drive-tread that
-        // becomes thrusters in the air. Minimal + geometric.
-        const body = pal.PLAYER_BODY.scale(dim);
-        const dark = pal.PLAYER_DARK.scale(dim);
-        const core = pal.PLAYER_CORE.scale(dim);
+        // DROID — two clean rectangles (a head floating above a body) that
+        // hover "together": the gap between them breathes, the body color
+        // morphs, an energy arc orbits over it, and a red LED blinks.
         const right = self.facing > 0;
-        const airborne = !self.on_ground;
 
-        // head rectangle (2x2), floating with a 1px gap above the body
-        f.rect(sx + 1, sy, 2, 2, body);
-        // one LED eye on the facing side, pulsing
-        const led = 0.55 + 0.45 * @sin(t * 5.0);
-        f.px(
-            sx + (if (right) @as(i32, 2) else 1),
-            sy + 1,
-            core.scale(led),
-        );
-        f.gpx(
-            sx + (if (right) @as(i32, 2) else 1),
-            sy + 1,
-            pal.PLAYER_BODY.scale(led * 0.6 * dim),
-        );
+        // body color slowly morphs cyan -> brighter and back ("alive")
+        const morph = 0.10 + 0.14 * @sin(t * 2.5);
+        const bodyc = pal.PLAYER_BODY.lerp(pal.PLAYER_CORE, morph).scale(dim);
+        const dark = pal.PLAYER_DARK.scale(dim);
 
-        // body rectangle (4x4) — clean, with a darker chassis bottom row
-        f.rect(sx, sy + 3, 4, 4, body);
+        // head bobs, varying its distance from the body (gap 0..2)
+        const hb: i32 = @intFromFloat(@round(@sin(t * 1.8)));
+        const hy = sy + hb;
+
+        // body rectangle (4x4) with a darker chassis bottom for a little depth
+        f.rect(sx, sy + 3, 4, 4, bodyc);
         f.hline(sx, sy + 6, 4, dark);
 
-        // drive
-        if (airborne) {
-            // two thruster jets firing below
-            const jet = 0.6 + 0.4 * @sin(t * 22.0);
-            f.px(sx + 1, sy + 7, core.scale(jet));
-            f.px(sx + 2, sy + 7, core.scale(jet));
-            f.gpx(sx + 1, sy + 7, pal.PLAYER_BODY.scale(jet));
-            f.gpx(sx + 2, sy + 7, pal.PLAYER_BODY.scale(jet));
-        } else {
-            // dotted tread scrolling under the chassis (movement + idle drift)
-            const phase: i32 = @intFromFloat(self.run_anim + t * 3.0);
-            const dir: i32 = if (right) 1 else -1;
-            var x: i32 = 0;
-            while (x < 4) : (x += 1) {
-                if (@mod(x - dir * phase, 2) == 0) {
-                    f.px(sx + x, sy + 7, core.scale(0.85));
-                } else {
-                    f.px(sx + x, sy + 7, dark);
-                }
-            }
+        // head rectangle (2x2)
+        f.rect(sx + 1, hy, 2, 2, bodyc);
+
+        // red LED on the facing side of the head, pulsing
+        const led = 0.5 + 0.5 * @sin(t * 6.0);
+        const lx = sx + (if (right) @as(i32, 2) else 1);
+        f.px(lx, hy, pal.PLAYER_LED.scale((0.55 + 0.45 * led) * dim));
+        f.gpx(lx, hy, pal.PLAYER_LED.scale(led * 0.7 * dim));
+
+        // energy arc orbiting over the whole droid (a charge running around it)
+        const spin = t * 3.2 + (if (self.on_ground) @as(f32, 0) else t * 2.0);
+        const cxf = @as(f32, @floatFromInt(sx)) + 1.5;
+        const cyf = @as(f32, @floatFromInt(sy)) + 3.5;
+        var k: i32 = 0;
+        while (k < 2) : (k += 1) { // a bright head + a dim trail
+            const a = spin - @as(f32, @floatFromInt(k)) * 0.5;
+            const ax: i32 = @intFromFloat(cxf + @cos(a) * 3.2);
+            const ay: i32 = @intFromFloat(cyf + @sin(a) * 4.2);
+            const b: f32 = if (k == 0) 1.0 else 0.45;
+            f.px(ax, ay, pal.PLAYER_ARC.scale(b * dim));
+            f.gpx(ax, ay, pal.PLAYER_BODY.scale(b * 0.8 * dim));
         }
     }
 };
