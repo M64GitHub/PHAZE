@@ -33,6 +33,9 @@ pub const P_ACCEL: i32 = 46; // sub-px/frame^2, ground
 pub const P_AIR_ACCEL: i32 = 32;
 pub const P_MAX_RUN: i32 = 346; // ~1.35 px/frame
 pub const P_FRICTION_NUM: i32 = 210; // vel *= 210/256 when no input
+// Air drag with NO direction held: how fast a mid-air tap's drift dies.
+// Held-direction jumps are unaffected. Higher = floatier (max 256).
+pub const P_AIR_DRAG_NUM: i32 = 238;
 pub const P_JUMP_V: i32 = -616; // ~2.4 px/frame up
 pub const P_GRAV_UP: i32 = 41; // rising gravity
 pub const P_GRAV_DOWN: i32 = 52; // falling gravity (heavier = snappy)

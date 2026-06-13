@@ -2,10 +2,14 @@
 //! A neon block run'n'gun for the terminal, built on movy.
 //!
 //! Usage:
-//!   smb                          play (needs a >= 150x38 terminal)
+//!   smb [--kitty]                play (needs a >= 110x38 terminal);
+//!                                --kitty enables the kitty keyboard
+//!                                protocol: real key press/release events
+//!                                (kitty, ghostty, wezterm, foot, iterm2)
 //!   smb --shot N out.png [x]     headless: demo-bot plays N frames,
 //!                                screenshot (optional spawn x in px)
 //!   smb --title-shot N out.png   headless: title screen at frame N
+//!   smb --map out.png            headless: whole level in one image
 //!   smb --bench N                headless: N frames, print timing
 //!
 //! Controls:
@@ -72,7 +76,11 @@ pub fn main() !void {
         return;
     }
 
-    try runTerminal(allocator);
+    var kitty = false;
+    for (args[1..]) |arg| {
+        if (std.mem.eql(u8, arg, "--kitty")) kitty = true;
+    }
+    try runTerminal(allocator, kitty);
 }
 
 // ---------------------------------------------------------------- headless
@@ -194,7 +202,7 @@ const Tty = struct {
     }
 };
 
-fn runTerminal(allocator: std.mem.Allocator) !void {
+fn runTerminal(allocator: std.mem.Allocator, kitty: bool) !void {
     const terminal_size = try movy.terminal.getSize();
     if (terminal_size.width < cfg.MIN_TERM_COLS or
         terminal_size.height < cfg.MIN_TERM_ROWS)
@@ -231,6 +239,11 @@ fn runTerminal(allocator: std.mem.Allocator) !void {
         std.posix.STDOUT_FILENO,
         "\x1b[?1003l\x1b[?1006l\x1b[?1000l",
     );
+
+    // kitty keyboard protocol: real press/release events on supporting
+    // terminals (must be pushed inside the alternate screen)
+    if (kitty) movy.input.enableKittyKeyboard();
+    defer if (kitty) movy.input.disableKittyKeyboard();
 
     // The Screen covers ONLY the game area, not the whole terminal:
     // every byte written per frame costs terminal-emulator time, so we
@@ -274,7 +287,7 @@ fn runTerminal(allocator: std.mem.Allocator) !void {
         .row0 = 0,
     };
 
-    var in = input.Input{};
+    var in = input.Input{ .kitty = kitty };
     var app: AppState = .title;
     var title_t: u32 = 0;
     var paused = false;
@@ -361,6 +374,9 @@ fn runTerminal(allocator: std.mem.Allocator) !void {
                     }
                     tty.center("move A/D or arrows   jump W/K/up   fire SPACE/J   weapon 1/2/3", 27, TXT_DIM);
                     tty.center("stomp the orange - derez the violet - ride the grid", 29, TXT_DIM);
+                    if (kitty) {
+                        tty.center("[ kitty keyboard: exact key events ]", 32, TXT_DIM);
+                    }
                     tty.center("a movy engine game", 34, TXT_DIM);
                 }
             },

@@ -3,6 +3,35 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.1.1] — 2026-06-13
+
+### Added
+- `--kitty` flag: opt-in kitty keyboard protocol via movy's new
+  `enableKittyKeyboard()` — real press/repeat/release events. Held keys
+  stay held until Release (with a ~4s decay as stuck-key safety, kept
+  fresh by Repeats); one-shot actions (jump edge, weapon select, pause,
+  god) trigger on Press only. Title screen shows an indicator.
+
+### Changed
+- Mid-air drag without direction input: 250→238/256 — a tapped
+  correction's drift dies in ~9 frames instead of ~35. Held-direction
+  jumps are untouched, so normal running/jumping feels identical.
+- The zigzag climb platforms widened from 2 to 3 tiles (10→15 px
+  landing area) — the spot was nearly impossible with legacy input lag.
+
+### Learned
+9. **Tap precision under hold-window input.** With simulated key
+   releases, a tap is a real press plus up to ~215 ms of phantom hold —
+   fine for running, brutal for mid-air corrections onto small
+   platforms. Three independent dials fix it without rebalancing the
+   game: exact releases (kitty protocol), faster no-input air decay,
+   and bigger landing targets. Design levels for the worst input mode.
+10. **Kitty keyboard protocol (now in movy).** Progressive enhancement
+    flags `1|2|8` pushed with `CSI > 11 u`, popped with `CSI < u`; must
+    be pushed inside the alternate screen so the flags land on its
+    keyboard stack. Unsupporting terminals silently ignore it, so the
+    legacy hold-window path stays as fallback.
+
 ## [0.1.0] — 2026-06-13
 
 ### Added

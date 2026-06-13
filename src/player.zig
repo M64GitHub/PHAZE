@@ -71,7 +71,7 @@ pub const Player = struct {
             self.vx = @divTrunc(self.vx * cfg.P_FRICTION_NUM, 256);
             if (@abs(self.vx) < 10) self.vx = 0;
         } else {
-            self.vx = @divTrunc(self.vx * 250, 256);
+            self.vx = @divTrunc(self.vx * cfg.P_AIR_DRAG_NUM, 256);
         }
         self.vx = std.math.clamp(self.vx, -cfg.P_MAX_RUN, cfg.P_MAX_RUN);
 
