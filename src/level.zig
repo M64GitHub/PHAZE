@@ -8,7 +8,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 
 pub const Tile = enum(u8) {
@@ -366,7 +366,7 @@ pub const Level = struct {
 
     pub fn render(
         self: *const Level,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         t: f32,
     ) void {
@@ -427,7 +427,7 @@ pub const Level = struct {
 
     fn drawSolid(
         self: *const Level,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         tx: i32,
         ty: i32,
         sx: i32,
@@ -500,7 +500,7 @@ pub const Level = struct {
     }
 
     fn drawPlatform(
-        f: *gfx.Frame,
+        f: *movy.Frame,
         tx: i32,
         sx: i32,
         sy: i32,
@@ -516,7 +516,7 @@ pub const Level = struct {
 
     fn drawGate(
         self: *const Level,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         tile: Tile,
         sx: i32,
         sy: i32,
@@ -549,7 +549,7 @@ pub const Level = struct {
         }
     }
 
-    fn drawDestruct(f: *gfx.Frame, sx: i32, sy: i32, e: f32) void {
+    fn drawDestruct(f: *movy.Frame, sx: i32, sy: i32, e: f32) void {
         const boost = 1.0 + e * 1.9;
         f.rect(sx, sy, cfg.TILE, cfg.TILE, pal.DESTRUCT_BODY.scale(boost));
         f.rectOutline(
@@ -566,7 +566,7 @@ pub const Level = struct {
         }
     }
 
-    fn drawHazard(f: *gfx.Frame, tx: i32, sx: i32, sy: i32, t: f32) void {
+    fn drawHazard(f: *movy.Frame, tx: i32, sx: i32, sy: i32, t: f32) void {
         const flick = 0.75 + 0.25 * @sin(t * 9.0 +
             @as(f32, @floatFromInt(tx)) * 1.3);
         var c: i32 = 0;
@@ -592,7 +592,7 @@ pub const Level = struct {
 
     fn drawCheckpoint(
         self: *const Level,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         t: f32,
     ) void {
@@ -616,7 +616,7 @@ pub const Level = struct {
 
     fn drawPortal(
         self: *const Level,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         t: f32,
     ) void {
@@ -681,7 +681,7 @@ pub const Level = struct {
 
     fn drawPickups(
         self: *const Level,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         t: f32,
     ) void {
@@ -738,7 +738,7 @@ pub const Level = struct {
 
     /// A small, very bright pulsating square weapon pickup at (cx,cy).
     fn drawWeaponPickup(
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cx: i32,
         cy: i32,
         t: f32,

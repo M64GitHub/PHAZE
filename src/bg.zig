@@ -4,7 +4,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 
 const HORIZON_Y: i32 = 46; // screen px
 
@@ -22,7 +22,7 @@ inline fn hashf(n: u32) f32 {
     return @as(f32, @floatFromInt(hash(n) & 0xffff)) / 65535.0;
 }
 
-pub fn draw(f: *gfx.Frame, cam_x: f32, t: f32, firewall: bool) void {
+pub fn draw(f: *movy.Frame, cam_x: f32, t: f32, firewall: bool) void {
     // ---- sky gradient (covers whole frame; everything draws over it)
     // breathing is time-stepped so unchanged frames stay byte-identical
     // for the dirty-row output path

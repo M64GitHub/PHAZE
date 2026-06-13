@@ -17,7 +17,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 const weapons = @import("weapons.zig");
 const particles = @import("particles.zig");
@@ -577,7 +577,7 @@ pub const Boss = struct {
 
     pub fn draw(
         self: *Boss,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         player_phase: cfg.Phase,
         t: f32,
@@ -595,7 +595,7 @@ pub const Boss = struct {
 
     fn drawBig(
         self: *Boss,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         n: *const Node,
         player_phase: cfg.Phase,
@@ -664,7 +664,7 @@ pub const Boss = struct {
     }
 
     fn drawSmall(
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         n: *const Node,
         player_phase: cfg.Phase,

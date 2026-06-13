@@ -1,56 +1,20 @@
-//! TRON palette + float color math.
-//! Discipline: friendly = cyan/white, hostile = orange, world = deep teal-blue.
+//! TRON palette. The float color TYPE + math live in movy now
+//! (`movy.color.V3` / `movy.color.v3`); this re-exports them and defines the
+//! named colors. Discipline: friendly = cyan/white, hostile = orange,
+//! world = deep teal-blue.
 
-const std = @import("std");
 const movy = @import("movy");
 
 pub const Rgb = movy.core.types.Rgb;
+pub const V3 = movy.color.V3;
+pub const v3 = movy.color.v3;
 
-/// Linear float color, 0..1 range (may exceed 1 during accumulation).
-pub const V3 = struct {
-    r: f32 = 0,
-    g: f32 = 0,
-    b: f32 = 0,
-
-    pub inline fn add(a: V3, b_: V3) V3 {
-        return .{ .r = a.r + b_.r, .g = a.g + b_.g, .b = a.b + b_.b };
-    }
-
-    pub inline fn scale(a: V3, s: f32) V3 {
-        return .{ .r = a.r * s, .g = a.g * s, .b = a.b * s };
-    }
-
-    pub inline fn mul(a: V3, b_: V3) V3 {
-        return .{ .r = a.r * b_.r, .g = a.g * b_.g, .b = a.b * b_.b };
-    }
-
-    pub inline fn lerp(a: V3, b_: V3, t: f32) V3 {
-        return .{
-            .r = a.r + (b_.r - a.r) * t,
-            .g = a.g + (b_.g - a.g) * t,
-            .b = a.b + (b_.b - a.b) * t,
-        };
-    }
-};
-
-pub inline fn v3(r: f32, g: f32, b: f32) V3 {
-    return .{ .r = r, .g = g, .b = b };
-}
-
+/// Kept as free fns (movy exposes these as V3 methods).
 pub inline fn toRgb(c: V3) Rgb {
-    return .{
-        .r = @intFromFloat(std.math.clamp(c.r, 0.0, 1.0) * 255.0),
-        .g = @intFromFloat(std.math.clamp(c.g, 0.0, 1.0) * 255.0),
-        .b = @intFromFloat(std.math.clamp(c.b, 0.0, 1.0) * 255.0),
-    };
+    return c.toRgb();
 }
-
 pub inline fn fromRgb(c: Rgb) V3 {
-    return .{
-        .r = @as(f32, @floatFromInt(c.r)) / 255.0,
-        .g = @as(f32, @floatFromInt(c.g)) / 255.0,
-        .b = @as(f32, @floatFromInt(c.b)) / 255.0,
-    };
+    return V3.fromRgb(c);
 }
 
 // ------------------------------------------------------------ background

@@ -8,7 +8,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 const level = @import("level.zig");
 const weapons = @import("weapons.zig");
@@ -278,7 +278,7 @@ pub const Enemies = struct {
 
     pub fn draw(
         self: *Enemies,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         t: f32,
     ) void {
@@ -295,7 +295,7 @@ pub const Enemies = struct {
         }
     }
 
-    fn drawStrider(f: *gfx.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+    fn drawStrider(f: *movy.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
         const body = pal.ENEMY_BODY.lerp(pal.WHITE, flash);
         const dark = pal.ENEMY_DARK.lerp(pal.WHITE, flash);
         // body block
@@ -320,7 +320,7 @@ pub const Enemies = struct {
     }
 
     fn drawDrone(
-        f: *gfx.Frame,
+        f: *movy.Frame,
         e: *Enemy,
         sx: i32,
         sy: i32,
@@ -358,7 +358,7 @@ pub const Enemies = struct {
         );
     }
 
-    fn drawTurret(f: *gfx.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+    fn drawTurret(f: *movy.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
         var charge: f32 = 0;
         if (e.state == T_CHARGE) {
             charge = @as(f32, @floatFromInt(e.t)) / 30.0;

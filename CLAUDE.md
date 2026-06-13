@@ -17,9 +17,11 @@ zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
 
 The movy engine is a **path dependency** at `../../../m64/space_64/movy`
 (note: a *different* directory tree than this repo's parent). movy has
-local, possibly-uncommitted additions made for this game:
-`movy.DiffOutput` (dirty-row terminal output + writer thread) and
-`movy.input.detectKittyKeyboard`. If a movy build breaks, check there.
+local, possibly-uncommitted additions, several upstreamed FROM this game:
+`movy.Frame` (the glow framebuffer + composite/`warmth`/`savePng`),
+`movy.color.V3` (linear float color), `movy.DiffOutput` (dirty-row output +
+writer thread), and `movy.input.detectKittyKeyboard`. S.M.B. now consumes all
+of these instead of bundling its own. If a movy build breaks, check there.
 
 ## The dev loop — you can SEE the game (use this constantly)
 
@@ -52,14 +54,14 @@ shot first; the camera centers it (clamped at level edges).
 - `main.zig` — entry, arg parsing, terminal loop, demo bot, headless modes
 - `config.zig` — **all tuning constants** (physics, fx, weapons, boss, phase)
 - `game.zig` — orchestrator: state machine, collisions, weapons routing, HUD, multi-level
-- `gfx.zig` — `Frame`: solid + persistent glow buffers, composite (vignette/scanline/flash/tint/**warmth**), `savePng`
-- `pal.zig` — palette (V3 float colors) + helpers; all colors live here
+- **rendering = `movy.Frame`** (the engine now owns it): solid + persistent glow buffers, composite (vignette/scanline/**warmth**/flash/tint), `savePng`. Set `f.warmth = phase_warm` for the polarity swap. (`gfx.zig` was removed — it lived here until it was upstreamed into movy.)
+- `pal.zig` — the palette; all colors live here. The `V3` float-color type + `v3()` are re-exported from `movy.color` (`pal.toRgb`/`fromRgb` are thin wrappers).
 - `level.zig` — tiles, Living Grid energy, phased gates, pickups, render; `LevelDef`
 - `leveldata.zig` — ASCII levels + `LEVELS` array (generate edits with a python script for exact widths)
 - `player.zig`, `camera.zig`, `bg.zig`, `weapons.zig`, `enemies.zig`, `boss.zig`, `particles.zig`, `fx.zig`, `title.zig`, `gate.zig`, `input.zig`
 - `audio.zig` + `audio/ma_shim.c/.h` + `vendor/miniaudio` — audio (comptime-gated by `-Daudio`)
 - `sfxgen.zig` — procedural SFX synthesis (`--gen-sfx`)
-- `termout.zig` — game's own dirty-row writer (movy's `DiffOutput` is the engine version)
+- **terminal output = `movy.DiffOutput`** (`.threaded`): dirty-row encoder + non-blocking writer thread. (`termout.zig` was removed — DiffOutput is a superset; F1 perf reads use `dout.lastWriteMs()`/`droppedFrames()`/`rows_emitted`.)
 
 ## Conventions & hard-won gotchas
 
@@ -71,7 +73,7 @@ shot first; the camera centers it (clamped at level edges).
 - **Animations must use stepped time clocks** (`@floor(t*N)/N`) so visually
   static rows stay byte-identical between frames — otherwise the dirty-row
   diff re-sends everything.
-- **Polarity palette swap is a symmetric R↔B channel mix** (`gfx.warmth`,
+- **Polarity palette swap is a symmetric R↔B channel mix** (`movy.Frame.warmth`,
   graded *before* the flash). Communicate phase/danger state by
   **brightness** (filled/bright = interacting now), never hue — the swap
   scrambles hue on purpose.

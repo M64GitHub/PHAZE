@@ -3,7 +3,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 
 const Ring = struct {
@@ -64,7 +64,7 @@ pub const Fx = struct {
         }
     }
 
-    pub fn draw(self: *Fx, f: *gfx.Frame, cam: *const camera.Camera) void {
+    pub fn draw(self: *Fx, f: *movy.Frame, cam: *const camera.Camera) void {
         for (self.rings[0..self.ring_count]) |rg| {
             const a = rg.life / rg.max;
             const sx = rg.x - cam.x + @as(f32, @floatFromInt(cam.shake_x));

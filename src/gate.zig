@@ -7,7 +7,6 @@ const std = @import("std");
 const movy = @import("movy");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
 
 pub const Result = enum { proceed, quit };
 
@@ -19,7 +18,7 @@ pub const GATE_MIN_ROWS: usize = 10;
 
 pub fn run(allocator: std.mem.Allocator) !Result {
     var scr: ?movy.Screen = null;
-    var frame: ?*gfx.Frame = null;
+    var frame: ?*movy.Frame = null;
     var scr_w: usize = 0;
     var scr_h: usize = 0;
     defer {
@@ -75,7 +74,7 @@ pub fn run(allocator: std.mem.Allocator) !Result {
                 );
                 scr.?.setScreenMode(movy.Screen.Mode.bgcolor);
                 scr.?.bg_color = .{ .r = 0, .g = 0, .b = 0 };
-                frame = try gfx.Frame.init(
+                frame = try movy.Frame.init(
                     allocator,
                     @intCast(size.width),
                     @intCast(size.height * 2),
@@ -143,7 +142,7 @@ fn centerText(
 }
 
 /// Pixel part of the gate (pure, also used by --gate-shot).
-pub fn renderScene(f: *gfx.Frame, cols: usize, rows: usize, t: f32) void {
+pub fn renderScene(f: *movy.Frame, cols: usize, rows: usize, t: f32) void {
     // background gradient + faint grid floor
     var y: i32 = 0;
     while (y < f.h) : (y += 1) {
@@ -205,7 +204,7 @@ pub fn renderScene(f: *gfx.Frame, cols: usize, rows: usize, t: f32) void {
 }
 
 /// '<' / '>' chevron; dir -1 = pointing left, 1 = pointing right.
-fn arrowHead(f: *gfx.Frame, x: i32, y: i32, dir: i32, b: f32) void {
+fn arrowHead(f: *movy.Frame, x: i32, y: i32, dir: i32, b: f32) void {
     const col = pal.PLAYER_BODY.scale(b);
     const tip = pal.PLAYER_CORE.scale(@min(b * 1.3, 1.0));
     var d: i32 = 1;
@@ -218,7 +217,7 @@ fn arrowHead(f: *gfx.Frame, x: i32, y: i32, dir: i32, b: f32) void {
 }
 
 /// '^' / 'v' chevron; dir -1 = pointing up, 1 = pointing down.
-fn arrowHeadV(f: *gfx.Frame, x: i32, y: i32, dir: i32, b: f32) void {
+fn arrowHeadV(f: *movy.Frame, x: i32, y: i32, dir: i32, b: f32) void {
     const col = pal.PLAYER_BODY.scale(b);
     const tip = pal.PLAYER_CORE.scale(@min(b * 1.3, 1.0));
     var d: i32 = 1;
@@ -233,7 +232,7 @@ fn arrowHeadV(f: *gfx.Frame, x: i32, y: i32, dir: i32, b: f32) void {
 fn successFlash(
     allocator: std.mem.Allocator,
     s: *movy.Screen,
-    f: *gfx.Frame,
+    f: *movy.Frame,
 ) !void {
     var i: u32 = 0;
     while (i < 5) : (i += 1) {

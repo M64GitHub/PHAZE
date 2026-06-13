@@ -5,7 +5,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 
 const ROWS = 7;
 const COLS = 5;
@@ -93,7 +93,7 @@ inline fn smooth(t: f32) f32 {
     return c * c * (3.0 - 2.0 * c);
 }
 
-pub fn render(f: *gfx.Frame, t_frames: u32) void {
+pub fn render(f: *movy.Frame, t_frames: u32) void {
     var buf: [128]Target = undefined;
     const n = targets(&buf);
     const tf = @as(f32, @floatFromInt(t_frames));

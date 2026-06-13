@@ -7,7 +7,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 const level = @import("level.zig");
 const fx = @import("fx.zig");
@@ -300,7 +300,7 @@ pub const Weapons = struct {
 
     pub fn draw(
         self: *Weapons,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         player_phase: cfg.Phase,
     ) void {

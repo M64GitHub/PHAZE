@@ -77,10 +77,6 @@ pub const HITSTOP_KILL: u32 = 3;
 pub const HITSTOP_RAIL: u32 = 4;
 pub const HITSTOP_DEATH: u32 = 6;
 
-pub const GLOW_DECAY: f32 = 0.72; // trail persistence per frame
-pub const GLOW_BLUR: bool = true;
-pub const SCANLINE_MUL: f32 = 0.87; // odd pixel rows darkened
-pub const VIGNETTE_AMT: f32 = 0.22;
 pub const FLASH_DECAY: f32 = 0.86;
 pub const SHAKE_DECAY: f32 = 0.90;
 

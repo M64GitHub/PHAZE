@@ -3,7 +3,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const bg = @import("bg.zig");
 const camera = @import("camera.zig");
 const level = @import("level.zig");
@@ -1153,7 +1153,7 @@ pub const Game = struct {
 
     // -------------------------------------------------------------- render
 
-    pub fn render(self: *Game, f: *gfx.Frame) void {
+    pub fn render(self: *Game, f: *movy.Frame) void {
         const t = @as(f32, @floatFromInt(self.time_f)) / 60.0;
 
         bg.draw(f, self.cam.x, t, self.lvl.theme == .firewall);
@@ -1191,7 +1191,7 @@ pub const Game = struct {
         f.warmth = self.phase_warm;
     }
 
-    fn drawRotoBeam(self: *Game, f: *gfx.Frame) void {
+    fn drawRotoBeam(self: *Game, f: *movy.Frame) void {
         // pink beam with a white-hot core + energy wobble crackle
         var x0 = self.cam.sx(self.roto_x0);
         var y0 = self.cam.sy(self.roto_y0);
@@ -1240,7 +1240,7 @@ pub const Game = struct {
         f.grect(mx - 2, my - 2, 5, 5, pal.ROTO_BEAM_GLOW.scale(1.4));
     }
 
-    fn renderHud(self: *Game, f: *gfx.Frame) void {
+    fn renderHud(self: *Game, f: *movy.Frame) void {
         f.rect(0, 0, cfg.view_w, cfg.HUD_H, pal.v3(0.008, 0.018, 0.038));
         f.hline(0, cfg.HUD_H - 1, cfg.view_w, pal.GRID_LINE);
 

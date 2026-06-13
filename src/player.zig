@@ -5,7 +5,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 const level = @import("level.zig");
 const input = @import("input.zig");
@@ -215,7 +215,7 @@ pub const Player = struct {
 
     pub fn render(
         self: *const Player,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         god: bool,
         t: f32,
@@ -318,7 +318,7 @@ pub const Player = struct {
     /// Selectable with `--classic` / `--player original`.
     fn renderClassic(
         self: *const Player,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
         god: bool,
     ) void {

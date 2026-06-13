@@ -24,11 +24,9 @@ const std = @import("std");
 const movy = @import("movy");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
 const input = @import("input.zig");
 const title = @import("title.zig");
 const game_mod = @import("game.zig");
-const termout = @import("termout.zig");
 const gate = @import("gate.zig");
 const sfxgen = @import("sfxgen.zig");
 
@@ -109,7 +107,7 @@ pub fn main() !void {
             std.debug.print("usage: smb --gate-shot <out.png>\n", .{});
             return;
         }
-        const frame = try gfx.Frame.init(allocator, 100, 66);
+        const frame = try movy.Frame.init(allocator, 100, 66);
         defer frame.deinit();
         var t: f32 = 0;
         var i: u32 = 0;
@@ -201,7 +199,7 @@ fn runHeadless(
     title_mode: bool,
     level_index: usize,
 ) !void {
-    const frame = try gfx.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
+    const frame = try movy.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
     defer frame.deinit();
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
@@ -259,7 +257,7 @@ fn renderMap(
     if (level_index != 0) try game.devGoto(level_index);
 
     cfg.view_w = game.lvl.w * cfg.TILE; // see everything
-    const frame = try gfx.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
+    const frame = try movy.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
     defer frame.deinit();
 
     var in = input.Input{};
@@ -384,7 +382,7 @@ fn runTerminal(
         @as(i32, @intCast(view_rows)));
     screen.setXY(@divTrunc(off_cols, 2), @divTrunc(off_rows, 2) * 2);
 
-    const frame = try gfx.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
+    const frame = try movy.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
     defer frame.deinit();
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
@@ -394,17 +392,9 @@ fn runTerminal(
     game.audio.start(MUSIC_PATH);
     if (mute) game.audio.toggleMute();
 
-    // dirty-row encoder + non-blocking writer thread
-    const term_out = try termout.TermOut.init(
-        allocator,
-        @intCast(cfg.view_w),
-        @intCast(cfg.VIEW_H),
-        @intCast(screen.x + 1),
-        @intCast(@divTrunc(screen.y, 2) + 1),
-    );
-    defer term_out.deinit();
-    const writer = try termout.Writer.init(allocator, term_out.out.len);
-    defer writer.deinit();
+    // dirty-row encoder + non-blocking writer thread (movy engine)
+    const dout = try movy.DiffOutput.init(allocator, &screen, .threaded);
+    defer dout.deinit();
 
     var tty = Tty{
         .screen = &screen,
@@ -604,9 +594,9 @@ fn runTerminal(
                     pf_show_gfx,
                     pf_show_out,
                     pf_show_peak,
-                    writer.last_write_ms,
-                    writer.drops,
-                    term_out.rows_emitted,
+                    dout.lastWriteMs(),
+                    dout.droppedFrames(),
+                    dout.rows_emitted,
                 },
             ) catch "";
             const w: usize = @intCast(cfg.view_w);
@@ -614,8 +604,7 @@ fn runTerminal(
         }
 
         // encode dirty rows; hand off to the writer thread (never blocks)
-        const ansi = term_out.build(screen.output_surface);
-        writer.send(ansi);
+        try dout.output(&screen);
 
         const t_out_done = std.time.nanoTimestamp();
 

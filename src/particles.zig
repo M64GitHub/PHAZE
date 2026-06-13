@@ -7,7 +7,7 @@
 const std = @import("std");
 const cfg = @import("config.zig");
 const pal = @import("pal.zig");
-const gfx = @import("gfx.zig");
+const movy = @import("movy");
 const camera = @import("camera.zig");
 const level = @import("level.zig");
 
@@ -185,7 +185,7 @@ pub const Particles = struct {
 
     pub fn draw(
         self: *Particles,
-        f: *gfx.Frame,
+        f: *movy.Frame,
         cam: *const camera.Camera,
     ) void {
         for (&self.pool) |*p| {
