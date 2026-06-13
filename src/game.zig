@@ -1162,7 +1162,7 @@ pub const Game = struct {
         self.boss.draw(f, &self.cam, self.plr.phase, t);
         self.parts.draw(f, &self.cam);
         if (self.state == .playing) {
-            self.plr.render(f, &self.cam, self.god);
+            self.plr.render(f, &self.cam, self.god, t);
         }
         self.wpn.draw(f, &self.cam, self.plr.phase);
         if (self.roto_active and self.state == .playing) self.drawRotoBeam(f);

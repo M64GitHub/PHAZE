@@ -218,6 +218,7 @@ pub const Player = struct {
         f: *gfx.Frame,
         cam: *const camera.Camera,
         god: bool,
+        t: f32,
     ) void {
         const sx = cam.sx(self.pxX());
         const sy = cam.sy(self.pxY());
@@ -239,77 +240,54 @@ pub const Player = struct {
         );
         if (god) f.grect(sx - 1, sy - 1, 6, 10, pal.WHITE.scale(0.05));
 
-        // SENTRY MECH — a blocky robot in a 4px-wide body (sx..sx+3) with
-        // 1px shoulder/limb overhang. Hitbox stays 4x8; overhang is cosmetic.
+        // DROID — two clean rectangles (head + body, disconnected by a gap),
+        // a single pulsing LED eye, and a scrolling dotted drive-tread that
+        // becomes thrusters in the air. Minimal + geometric.
         const body = pal.PLAYER_BODY.scale(dim);
         const dark = pal.PLAYER_DARK.scale(dim);
         const core = pal.PLAYER_CORE.scale(dim);
         const right = self.facing > 0;
+        const airborne = !self.on_ground;
 
-        // antenna / sensor light (blinks), leaning the way we face
-        const ant_x = sx + (if (right) @as(i32, 2) else 1);
-        const sensor = (self.run_anim / 1.0);
-        const blinkon = @mod(@as(i32, @intFromFloat(sensor)), 6) < 3;
-        f.px(ant_x, sy - 1, if (blinkon) core else dark);
+        // head rectangle (2x2), floating with a 1px gap above the body
+        f.rect(sx + 1, sy, 2, 2, body);
+        // one LED eye on the facing side, pulsing
+        const led = 0.55 + 0.45 * @sin(t * 5.0);
+        f.px(
+            sx + (if (right) @as(i32, 2) else 1),
+            sy + 1,
+            core.scale(led),
+        );
+        f.gpx(
+            sx + (if (right) @as(i32, 2) else 1),
+            sy + 1,
+            pal.PLAYER_BODY.scale(led * 0.6 * dim),
+        );
 
-        // head: a 2px helmet, dark "jaw" pixel on the back side
-        f.px(sx + 1, sy, body.scale(1.15));
-        f.px(sx + 2, sy, body.scale(1.15));
-        // visor band: bright eye on the facing side, dim on the other
-        f.px(sx + 1, sy + 1, if (right) dark else core);
-        f.px(sx + 2, sy + 1, if (right) core else dark);
+        // body rectangle (4x4) — clean, with a darker chassis bottom row
+        f.rect(sx, sy + 3, 4, 4, body);
+        f.hline(sx, sy + 6, 4, dark);
 
-        // shoulders: pads overhang the body for a mech silhouette
-        f.px(sx - 1, sy + 2, dark);
-        f.px(sx + 4, sy + 2, dark);
-        f.rect(sx, sy + 2, 4, 1, body.scale(1.05));
-
-        // torso with a glowing reactor core down the middle
-        f.rect(sx, sy + 3, 4, 3, body);
-        f.vline(sx, sy + 3, 3, dark); // left plating shade
-        f.px(sx + 1, sy + 3, core);
-        f.px(sx + 2, sy + 3, core);
-        f.px(sx + 1, sy + 4, core.scale(0.8));
-        f.px(sx + 2, sy + 4, core.scale(0.8));
-        f.grect(sx + 1, sy + 3, 2, 2, pal.PLAYER_BODY.scale(0.5 * dim));
-
-        // legs: mechanical pistons, animated
-        if (!self.on_ground) {
-            if (self.vy < 0) {
-                // thrusting up: legs tucked, jets below
-                f.px(sx + 1, sy + 6, dark);
-                f.px(sx + 2, sy + 6, dark);
-                f.px(sx + 1, sy + 7, body);
-                f.px(sx + 2, sy + 7, body);
-                f.gpx(sx + 1, sy + 8, core.scale(0.5));
-                f.gpx(sx + 2, sy + 8, core.scale(0.5));
-            } else {
-                // falling: legs braced wide
-                f.px(sx, sy + 6, body);
-                f.px(sx + 3, sy + 6, body);
-                f.px(sx - 1, sy + 7, dark);
-                f.px(sx + 4, sy + 7, dark);
-                f.px(sx, sy + 7, body);
-                f.px(sx + 3, sy + 7, body);
-            }
-        } else if (spd > 0.15) {
-            // striding: 2-frame piston gait with planted feet
-            const phase = @mod(@as(i32, @intFromFloat(self.run_anim)), 2);
-            if (phase == 0) {
-                f.vline(sx, sy + 6, 2, body);
-                f.vline(sx + 3, sy + 6, 2, dark);
-                f.px(sx - 1, sy + 7, body); // front foot
-            } else {
-                f.vline(sx, sy + 6, 2, dark);
-                f.vline(sx + 3, sy + 6, 2, body);
-                f.px(sx + 4, sy + 7, body); // front foot
-            }
+        // drive
+        if (airborne) {
+            // two thruster jets firing below
+            const jet = 0.6 + 0.4 * @sin(t * 22.0);
+            f.px(sx + 1, sy + 7, core.scale(jet));
+            f.px(sx + 2, sy + 7, core.scale(jet));
+            f.gpx(sx + 1, sy + 7, pal.PLAYER_BODY.scale(jet));
+            f.gpx(sx + 2, sy + 7, pal.PLAYER_BODY.scale(jet));
         } else {
-            // idle stance: two planted legs + small feet
-            f.vline(sx, sy + 6, 2, body);
-            f.vline(sx + 3, sy + 6, 2, body);
-            f.px(sx, sy + 6, dark);
-            f.px(sx + 3, sy + 6, dark);
+            // dotted tread scrolling under the chassis (movement + idle drift)
+            const phase: i32 = @intFromFloat(self.run_anim + t * 3.0);
+            const dir: i32 = if (right) 1 else -1;
+            var x: i32 = 0;
+            while (x < 4) : (x += 1) {
+                if (@mod(x - dir * phase, 2) == 0) {
+                    f.px(sx + x, sy + 7, core.scale(0.85));
+                } else {
+                    f.px(sx + x, sy + 7, dark);
+                }
+            }
         }
     }
 };
