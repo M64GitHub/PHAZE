@@ -1,0 +1,110 @@
+# S.M.B. — SUPER MEGA BLASTER — working notes for Claude
+
+A neon, blocky run'n'gun for the terminal, built on the **movy** engine
+(Zig 0.15.2). Tron aesthetic: cyan = friendly, orange = hostile, deep teal
+world; everything is glowing rectangles. Read `README.md` for the player-
+facing pitch, `CHANGELOG.md` for the full feature history (its **Learned**
+sections are the condensed lessons), and `IDEAZ.md` for the design backlog.
+
+## Build / run
+
+```sh
+zig build                 # ReleaseFast by default
+zig build run             # play (needs a >=110x38 terminal)
+zig build run -- --start 2  # jump straight into a sector (0=transit 1=firewall 2=boss)
+zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
+```
+
+The movy engine is a **path dependency** at `../../../m64/space_64/movy`
+(note: a *different* directory tree than this repo's parent). movy has
+local, possibly-uncommitted additions made for this game:
+`movy.DiffOutput` (dirty-row terminal output + writer thread) and
+`movy.input.detectKittyKeyboard`. If a movy build breaks, check there.
+
+## The dev loop — you can SEE the game (use this constantly)
+
+The game runs **headless** and writes a 6x PNG you can `Read`. This is the
+primary way to verify visuals without a tty. Always screenshot-verify
+changes; never assume.
+
+```sh
+zig-out/bin/smb --shot 300 out.png [x]     # demo-bot plays N frames -> PNG (opt spawn x px)
+zig-out/bin/smb --levelshot 2 250 out.png  # demo-bot on level idx, frame N -> PNG
+zig-out/bin/smb --map out.png 1            # whole level idx in one wide PNG
+zig-out/bin/smb --title-shot 220 out.png   # title screen
+zig-out/bin/smb --gate-shot out.png        # resize gate
+zig-out/bin/smb --bench 600                # timing only (HEADLESS FPS LIES — see below)
+zig-out/bin/smb --gen-sfx                  # regenerate assets/sounds/*.wav
+zig-out/bin/smb --audio-test               # init audio, play a few, exit
+```
+
+The demo bot (in `main.zig botInput`) runs right / jumps / fires; it can't
+play skillfully (won't clear FIREWALL's phase walls or beat the boss).
+**To screenshot a hard-to-reach state, force it temporarily** (e.g. unlock
+weapons + pin the bot + force a boss split), capture, then **revert the
+debug edit**. The player sprite/pickups are tiny — crop+enlarge with
+`sips -c H W --cropOffset Y X in.png --out c.png && sips -z 360 360 c.png ...`
+(note sips offset order is **Y X**). Find the player by viewing the full
+shot first; the camera centers it (clamped at level edges).
+
+## Repo map (`src/`)
+
+- `main.zig` — entry, arg parsing, terminal loop, demo bot, headless modes
+- `config.zig` — **all tuning constants** (physics, fx, weapons, boss, phase)
+- `game.zig` — orchestrator: state machine, collisions, weapons routing, HUD, multi-level
+- `gfx.zig` — `Frame`: solid + persistent glow buffers, composite (vignette/scanline/flash/tint/**warmth**), `savePng`
+- `pal.zig` — palette (V3 float colors) + helpers; all colors live here
+- `level.zig` — tiles, Living Grid energy, phased gates, pickups, render; `LevelDef`
+- `leveldata.zig` — ASCII levels + `LEVELS` array (generate edits with a python script for exact widths)
+- `player.zig`, `camera.zig`, `bg.zig`, `weapons.zig`, `enemies.zig`, `boss.zig`, `particles.zig`, `fx.zig`, `title.zig`, `gate.zig`, `input.zig`
+- `audio.zig` + `audio/ma_shim.c/.h` + `vendor/miniaudio` — audio (comptime-gated by `-Daudio`)
+- `sfxgen.zig` — procedural SFX synthesis (`--gen-sfx`)
+- `termout.zig` — game's own dirty-row writer (movy's `DiffOutput` is the engine version)
+
+## Conventions & hard-won gotchas
+
+- **Terminal output is the real cost, not the sim** (~0.08 ms/frame sim).
+  Under tmux/ssh a full-frame ANSI write blocks the loop. Output is
+  dirty-row diffed on a writer thread; the render loop must **never block**
+  on stdout. `--bench` excludes the terminal write, so its FPS is fiction;
+  the in-game **F1** overlay shows real `upd/gfx/term` ms.
+- **Animations must use stepped time clocks** (`@floor(t*N)/N`) so visually
+  static rows stay byte-identical between frames — otherwise the dirty-row
+  diff re-sends everything.
+- **Polarity palette swap is a symmetric R↔B channel mix** (`gfx.warmth`,
+  graded *before* the flash). Communicate phase/danger state by
+  **brightness** (filled/bright = interacting now), never hue — the swap
+  scrambles hue on purpose.
+- **Phase rule (FIREWALL/boss):** same phase = intangible & safe (pass
+  through, absorb bolts → charge rail); opposite = solid & dangerous.
+- **Scanline post-fx stripes flat fills** → small sprites look banded. Add
+  internal detail / vertical elements, not bigger fills.
+- **Keep the player minimal & geometric**, animated via motion/color
+  (spine pulse, sweep-spark, bob), NOT detail. Busy mech designs were
+  rejected. Hitbox is 4×8; cosmetic overhang (arm/shoulders) is fine.
+- **No terminal key-release events:** held keys use refresh-on-event
+  hold-windows (long fresh press, short repeats). `--kitty` (autodetected)
+  gives real press/release. Game speed is frame-locked — don't lower FPS.
+- **Hit-stop stays low** (1–6 frames, `HITSTOP_*`); frame pacing is
+  deadline-based so one slow frame doesn't cascade.
+- **Verify reachability, not just liveness** (the boss once soaked fine but
+  was unhittable — hovered above all horizontal weapons).
+- **Zig 0.15 traps hit here:** `@min`/`@intFromFloat` range-narrow result
+  types (cast explicitly), `@abs` returns unsigned, `std.mem.eql` can't
+  compare structs, `build.zig.zon` fingerprint is compiler-suggested,
+  no default fn params.
+
+## Controls
+
+move `←→`/`A`,`D` · jump `↑`/`W`/`K` · fire `SPACE`/`J` · weapons `1`–`5`/`TAB`
+· flip polarity `F` · ROTO aims with `←→` while firing (planted) · pause `P`
+· mute `M` · restart `R` · perf `F1` · next-level (debug) `N` · quit `ESC`/`Q`
+
+## Workflow norms
+
+- After changes: `zig build`, then screenshot-verify, then a long
+  `--shot`/`--levelshot` soak (no crash / GPA leak) before committing.
+- Tuning goes in `config.zig`; colors in `pal.zig`.
+- Commit when a feature is done + verified; end messages with the
+  Co-Authored-By trailer. The user reviews feel by playing — flag what
+  only they can judge (game feel, balance, audio).
