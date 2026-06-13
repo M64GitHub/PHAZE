@@ -11,6 +11,7 @@ const leveldata = @import("leveldata.zig");
 const player = @import("player.zig");
 const weapons = @import("weapons.zig");
 const enemies = @import("enemies.zig");
+const boss_mod = @import("boss.zig");
 const fx = @import("fx.zig");
 const particles = @import("particles.zig");
 const input = @import("input.zig");
@@ -27,6 +28,7 @@ pub const Game = struct {
     parts: particles.Particles,
     wpn: weapons.Weapons = .{},
     foes: enemies.Enemies = .{},
+    boss: boss_mod.Boss = .{},
     audio: audio.Manager = .{},
 
     level_index: usize = 0,
@@ -111,6 +113,15 @@ pub const Game = struct {
     /// Place the player + reset per-level transient state for self.lvl.
     fn beginLevel(self: *Game) void {
         self.foes.loadFrom(self.lvl);
+        if (self.lvl.boss_tx >= 0) {
+            self.boss.spawn(
+                self.lvl.boss_tx * cfg.TILE,
+                self.lvl.boss_ty * cfg.TILE,
+                self.lvl.w * cfg.TILE,
+            );
+        } else {
+            self.boss.active = false;
+        }
         self.plr.spawnAt(self.lvl.spawn_x, self.lvl.spawn_y);
         self.plr.phase = .blue;
         self.phase_warm = 0;
@@ -286,6 +297,22 @@ pub const Game = struct {
         const volleys = self.foes.update(self.lvl, &self.wpn, &self.cam, pcx, pcy);
         if (volleys > 0) self.audio.play(.bolt);
 
+        // boss thinks & acts
+        if (self.boss.active) {
+            const bev = self.boss.update(&self.wpn, &self.parts, pcx, pcy);
+            if (bev.morphed) {
+                self.fxs.addRing(
+                    self.boss.nodes[0].cx,
+                    self.boss.nodes[0].cy,
+                    pal.BOSS_EDGE,
+                    1.8,
+                    24,
+                );
+                self.audio.play(.flip);
+            }
+            if (bev.flipped) self.audio.play(.flip);
+        }
+
         // player shots vs enemies
         for (&self.wpn.projs) |*p| {
             if (!p.active or p.kind == .bolt) continue;
@@ -396,6 +423,56 @@ pub const Game = struct {
                     self.killPlayer();
                     return;
                 }
+            }
+        }
+
+        // player shots + contact vs boss
+        if (self.boss.active) {
+            for (&self.wpn.projs) |*p| {
+                if (!p.active or p.kind == .bolt) continue;
+                const dmg: i32 = if (p.kind == .disc) 2 else 1;
+                const res = self.boss.hitAt(p.pxX(), p.pxY(), self.plr.phase, dmg);
+                if (res == .hit or res == .killed) {
+                    if (p.kind == .pulse) p.active = false;
+                    self.onBossHit(p.pxX(), p.pxY());
+                    if (res == .killed) self.onBossNodeKilled();
+                } else if (res == .fizzle) {
+                    if (p.kind == .pulse) p.active = false;
+                    self.parts.burst(
+                        @floatFromInt(p.pxX()),
+                        @floatFromInt(p.pxY()),
+                        2,
+                        pal.BOSS_SHIELD,
+                        0.6,
+                        .spark,
+                    );
+                }
+            }
+            if (self.boss.maybeSplit()) {
+                self.fxs.addRing(
+                    self.boss.nodes[0].cx,
+                    self.boss.nodes[0].cy,
+                    pal.WHITE,
+                    2.4,
+                    30,
+                );
+                self.addFlash(0.6, pal.WHITE);
+                self.cam.addTrauma(0.6);
+                self.fxs.stop(cfg.HITSTOP_RAIL);
+                self.audio.play(.explosion_big);
+            }
+            if (!self.boss.alive()) {
+                self.bossDefeated();
+                return;
+            }
+            if (self.boss.bodyHits(
+                self.plr.pxX(),
+                self.plr.pxY(),
+                cfg.P_W,
+                cfg.P_H,
+            ) and !self.god and self.plr.invuln == 0) {
+                self.killPlayer();
+                return;
             }
         }
 
@@ -621,6 +698,16 @@ pub const Game = struct {
         // the beam vaporizes every hostile along its path
         const x_lo = @min(start_x, x);
         const x_hi = @max(start_x, x);
+        if (self.boss.active and
+            self.boss.railHit(x_lo, x_hi, gy, self.plr.phase, 8))
+        {
+            self.onBossHit(self.plr.centerX() + dir * 20, gy);
+            if (self.boss.maybeSplit()) {
+                self.addFlash(0.6, pal.WHITE);
+                self.cam.addTrauma(0.6);
+                self.audio.play(.explosion_big);
+            }
+        }
         for (&self.foes.pool) |*e| {
             if (!e.active) continue;
             if (e.centerX() >= x_lo and e.centerX() <= x_hi and
@@ -700,6 +787,51 @@ pub const Game = struct {
         self.fxs.stop(cfg.HITSTOP_KILL);
         self.addFlash(0.07, pal.ENEMY_CORE);
         self.audio.play(if (was_turret) .explosion_big else .explosion);
+    }
+
+    fn onBossHit(self: *Game, hx: i32, hy: i32) void {
+        self.parts.burst(
+            @floatFromInt(hx),
+            @floatFromInt(hy),
+            4,
+            pal.BOSS_CORE,
+            1.0,
+            .spark,
+        );
+        self.audio.play(.hit);
+        self.cam.addTrauma(0.08);
+    }
+
+    fn onBossNodeKilled(self: *Game) void {
+        self.score += 500;
+        self.cam.addTrauma(0.4);
+        self.fxs.stop(cfg.HITSTOP_KILL);
+        self.addFlash(0.4, pal.WHITE);
+        self.audio.play(.explosion_big);
+    }
+
+    fn bossDefeated(self: *Game) void {
+        self.score += 5000;
+        const c = &self.boss.nodes[0];
+        self.parts.burst(c.cx, c.cy, 28, pal.BOSS_EDGE, 2.2, .ember);
+        var k: usize = 0;
+        while (k < 3) : (k += 1) {
+            self.fxs.addRing(
+                c.cx,
+                c.cy,
+                pal.WHITE,
+                2.0 + @as(f32, @floatFromInt(k)) * 0.6,
+                36,
+            );
+        }
+        self.lvl.pulse(@intFromFloat(c.cx), @intFromFloat(c.cy), 1.6);
+        self.addFlash(0.85, pal.WHITE);
+        self.cam.addTrauma(1.0);
+        self.fxs.stop(cfg.HITSTOP_DEATH);
+        self.audio.play(.portal);
+        self.boss.active = false;
+        self.state = .level_done;
+        self.state_t = 0;
     }
 
     fn killPlayer(self: *Game) void {
@@ -831,6 +963,7 @@ pub const Game = struct {
         bg.draw(f, self.cam.x, t, self.lvl.theme == .firewall);
         self.lvl.render(f, &self.cam, t);
         self.foes.draw(f, &self.cam, t);
+        self.boss.draw(f, &self.cam, self.plr.phase, t);
         self.parts.draw(f, &self.cam);
         if (self.state == .playing) {
             self.plr.render(f, &self.cam, self.god);

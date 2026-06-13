@@ -171,6 +171,19 @@ pub const Frame = struct {
                 var gg = std.math.clamp(s.g + g.g, 0.0, 1.0) * v;
                 var b = std.math.clamp(s.b + g.b, 0.0, 1.0) * v;
 
+                // polarity palette swap (grade the world FIRST, so a white
+                // flash on top stays white regardless of phase). A clean,
+                // symmetric R<->B swap: it's an involution, so cool cyan
+                // world -> warm gold AND warm dangers -> cool blue (i.e.
+                // threats always read as the opposite of your phase).
+                if (self.warmth > 0.001) {
+                    const w = self.warmth;
+                    const wr = r + (b - r) * w;
+                    const wb = b + (r - b) * w;
+                    r = wr;
+                    b = wb;
+                }
+
                 if (self.flash > 0.005) {
                     r += (self.flash_col.r - r) * self.flash;
                     gg += (self.flash_col.g - gg) * self.flash;
@@ -180,18 +193,6 @@ pub const Frame = struct {
                 r *= self.tint.r;
                 gg *= self.tint.g;
                 b *= self.tint.b;
-
-                // polarity palette swap: lerp toward a warm grade where the
-                // blue channel feeds red. cool cyan world -> hot amber world.
-                if (self.warmth > 0.001) {
-                    const w = self.warmth;
-                    const wr = r + (b - r) * w; // pull red up from blue
-                    const wb = b * (1.0 - 0.78 * w); // drain blue
-                    const wg = gg * (1.0 - 0.18 * w); // slightly hotter
-                    r = wr;
-                    gg = wg;
-                    b = wb;
-                }
 
                 self.surface.color_map[i] = .{
                     .r = @intFromFloat(std.math.clamp(r, 0.0, 1.0) * 255.0),

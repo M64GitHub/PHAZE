@@ -3,6 +3,45 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.3.0] — 2026-06-13
+
+### Added
+- **DUALITY-CORE — the polarity boss** (`src/boss.zig`), a third sector.
+  A light-block construct that **morphs** between four forms (diamond,
+  ring, cross, saltire), dissolving into shards and reassembling
+  (convergence like the title logo). Its core flips phase on a timer;
+  you can only damage it while OPPOSITE its phase — exactly when its
+  same-phase bolt patterns (radial / spinning / cardinal / aimed) are
+  deadly to you. At ≤25% HP it **splits into two locked cores** (one
+  blue, one red) that flank you — the polarity climax. Rail = burst
+  payoff. Boss bolts reuse the phased-bolt system, so absorb-to-charge
+  works against it.
+- FIREWALL-02 redesigned to **force** phase switching: full-height walls
+  (taller than the jump) you must phase *through*, plus phase floors over
+  pits (stand only in the right phase) and an absorb corridor.
+- `N` debug key (skip to next sector) and `--start <idx>` /
+  `--levelshot <idx>` for playtesting straight into a sector.
+
+### Changed
+- Polarity palette swap is now a clean **symmetric R↔B channel swap** (an
+  involution): cool→warm AND warm→cool, so in red phase the gold world
+  reads hot while threats (orange bolts) correctly become cool blue — the
+  opposite of amber-you. Graded before the flash so flips stay white.
+
+### Learned
+17. **A symmetric channel swap is the right involution for two-phase
+    palettes.** The first asymmetric "drain blue" version turned warm
+    danger elements muddy green/black; swapping R and B symmetrically maps
+    cyan↔gold and orange↔blue cleanly, so "threats are the opposite of
+    your colour" holds in both phases for free.
+18. **Reuse the projectile system for the boss.** Boss attacks are just
+    phased bolts in the same pool, so absorb-to-charge, dodging, and
+    rendering all worked with zero new bolt code — the boss is mostly
+    state + a shape table + collision hooks.
+19. **Verify hard-to-reach states by briefly forcing them.** The demo bot
+    can't beat a boss; a one-line temporary "force split" let me
+    screenshot-verify the finale renders, then revert.
+
 ## [0.2.0] — 2026-06-13
 
 ### Added

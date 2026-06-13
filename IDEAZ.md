@@ -83,9 +83,10 @@ flash + tint).
 ---
 
 ## Boss ideas
-- **Polarity Construct:** a block-built guardian that cycles phase; only
-  the matching/opposite-phase core is vulnerable. Forces the player to
-  flip on rhythm. (Pairs with direction A.)
+- ✅ **Polarity Construct — BUILT (0.3.0) as DUALITY-CORE.** Morphs between
+  4 forms, core flips phase, damageable only when opposite, splits into two
+  cores at low HP. Future polish: more forms, a third "mirror-you" phase,
+  arena hazards, a proper defeat cutscene, telegraph tells before flips.
 - **The Compiler:** assembles attack walls out of falling blocks you must
   gap-run; rail the keystone block to collapse a wave.
 - **Mirror-You:** a red anti-program that mimics your moves on a delay —

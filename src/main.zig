@@ -443,6 +443,9 @@ fn runTerminal(
             },
             .playing => {
                 if (in.pause) paused = !paused;
+                if (in.next and !game.isLastLevel()) {
+                    try game.devGoto(game.level_index + 1);
+                }
                 if (!paused) try game.update(&in);
 
                 const finished = (game.state == .game_over and

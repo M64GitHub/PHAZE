@@ -94,7 +94,18 @@ next.
   opposite-color blocks are solid walls/platforms; opposite-color turret
   bolts hurt you, but **matching their phase lets the bolt pass through and
   charges your rail**. Read it by brightness: filled/bright = interacting
-  with you now; dim/hollow = passive now.
+  with you now; dim/hollow = passive now. The walls here are taller than
+  your jump — you *must* phase through, not over.
+- **DUALITY-CORE** — the polarity boss: a light-block construct that
+  **morphs** between forms (dissolving and reassembling), its core flipping
+  phase on a timer. You can only damage the core while you're the
+  **opposite** phase to it — which is exactly when its bolts are deadly. So
+  you flip constantly: same-phase to soak a barrage (and charge rail),
+  opposite-phase to unload. At low HP it **splits into two locked cores**,
+  one blue and one red — the duality made literal. Rail is your burst
+  payoff; the arena stocks cells.
+
+![boss](shots/boss_dualitycore.png)
 
 ## Enemies
 
@@ -136,9 +147,13 @@ zig-out/bin/smb --bench 1200              # timing (0.08 ms/frame ReleaseFast)
 zig-out/bin/smb --shot 300 out.png        # demo bot plays 300 frames, screenshot
 zig-out/bin/smb --shot 120 out.png 330    # same, spawn at x=330 px
 zig-out/bin/smb --title-shot 220 out.png  # title screen
-zig-out/bin/smb --map out.png             # whole level in one image
+zig-out/bin/smb --map out.png 1           # whole level in one image (index)
+zig-out/bin/smb --levelshot 2 250 out.png # bot plays level 2, frame 250
 zig-out/bin/smb --gen-sfx                 # regenerate sound effects
 ```
+
+Playtest shortcuts: `zig build run -- --start 2` drops you straight into
+a sector, and **`N`** skips to the next sector in-game.
 
 Screenshots are rendered 6x nearest-neighbor from the real framebuffer.
 

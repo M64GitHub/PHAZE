@@ -101,6 +101,13 @@ pub const DISC_GLOW = v3(0.10, 0.45, 0.52);
 pub const RAIL_CORE = v3(1.00, 1.00, 1.00);
 pub const RAIL_HALO = v3(0.18, 0.75, 0.90);
 
+// ------------------------------------------------------------ boss
+pub const BOSS_BODY = v3(0.12, 0.16, 0.34); // violet-blue construct
+pub const BOSS_EDGE = v3(0.55, 0.72, 1.00);
+pub const BOSS_GLOW = v3(0.10, 0.14, 0.32);
+pub const BOSS_CORE = v3(1.00, 1.00, 1.00); // hot, exposed core
+pub const BOSS_SHIELD = v3(0.30, 0.36, 0.55); // plated, shielded core
+
 // ------------------------------------------------------------ pickups / misc
 pub const CUBE = v3(0.75, 1.00, 0.95);
 pub const CELL = v3(0.80, 0.65, 1.00);

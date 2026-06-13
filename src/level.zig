@@ -82,6 +82,9 @@ pub const Level = struct {
     portal_tx: i32 = -1,
     portal_ty: i32 = -1,
 
+    boss_tx: i32 = -1, // boss spawn (DUALITY-CORE arena)
+    boss_ty: i32 = -1,
+
     theme: Theme = .transit,
     uses_phase: bool = false,
     active_phase: cfg.Phase = .blue, // set each frame from player phase
@@ -152,6 +155,10 @@ pub const Level = struct {
                     },
                     'b' => self.tiles[i] = .gate_blue,
                     'r' => self.tiles[i] = .gate_red,
+                    'B' => {
+                        self.boss_tx = tx;
+                        self.boss_ty = ty;
+                    },
                     'o' => self.addPickup(tx, ty, .cube),
                     'e' => self.addPickup(tx, ty, .cell),
                     's' => self.addEnemy(.strider, tx, ty),
