@@ -139,12 +139,19 @@ pub fn main() !void {
 
     var kitty_arg: KittyArg = .auto;
     var mute = false;
-    for (args[1..]) |arg| {
+    var start_level: usize = 0;
+    var i: usize = 1;
+    while (i < args.len) : (i += 1) {
+        const arg = args[i];
         if (std.mem.eql(u8, arg, "--kitty")) kitty_arg = .on;
         if (std.mem.eql(u8, arg, "--no-kitty")) kitty_arg = .off;
         if (std.mem.eql(u8, arg, "--mute")) mute = true;
+        if (std.mem.eql(u8, arg, "--start") and i + 1 < args.len) {
+            start_level = std.fmt.parseInt(usize, args[i + 1], 10) catch 0;
+            i += 1;
+        }
     }
-    try runTerminal(allocator, kitty_arg, mute);
+    try runTerminal(allocator, kitty_arg, mute, start_level);
 }
 
 const KittyArg = enum { auto, on, off };
@@ -279,7 +286,12 @@ const Tty = struct {
 
 const MUSIC_PATH = "assets/music/music.mp3";
 
-fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !void {
+fn runTerminal(
+    allocator: std.mem.Allocator,
+    kitty_arg: KittyArg,
+    mute: bool,
+    start_level: usize,
+) !void {
     var terminal_size = try movy.terminal.getSize();
     if (terminal_size.width < gate.GATE_MIN_COLS or
         terminal_size.height < gate.GATE_MIN_ROWS)
@@ -421,6 +433,7 @@ fn runTerminal(allocator: std.mem.Allocator, kitty_arg: KittyArg, mute: bool) !v
                 if (in.confirm) {
                     if (title.assembled(title_t)) {
                         try game.restartLevel();
+                        if (start_level != 0) try game.devGoto(start_level);
                         app = .playing;
                         paused = false;
                     } else {
