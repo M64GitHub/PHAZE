@@ -27,8 +27,16 @@ pub const LEVEL_1: []const []const u8 = &.{
     ".......ooo....................#........................DD...........#.......#..................................#......oo...#######",
     "...P.........................################..........DD.oo........#.......#...===................==.....o....#.....o.....#######",
     "..........h..........s......#################..........DD.....C..oo.#...s...#...........^^^.^^^.........s.D....#..s........#######",
+    "#############...#############################....###########>>>>>>>###~~##########################################################",
     "#############...#############################....#################################################################################",
-    "#############...#############################....#################################################################################",
+};
+
+/// TRANSIT-01 moving platforms: a horizontal tram over the mid plateau and a
+/// vertical elevator rising out of the gap. (Conveyor `>` + crumble `~` tiles
+/// live in the floor row above.)
+const LEVEL_1_MOVERS = [_]level.MoverSpec{
+    .{ .tx = 30, .ty = 8, .dx = 6, .period = 120 },
+    .{ .tx = 46, .ty = 11, .w = 2, .dy = -5, .period = 140 },
 };
 
 
@@ -71,7 +79,7 @@ pub const LEVEL_3: []const []const u8 = &.{
 };
 
 pub const LEVELS = [_]level.LevelDef{
-    .{ .name = "TRANSIT-01", .data = LEVEL_1, .theme = .transit, .uses_phase = false },
+    .{ .name = "TRANSIT-01", .data = LEVEL_1, .theme = .transit, .uses_phase = false, .movers = &LEVEL_1_MOVERS },
     .{ .name = "FIREWALL-02", .data = LEVEL_2, .theme = .firewall, .uses_phase = true },
     .{ .name = "DUALITY-CORE", .data = LEVEL_3, .theme = .firewall, .uses_phase = true },
 };

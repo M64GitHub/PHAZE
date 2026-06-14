@@ -3,6 +3,50 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.7.0] — 2026-06-14
+
+Polishing push, **workstream 2: moving platforms + texture tiles** — the
+first non-static geometry in the game.
+
+### Added
+- **Trams / elevators / moving platforms** (`level.MoverSpec` → runtime
+  `MovingBlock`). Authored per level in tile units; each ping-pongs at
+  constant speed between its start and start+(dx,dy). Sub-pixel positions
+  keep slow motion smooth. A standing player is **carried** exactly: the
+  rider is detected against the platform's *pre-move* position, then platform
+  and player advance together (the ordering that avoids the classic
+  moving-platform sink/jitter). They fold into the one shared `rectHitsBody`
+  solidity predicate, so landing, side-blocking and `supported()` all work
+  with the existing pixel-stepped collision for free.
+- **PHASE-TRAMS.** A mover can carry a `phase`: solid only when OPPOSITE the
+  active phase, an intangible ghost when matching — a gate that *moves*. Same
+  one-rule polarity as the gates; reuses the gate visual language. (Built for
+  the Level-2 redesign.)
+- **Texture tiles:**
+  - **CONVEYOR** (`<` / `>`) — a bright animated belt that shoves a grounded
+    player along (data current).
+  - **CRUMBLE** (`~`) — stand on it and it shakes (jittering, warming toward
+    orange), drops away, then respawns after a beat. State lives in a parallel
+    per-tile array ticked from a small index list (same pattern as the energy
+    field).
+- TRANSIT-01 now shows them off: a horizontal tram over the mid plateau, a
+  vertical elevator rising from the gap, a conveyor run and a couple of
+  crumble tiles in the floor.
+
+### Learned
+29. **Carry before you simulate.** A moving platform that detects its rider
+    from *last frame's* rest position and moves the player by the platform's
+    own per-frame delta — before the player's gravity/collision runs — glues
+    them together without the sink-through or jitter you get from resolving
+    after the fact. Sub-pixel platform positions are required or slow trams
+    stutter a whole pixel at a time.
+30. **One solidity predicate composes everything.** Folding trams into
+    `rectHitsBody` (and crumble/conveyor into `solidTile`) meant zero new
+    collision code in the player — landing, walls, and grounding all just
+    worked, and phase-awareness is the same single `isSolid` check the gates
+    use. Texture tiles that change over time only need a little parallel
+    state ticked each frame.
+
 ## [0.6.0] — 2026-06-14
 
 The **polishing push** (plan in `IDEAZ2.md`): background → trams → Level-2

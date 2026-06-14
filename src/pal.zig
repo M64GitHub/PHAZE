@@ -57,6 +57,15 @@ pub const GATE_EDGE = v3(0.52, 0.93, 1.00);
 pub const GATE_GLOW = v3(0.07, 0.28, 0.44);
 pub const GATE_HATCH = v3(0.26, 0.55, 0.72);
 
+// ------------------------------------------------------------ moving / texture tiles
+pub const TRAM_BODY = v3(0.022, 0.115, 0.150); // moving platform body
+pub const TRAM_EDGE = v3(0.20, 0.78, 0.96);
+pub const TRAM_RAIL = v3(0.50, 0.96, 1.00); // bright clamp/rail accents
+pub const CONV_ARROW = v3(0.40, 0.95, 1.00); // animated conveyor chevrons
+pub const CRUMBLE_BODY = v3(0.090, 0.082, 0.066); // unstable, desaturated
+pub const CRUMBLE_EDGE = v3(0.52, 0.50, 0.40);
+pub const CRUMBLE_WARN = v3(1.00, 0.64, 0.22); // brightens as it shakes
+
 // ------------------------------------------------------------ player
 pub const PLAYER_CORE = v3(0.92, 1.00, 1.00);
 pub const PLAYER_BODY = v3(0.10, 0.78, 0.92);

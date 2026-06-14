@@ -77,6 +77,7 @@ pub const Game = struct {
                 def.data,
                 def.theme,
                 def.uses_phase,
+                def.movers,
             ),
             .cam = camera.Camera.init(0x600d5eed),
             .parts = particles.Particles.init(0xbada55),
@@ -113,6 +114,7 @@ pub const Game = struct {
             def.data,
             def.theme,
             def.uses_phase,
+            def.movers,
         );
         self.lvl.deinit();
         self.lvl = fresh;
@@ -179,6 +181,7 @@ pub const Game = struct {
                 def.data,
                 def.theme,
                 def.uses_phase,
+                def.movers,
             );
             self.lvl.deinit();
             self.lvl = fresh;
@@ -474,8 +477,23 @@ pub const Game = struct {
             }
         }
 
+        // moving platforms: step them, then carry a riding player. The rider
+        // is detected against PRE-move positions so the two move together.
+        const ride = self.lvl.moverRiderIndex(self.plr.pxX(), self.plr.pxY());
+        self.lvl.stepMovers();
+        if (self.plr.on_ground) {
+            if (ride) |idx| {
+                const m = &self.lvl.movers[idx];
+                self.plr.carryBy(m.vx, m.vy, self.lvl);
+            }
+        }
+
         // player physics (rooted while beaming)
         const ev = self.plr.update(in, self.lvl, rooted);
+
+        // crumble tiles begin to shake the moment you stand on one
+        if (self.plr.on_ground)
+            self.lvl.touchCrumbleUnderFeet(self.plr.pxX(), self.plr.pxY());
 
         if (ev.jumped) {
             self.lvl.stampEnergy(pcx, self.plr.feetY() + 1, 0.30, 1);
@@ -1175,6 +1193,7 @@ pub const Game = struct {
             @floatFromInt(self.plr.centerX()),
             @floatFromInt(self.plr.centerY()),
         );
+        self.lvl.stepMovers(); // keep trams alive on the title/menu
         self.lvl.update();
         self.fxs.update();
         self.camUpdate();

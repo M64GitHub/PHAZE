@@ -43,6 +43,14 @@ pub const TILE: i32 = 5; // tile size in pixels
 // subpixel fixed point: SUB units per pixel
 pub const SUB: i32 = 256;
 
+// ---------------------------------------------------------------- moving / texture tiles
+// Trams (moving platforms / elevators) ride on a per-level spec; these are
+// the texture-tile knobs. Crumble: stand on it and it shakes, drops, then
+// respawns. Conveyor: a shove while you're grounded on it.
+pub const CONV_PUSH: i32 = 96; // subpx/frame conveyor shove (~0.38 px)
+pub const CRUMBLE_SHAKE: i16 = 32; // frames a crumble shakes before it drops
+pub const CRUMBLE_RESPAWN: i16 = 150; // frames a fallen crumble stays gone
+
 // ---------------------------------------------------------------- player
 pub const P_W: i32 = 4; // hitbox width px
 pub const P_H: i32 = 8; // hitbox height px

@@ -19,6 +19,9 @@ pub const Tile = enum(u8) {
     hazard, // energy barbs, sits on the tile's floor
     gate_blue, // phased block: solid when player is RED (opposite)
     gate_red, // phased block: solid when player is BLUE (opposite)
+    conveyor_l, // solid floor that shoves you left while grounded
+    conveyor_r, // solid floor that shoves you right
+    crumble, // solid until you stand on it; shakes, drops, respawns
 
     /// The phase this tile "belongs" to (gates only).
     pub inline fn gateColor(t: Tile) ?cfg.Phase {
@@ -28,15 +31,67 @@ pub const Tile = enum(u8) {
             else => null,
         };
     }
+
+    pub inline fn conveyorDir(t: Tile) i32 {
+        return switch (t) {
+            .conveyor_l => -1,
+            .conveyor_r => 1,
+            else => 0,
+        };
+    }
 };
 
 pub const Theme = enum { transit, firewall };
+
+/// A moving platform / tram / elevator, authored per-level in tile units.
+/// It ping-pongs (constant speed) between its start and start+(dx,dy) tiles.
+/// `phase` (optional) makes it a PHASE-TRAM: solid only when opposite the
+/// active phase, an intangible ghost when matching — like a gate that moves.
+pub const MoverSpec = struct {
+    tx: i32, // start tile (top-left)
+    ty: i32,
+    w: i32 = 3, // size in tiles
+    h: i32 = 1,
+    dx: i32 = 0, // travel vector in tiles (one-way)
+    dy: i32 = 0,
+    period: u32 = 150, // frames for one one-way trip
+    phase: ?cfg.Phase = null,
+};
+
+/// Runtime moving block. Position is sub-pixel for smooth slow motion; vx/vy
+/// are this frame's delta (sub-px) so a riding player can be carried exactly.
+pub const MovingBlock = struct {
+    x: i32, // sub-px, top-left
+    y: i32,
+    w: i32, // px
+    h: i32,
+    x0: i32, // sub-px start
+    y0: i32,
+    dx: i32, // sub-px travel vector
+    dy: i32,
+    period: u32,
+    t: u32 = 0,
+    vx: i32 = 0, // sub-px delta this frame (carry)
+    vy: i32 = 0,
+    phase: ?cfg.Phase = null,
+
+    pub inline fn pxX(self: *const MovingBlock) i32 {
+        return @divFloor(self.x, cfg.SUB);
+    }
+    pub inline fn pxY(self: *const MovingBlock) i32 {
+        return @divFloor(self.y, cfg.SUB);
+    }
+    pub inline fn isSolid(self: *const MovingBlock, active: cfg.Phase) bool {
+        return if (self.phase) |p| p != active else true;
+    }
+};
 
 pub const LevelDef = struct {
     name: []const u8,
     data: []const []const u8,
     theme: Theme,
     uses_phase: bool,
+    movers: []const MoverSpec = &.{},
 };
 
 pub const PickupKind = enum { cube, cell, seeker, roto, shield };
@@ -98,11 +153,23 @@ pub const Level = struct {
     pulses: [24]Pulse = undefined,
     pulse_count: usize = 0,
 
+    movers: [16]MovingBlock = undefined,
+    mover_count: usize = 0,
+
+    // crumble state, per tile (only meaningful where tile == .crumble):
+    //   >0 shaking (still solid), counting down to the drop
+    //    0 intact (solid)
+    //   <0 gone (not solid), counting back up to intact
+    crumb: []i16,
+    crumble_idx: [64]usize = undefined,
+    crumble_count: usize = 0,
+
     pub fn init(
         allocator: std.mem.Allocator,
         data: []const []const u8,
         theme: Theme,
         uses_phase: bool,
+        movers: []const MoverSpec,
     ) !*Level {
         const h: i32 = @intCast(data.len);
         if (h == 0) return error.EmptyLevel;
@@ -121,14 +188,18 @@ pub const Level = struct {
             .h = h,
             .tiles = try allocator.alloc(Tile, n),
             .energy = try allocator.alloc(f32, n),
+            .crumb = try allocator.alloc(i16, n),
             .theme = theme,
             .uses_phase = uses_phase,
         };
         @memset(self.tiles, .empty);
         @memset(self.energy, 0);
+        @memset(self.crumb, 0);
         self.pulse_count = 0;
         self.pickup_count = 0;
         self.enemy_spawn_count = 0;
+        self.mover_count = 0;
+        self.crumble_count = 0;
 
         var ty: i32 = 0;
         while (ty < h) : (ty += 1) {
@@ -167,10 +238,37 @@ pub const Level = struct {
                     's' => self.addEnemy(.strider, tx, ty),
                     'd' => self.addEnemy(.drone, tx, ty),
                     't' => self.addEnemy(.turret, tx, ty),
+                    '<' => self.tiles[i] = .conveyor_l,
+                    '>' => self.tiles[i] = .conveyor_r,
+                    '~' => {
+                        self.tiles[i] = .crumble;
+                        if (self.crumble_count < self.crumble_idx.len) {
+                            self.crumble_idx[self.crumble_count] = i;
+                            self.crumble_count += 1;
+                        }
+                    },
                     '.', ' ' => {},
                     else => return error.UnknownTileChar,
                 }
             }
+        }
+
+        // moving platforms (authored in tile units → sub-px runtime blocks)
+        for (movers) |m| {
+            if (self.mover_count >= self.movers.len) break;
+            self.movers[self.mover_count] = .{
+                .x = m.tx * cfg.TILE * cfg.SUB,
+                .y = m.ty * cfg.TILE * cfg.SUB,
+                .w = m.w * cfg.TILE,
+                .h = m.h * cfg.TILE,
+                .x0 = m.tx * cfg.TILE * cfg.SUB,
+                .y0 = m.ty * cfg.TILE * cfg.SUB,
+                .dx = m.dx * cfg.TILE * cfg.SUB,
+                .dy = m.dy * cfg.TILE * cfg.SUB,
+                .period = @max(m.period, 1),
+                .phase = m.phase,
+            };
+            self.mover_count += 1;
         }
         return self;
     }
@@ -178,6 +276,7 @@ pub const Level = struct {
     pub fn deinit(self: *Level) void {
         self.allocator.free(self.tiles);
         self.allocator.free(self.energy);
+        self.allocator.free(self.crumb);
         self.allocator.destroy(self);
     }
 
@@ -219,20 +318,23 @@ pub const Level = struct {
     }
 
     pub inline fn isBody(t: Tile) bool {
-        return t == .solid or t == .destruct;
+        return t == .solid or t == .destruct or
+            t == .conveyor_l or t == .conveyor_r;
     }
 
     /// Phase-aware solidity for a full-block tile (walls, destructibles,
-    /// and gates). A gate is solid only when its color is OPPOSITE the
-    /// active phase; same-phase gates are intangible ghosts.
+    /// conveyors, gates, and the current state of crumble tiles). A gate is
+    /// solid only when its color is OPPOSITE the active phase; same-phase
+    /// gates are intangible ghosts. A crumble tile is solid until it drops.
     pub inline fn solidTile(self: *const Level, tx: i32, ty: i32) bool {
         const t = self.tileAt(tx, ty);
         if (isBody(t)) return true;
         if (t.gateColor()) |gc| return gc != self.active_phase;
+        if (t == .crumble) return self.crumb[self.tidx(tx, ty)] >= 0;
         return false;
     }
 
-    /// Does a pixel rect overlap any solid tile (phase-aware)?
+    /// Does a pixel rect overlap any solid tile or solid mover (phase-aware)?
     pub fn rectHitsBody(self: *const Level, x: i32, y: i32, w: i32, h: i32) bool {
         const tx0 = @divFloor(x, cfg.TILE);
         const ty0 = @divFloor(y, cfg.TILE);
@@ -245,7 +347,77 @@ pub const Level = struct {
                 if (self.solidTile(tx, ty)) return true;
             }
         }
+        for (self.movers[0..self.mover_count]) |*m| {
+            if (!m.isSolid(self.active_phase)) continue;
+            const mx = m.pxX();
+            const my = m.pxY();
+            if (x < mx + m.w and x + w > mx and y < my + m.h and y + h > my)
+                return true;
+        }
         return false;
+    }
+
+    // ---- moving platforms & texture tiles --------------------------------
+
+    /// Index of a solid mover the player (feet at py+P_H) is resting on, if
+    /// any. Used both to carry a rider and to keep them grounded.
+    pub fn moverRiderIndex(self: *const Level, px: i32, py: i32) ?usize {
+        const feet = py + cfg.P_H; // pixel row just below the feet
+        for (self.movers[0..self.mover_count], 0..) |*m, i| {
+            if (!m.isSolid(self.active_phase)) continue;
+            const mx = m.pxX();
+            const my = m.pxY();
+            if (px < mx + m.w and px + cfg.P_W > mx and
+                feet >= my - 1 and feet <= my + 1) return i;
+        }
+        return null;
+    }
+
+    /// Advance every mover one frame (constant-speed ping-pong); record each
+    /// one's sub-px delta this frame so a rider can be carried exactly.
+    pub fn stepMovers(self: *Level) void {
+        for (self.movers[0..self.mover_count]) |*m| {
+            const ox = m.x;
+            const oy = m.y;
+            m.t = (m.t + 1) % (2 * m.period);
+            const span: f32 = @floatFromInt(m.period);
+            const tf: f32 = @floatFromInt(m.t);
+            const frac = if (m.t < m.period) tf / span else 2.0 - tf / span;
+            m.x = m.x0 + @as(i32, @intFromFloat(@as(f32, @floatFromInt(m.dx)) * frac));
+            m.y = m.y0 + @as(i32, @intFromFloat(@as(f32, @floatFromInt(m.dy)) * frac));
+            m.vx = m.x - ox;
+            m.vy = m.y - oy;
+        }
+    }
+
+    /// Conveyor direction under the player's feet (-1/0/+1), grounded only.
+    pub fn conveyorDirUnderFeet(self: *const Level, px: i32, py: i32) i32 {
+        const below = py + cfg.P_H;
+        if (@mod(below, cfg.TILE) != 0) return 0; // not standing on a tile top
+        const ty = @divFloor(below, cfg.TILE);
+        var tx = @divFloor(px, cfg.TILE);
+        const tx1 = @divFloor(px + cfg.P_W - 1, cfg.TILE);
+        while (tx <= tx1) : (tx += 1) {
+            const d = self.tileAt(tx, ty).conveyorDir();
+            if (d != 0) return d;
+        }
+        return 0;
+    }
+
+    /// Trigger any intact crumble tile directly under the player's feet.
+    pub fn touchCrumbleUnderFeet(self: *Level, px: i32, py: i32) void {
+        const below = py + cfg.P_H;
+        if (@mod(below, cfg.TILE) != 0) return;
+        const ty = @divFloor(below, cfg.TILE);
+        if (ty < 0 or ty >= self.h) return;
+        var tx = @divFloor(px, cfg.TILE);
+        const tx1 = @divFloor(px + cfg.P_W - 1, cfg.TILE);
+        while (tx <= tx1) : (tx += 1) {
+            if (tx < 0 or tx >= self.w) continue;
+            const i = self.tidx(tx, ty);
+            if (self.tiles[i] == .crumble and self.crumb[i] == 0)
+                self.crumb[i] = cfg.CRUMBLE_SHAKE;
+        }
     }
 
     /// Hazard overlap: barbs occupy the bottom 3px of a hazard tile.
@@ -346,6 +518,16 @@ pub const Level = struct {
                 i += 1;
             }
         }
+        // crumble tiles: shake (still solid) -> drop (gone) -> respawn
+        for (self.crumble_idx[0..self.crumble_count]) |ci| {
+            const s = self.crumb[ci];
+            if (s > 0) {
+                self.crumb[ci] = s - 1;
+                if (self.crumb[ci] == 0) self.crumb[ci] = -cfg.CRUMBLE_RESPAWN;
+            } else if (s < 0) {
+                self.crumb[ci] = s + 1;
+            }
+        }
     }
 
     /// Total energy affecting a tile right now (field + traveling rings).
@@ -416,14 +598,45 @@ pub const Level = struct {
                         e,
                         ts,
                     ),
+                    .conveyor_l, .conveyor_r => drawConveyor(f, tile, sx, sy, e, t),
+                    .crumble => drawCrumble(
+                        f,
+                        sx,
+                        sy,
+                        self.crumb[self.tidx(tx, ty)],
+                        e,
+                        tf,
+                    ),
                     .empty => unreachable,
                 }
             }
         }
 
+        self.drawMovers(f, cam, t);
         self.drawCheckpoint(f, cam, tf);
         self.drawPortal(f, cam, t);
         self.drawPickups(f, cam, tp);
+    }
+
+    fn drawMovers(
+        self: *const Level,
+        f: *movy.Frame,
+        cam: *const camera.Camera,
+        t: f32,
+    ) void {
+        const ts = @floor(t * 16.0) / 16.0;
+        for (self.movers[0..self.mover_count]) |*m| {
+            const sx = cam.sx(m.pxX());
+            const sy = cam.sy(m.pxY());
+            const solid = m.isSolid(self.active_phase);
+            if (m.phase) |pc| {
+                // PHASE-TRAM: reuse the gate visual language (filled+hatched
+                // when solid now, ghost wireframe when matching your phase)
+                drawPhaseTram(f, sx, sy, m.w, m.h, pc, solid, ts);
+            } else {
+                drawTram(f, sx, sy, m.w, m.h, ts);
+            }
+        }
     }
 
     fn drawSolid(
@@ -589,6 +802,107 @@ pub const Level = struct {
             cfg.TILE,
             pal.BOLT_GLOW.scale(0.35 * flick),
         );
+    }
+
+    fn drawConveyor(f: *movy.Frame, tile: Tile, sx: i32, sy: i32, e: f32, t: f32) void {
+        const T = cfg.TILE;
+        const dir = tile.conveyorDir();
+        f.rect(sx, sy, T, T, pal.TILE_BODY_DARK.scale(1.0 + e * 1.4));
+        f.vline(sx, sy, T, pal.TILE_EDGE.scale(0.5 + e));
+        f.vline(sx + T - 1, sy, T, pal.TILE_EDGE.scale(0.5 + e));
+        // bright animated belt on top: a stripe scrolling in the travel dir
+        const tb = @floor(t * 12.0) / 12.0;
+        const scroll: i32 = @intFromFloat(@mod(tb * @as(f32, @floatFromInt(dir)) * 3.0, 3.0));
+        var c: i32 = 0;
+        while (c < T) : (c += 1) {
+            const bright: f32 = if (@mod(c + scroll, 3) == 0) 1.0 else 0.5;
+            f.px(sx + c, sy, pal.CONV_ARROW.scale((0.45 + 0.55 * bright) + e));
+        }
+        f.ghline(sx, sy, T, pal.CONV_ARROW.scale(0.24 + e * 0.5));
+        // a small direction chevron on the body
+        const ax = sx + @divFloor(T, 2);
+        f.px(ax, sy + 2, pal.CONV_ARROW.scale(0.55));
+        f.px(ax + dir, sy + 1, pal.CONV_ARROW.scale(0.40));
+        f.px(ax + dir, sy + 3, pal.CONV_ARROW.scale(0.40));
+    }
+
+    fn drawCrumble(f: *movy.Frame, sx: i32, sy: i32, state: i16, e: f32, t: f32) void {
+        const T = cfg.TILE;
+        if (state < 0) {
+            // gone: faint corner ghosts so the player knows it will return
+            const a = 0.09 + 0.05 * @sin(t * 3.0);
+            f.px(sx, sy, pal.CRUMBLE_EDGE.scale(a));
+            f.px(sx + T - 1, sy, pal.CRUMBLE_EDGE.scale(a));
+            f.px(sx, sy + T - 1, pal.CRUMBLE_EDGE.scale(a));
+            f.px(sx + T - 1, sy + T - 1, pal.CRUMBLE_EDGE.scale(a));
+            return;
+        }
+        var jx: i32 = 0;
+        var warn: f32 = 0;
+        if (state > 0) {
+            warn = 1.0 - @as(f32, @floatFromInt(state)) /
+                @as(f32, @floatFromInt(cfg.CRUMBLE_SHAKE));
+            jx = if (@mod(state, 2) == 0) @as(i32, 1) else -1; // shake jitter
+        }
+        const body = pal.CRUMBLE_BODY.lerp(pal.CRUMBLE_WARN, warn * 0.45).scale(1.0 + e);
+        f.rect(sx + jx, sy, T, T, body);
+        const ec = pal.CRUMBLE_EDGE.lerp(pal.CRUMBLE_WARN, warn).scale(0.55 + e + warn * 0.4);
+        f.hline(sx + jx, sy, T, ec);
+        f.px(sx + jx + 1, sy + 2, ec); // fissures
+        f.px(sx + jx + 2, sy + 3, ec);
+        f.px(sx + jx + 3, sy + 1, ec.scale(0.7));
+        if (warn > 0) f.grect(sx + jx, sy, T, T, pal.CRUMBLE_WARN.scale(warn * 0.30));
+    }
+
+    fn drawTram(f: *movy.Frame, sx: i32, sy: i32, w: i32, h: i32, t: f32) void {
+        f.rect(sx, sy, w, h, pal.TRAM_BODY);
+        f.rectOutline(sx, sy, w, h, pal.TRAM_EDGE.scale(0.7));
+        f.hline(sx, sy, w, pal.TRAM_RAIL); // walkable ribbon top
+        f.ghline(sx, sy, w, pal.TRAM_EDGE.scale(0.4));
+        f.vline(sx, sy, h, pal.TRAM_RAIL.scale(0.7)); // end clamps
+        f.vline(sx + w - 1, sy, h, pal.TRAM_RAIL.scale(0.7));
+        // motion dashes scrolling along the underside
+        const off: i32 = @intFromFloat(@mod(t * 8.0, 4.0));
+        var c: i32 = 1;
+        while (c < w - 1) : (c += 1) {
+            if (@mod(c + off, 4) == 0) f.px(sx + c, sy + h - 1, pal.TRAM_EDGE.scale(0.8));
+        }
+        f.grect(sx, sy, w, h, pal.TRAM_EDGE.scale(0.10));
+    }
+
+    fn drawPhaseTram(
+        f: *movy.Frame,
+        sx: i32,
+        sy: i32,
+        w: i32,
+        h: i32,
+        pc: cfg.Phase,
+        solid: bool,
+        t: f32,
+    ) void {
+        _ = pc;
+        if (solid) {
+            f.rect(sx, sy, w, h, pal.GATE_FILL);
+            var yy: i32 = 0; // diagonal phase-construct hatch
+            while (yy < h) : (yy += 1) {
+                var xx: i32 = 0;
+                while (xx < w) : (xx += 1) {
+                    if (@mod(xx + yy, 3) == 0)
+                        f.px(sx + xx, sy + yy, pal.GATE_HATCH.scale(0.85));
+                }
+            }
+            f.rectOutline(sx, sy, w, h, pal.GATE_EDGE.scale(0.85));
+            f.hline(sx, sy, w, pal.GATE_EDGE); // walkable ribbon top
+            f.grect(sx, sy, w, h, pal.GATE_GLOW.scale(0.30));
+        } else {
+            // ghost: passable now — show faint so the player can plan
+            const a = 0.20 + 0.07 * @sin(t * 3.0);
+            f.rectOutline(sx, sy, w, h, pal.GATE_EDGE.scale(a));
+            f.px(sx, sy, pal.GATE_EDGE.scale(a * 2.2));
+            f.px(sx + w - 1, sy, pal.GATE_EDGE.scale(a * 2.2));
+            f.px(sx, sy + h - 1, pal.GATE_EDGE.scale(a * 2.2));
+            f.px(sx + w - 1, sy + h - 1, pal.GATE_EDGE.scale(a * 2.2));
+        }
     }
 
     fn drawCheckpoint(

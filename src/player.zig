@@ -168,6 +168,12 @@ pub const Player = struct {
             self.on_ground = false;
         }
 
+        // ---- conveyor: a shove while grounded on a belt tile
+        if (self.on_ground) {
+            const cd = lvl.conveyorDirUnderFeet(self.pxX(), self.pxY());
+            if (cd != 0) self.carryBy(cd * cfg.CONV_PUSH, 0, lvl);
+        }
+
         // ---- hazards & pit
         if (lvl.rectHitsHazard(self.pxX(), self.pxY(), cfg.P_W, cfg.P_H)) {
             ev.died = true;
@@ -186,6 +192,21 @@ pub const Player = struct {
         return ev;
     }
 
+    /// Move the player by a sub-px delta (a moving platform carrying a rider,
+    /// or a conveyor shove), undoing the step if it would embed in geometry.
+    pub fn carryBy(self: *Player, dx: i32, dy: i32, lvl: *const level.Level) void {
+        if (dx != 0) {
+            self.x += dx;
+            if (lvl.rectHitsBody(self.pxX(), self.pxY(), cfg.P_W, cfg.P_H))
+                self.x -= dx;
+        }
+        if (dy != 0) {
+            self.y += dy;
+            if (lvl.rectHitsBody(self.pxX(), self.pxY(), cfg.P_W, cfg.P_H))
+                self.y -= dy;
+        }
+    }
+
     fn platformUnderFeet(
         self: *const Player,
         lvl: *const level.Level,
@@ -201,6 +222,8 @@ pub const Player = struct {
     }
 
     fn supported(self: *const Player, lvl: *const level.Level) bool {
+        // riding a moving platform also counts as supported
+        if (lvl.moverRiderIndex(self.pxX(), self.pxY()) != null) return true;
         const below = self.pxY() + cfg.P_H; // pixel row below feet
         const ty = @divFloor(below, cfg.TILE);
         const top_aligned = @mod(below, cfg.TILE) == 0;
