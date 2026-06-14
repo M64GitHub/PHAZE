@@ -409,6 +409,13 @@ fn sShieldDown(g: *Gen) void {
     g.echo(0, 0.30, 0.07, 0.25);
 }
 
+fn sTally(g: *Gen) void {
+    // a short clean count-up blip — pleasant when fired rapidly at rising
+    // pitches (the debrief tally roll). Tiny triangle + a bright sparkle.
+    g.add(0, 0.045, D5, D5, .triangle, 0.5, 0.001, 45, 0, 0);
+    g.add(0, 0.022, D6, D6, .sine, 0.14, 0.001, 70, 0, 0);
+}
+
 fn sBonus(g: *Gen) void {
     // results / milestone flourish: a bright D-minor arpeggio (D-F-A-D) ringing
     // out over a deep, prominent D bass + sub, with a cavernous sparkle tail.
@@ -450,6 +457,7 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     try make(allocator, rng, dir, "shield_up", 0.42, sShieldUp);
     try make(allocator, rng, dir, "shield_down", 0.32, sShieldDown);
     try make(allocator, rng, dir, "bonus", 0.48, sBonus);
+    try make(allocator, rng, dir, "tally", 0.06, sTally);
 
-    std.debug.print("generated 23 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 24 SFX into {s}/\n", .{dir});
 }

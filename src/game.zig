@@ -43,6 +43,12 @@ pub const Game = struct {
     stat_shards: u32 = 0,
     stat_deaths: u32 = 0,
     run_frames: u32 = 0,
+    // per-sector tally (for the light level wrap-up; reset each beginLevel)
+    sector_kills: u32 = 0,
+    sector_cubes: u32 = 0,
+    sector_start_frame: u32 = 0,
+    bonus_nodeath: u32 = 0, // end-of-run bonuses (computed on victory)
+    bonus_lives: u32 = 0,
     lives: u8 = cfg.START_LIVES,
     cells: u8 = 1,
     shard_charge: u32 = 0, // collected shards toward the next rail cell
@@ -180,6 +186,10 @@ pub const Game = struct {
         );
         // reveal the sector name as an assembling neon title card
         self.card.show(self.levelName(), self.cardColor());
+        // start this sector's wrap-up tally
+        self.sector_kills = 0;
+        self.sector_cubes = 0;
+        self.sector_start_frame = self.run_frames;
     }
 
     /// Title-card colour for this sector — matches the theme identity (cyan
@@ -231,6 +241,8 @@ pub const Game = struct {
         self.stat_shards = 0;
         self.stat_deaths = 0;
         self.run_frames = 0;
+        self.bonus_nodeath = 0;
+        self.bonus_lives = 0;
         self.lives = dp.start_lives;
         self.cells = 1;
         self.shard_charge = 0;
@@ -814,6 +826,7 @@ pub const Game = struct {
             switch (pk.kind) {
                 .cube => {
                     self.stat_cubes += 1;
+                    self.sector_cubes += 1;
                     self.award(cfg.SCORE_CUBE, pal.CUBE);
                     self.pickupPop(pk.x + 1, pk.y + 1, pal.CUBE, 0.5);
                     self.audio.play(.cube);
@@ -1116,6 +1129,7 @@ pub const Game = struct {
         const was_turret = e.kind == .turret;
         e.active = false;
         self.stat_kills += 1;
+        self.sector_kills += 1;
         self.award(switch (e.kind) {
             .strider => cfg.SCORE_STRIDER,
             .drone => cfg.SCORE_DRONE,
@@ -1191,6 +1205,10 @@ pub const Game = struct {
 
     fn bossDefeated(self: *Game) void {
         self.score += 5000;
+        // end-of-run bonuses fold into the final score the debrief tallies up
+        self.bonus_nodeath = if (self.stat_deaths == 0) cfg.BONUS_NODEATH else 0;
+        self.bonus_lives = @as(u32, self.lives) * cfg.BONUS_PER_LIFE;
+        self.score += self.bonus_nodeath + self.bonus_lives;
         const c = &self.boss.nodes[0];
         self.parts.burst(c.cx, c.cy, 28, pal.BOSS_EDGE, 2.2, .ember);
         var k: usize = 0;

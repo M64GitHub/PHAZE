@@ -245,6 +245,8 @@ const Tty = struct {
 const MUSIC_PATH = "assets/music/music1.mp3";
 
 const HEADLINE_Y: i32 = 12; // screen-y of a modal headline's top row
+const SCORE_ROLL_START: u32 = 95; // victory state_t when the FINAL SCORE starts rolling
+const SCORE_ROLL_LEN: f32 = 55.0; // frames the roll takes
 
 /// A modal screen overlay drawn into the frame: dim the world to `scrim`, then
 /// a glowing pixel headline that breathes, eased in by `b` (0..1). The stats
@@ -263,6 +265,15 @@ fn runStats(buf: []u8, game: *game_mod.Game) []const u8 {
     const secs = game.run_frames / 60;
     return std.fmt.bufPrint(buf, "ENEMIES {d}   CUBES {d}   SHARDS {d}   TIME {d}:{d:0>2}", .{
         game.stat_kills, game.stat_cubes, game.stat_shards, secs / 60, secs % 60,
+    }) catch "";
+}
+
+/// One-line per-sector wrap-up (light debrief) shown under the SECTOR CLEARED
+/// card: what you did in the sector you just finished.
+fn sectorStats(buf: []u8, game: *game_mod.Game) []const u8 {
+    const secs = (game.run_frames -| game.sector_start_frame) / 60;
+    return std.fmt.bufPrint(buf, "ENEMIES {d}   CUBES {d}   TIME {d}:{d:0>2}", .{
+        game.sector_kills, game.sector_cubes, secs / 60, secs % 60,
     }) catch "";
 }
 
@@ -459,8 +470,25 @@ fn runTerminal(
                 const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 22)) / 16.0, 0.0, 1.0);
                 drawScreen(frame, "GAME OVER", pal.v3(1.00, 0.42, 0.36), 0.34, ui_t, b);
             } else if (game.state == .level_done and game.isLastLevel() and game.state_t > 60) {
+                const gold = pal.v3(1.00, 0.86, 0.40);
                 const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 60)) / 22.0, 0.0, 1.0);
-                drawScreen(frame, "SYSTEM CLEAR", pal.v3(1.00, 0.86, 0.40), 0.30, ui_t, b);
+                drawScreen(frame, "SYSTEM CLEAR", gold, 0.30, ui_t, b);
+                // the centrepiece: a big FINAL SCORE that rolls up, scored by a
+                // rising tally tick and capped with the arp when it lands.
+                if (game.state_t >= SCORE_ROLL_START) {
+                    const roll = std.math.clamp(@as(f32, @floatFromInt(game.state_t - SCORE_ROLL_START)) / SCORE_ROLL_LEN, 0.0, 1.0);
+                    const shown: u32 = @intFromFloat(@as(f32, @floatFromInt(game.score)) * roll);
+                    var scb: [10]u8 = undefined;
+                    const ss = std.fmt.bufPrint(&scb, "{d:0>6}", .{shown}) catch "000000";
+                    const puls = 0.85 + 0.15 * @sin(@as(f32, @floatFromInt(ui_t)) * 0.18);
+                    _ = card.drawCentered(frame, ss, 30, 2, gold.scale(puls), gold.scale(0.16 * puls));
+                    if (!paused) {
+                        if (roll < 1.0 and game.state_t % 3 == 0)
+                            game.audio.playPitched(.tally, 0.90 + 1.05 * roll);
+                        if (game.state_t == SCORE_ROLL_START + @as(u32, @intFromFloat(SCORE_ROLL_LEN)))
+                            game.audio.playFlat(.bonus);
+                    }
+                }
             }
         }
         frame.composite();
@@ -622,6 +650,11 @@ fn runTerminal(
                     if (blink) tty.center("PRESS P  -  RESUME", 20, TXT_GOLD);
                     tty.center("ESC quit    R restart    M music    X fx", 22, TXT_DIM);
                 }
+                // light level wrap-up: the SECTOR CLEARED card (pixel) gets a
+                // one-line per-sector recap under it before the next sector loads
+                if (game.state == .level_done and !game.isLastLevel() and game.state_t > 30) {
+                    tty.center(sectorStats(&stbuf, game), 17, TXT_DIM);
+                }
                 if (game.state == .game_over and game.state_t > 40) {
                     const s = try std.fmt.bufPrint(&hud_buf, "FINAL SCORE {d}", .{game.score});
                     tty.center(s, 19, TXT_BRIGHT);
@@ -635,13 +668,17 @@ fn runTerminal(
                 if (game.state == .level_done and game.isLastLevel() and
                     game.state_t > 90)
                 {
-                    tty.center("- CHAPTER 1 COMPLETE -", 19, TXT_BRIGHT);
-                    const s = try std.fmt.bufPrint(&hud_buf, "FINAL SCORE {d}    LIVES {d}", .{
-                        game.score, game.lives,
-                    });
-                    tty.center(s, 20, TXT_BRIGHT);
-                    tty.center(runStats(&stbuf, game), 21, TXT_DIM);
-                    if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
+                    // headline + the rolling FINAL SCORE are pixel text (pre-
+                    // composite); the run stats + bonuses reveal in sequence here.
+                    if (game.state_t > 110) tty.center(runStats(&stbuf, game), 23, TXT_DIM);
+                    if (game.state_t > 130 and (game.bonus_nodeath > 0 or game.bonus_lives > 0)) {
+                        const bs = std.fmt.bufPrint(&sbuf2, "NO-DEATH +{d}    LIVES +{d}", .{
+                            game.bonus_nodeath, game.bonus_lives,
+                        }) catch "";
+                        tty.center(bs, 24, TXT_GOLD);
+                    }
+                    if (blink and game.state_t > 155)
+                        tty.center("PRESS SPACE  -  RETURN TO TITLE", 26, TXT_GOLD);
                 }
             },
         }

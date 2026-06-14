@@ -3,6 +3,32 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.18.0] — 2026-06-15
+
+**End-of-run debrief, level wrap-up, and real stakes.**
+
+### Added
+- **Animated victory debrief.** Beating the boss now plays a results screen: the
+  SYSTEM CLEAR headline, then a big gold **FINAL SCORE that rolls up** from zero —
+  scored by a **rising tally tick** (new `tally` SFX, pitched up as the number
+  climbs) and capped by the **arp** when it lands — then the run stats and
+  **bonuses** (`NO-DEATH +5000`, `LIVES +200 each`) fold into that total.
+- **`tally` SFX + pitched playback** (`audio.playPitched`) for the count-up roll.
+- **Per-sector level wrap-up.** Clearing a sector shows a one-line recap under the
+  SECTOR CLEARED card — `ENEMIES n   CUBES n   TIME m:ss` for that leg — tracked
+  separately from the full-run totals (a light debrief building toward the boss).
+
+### Changed
+- **Real stakes: lives 6 / 4 / 3** (easy / normal / hard), down from leftover
+  ~30 testing values. Game-over is reachable again, and the NO-DEATH bonus
+  finally means something.
+
+### Learned
+48. **A rolling pixel counter needs fixed width + restrained glow.** Zero-pad the
+    number (`{d:0>6}`) so its width never changes (no horizontal jiggle as digits
+    tick), and cut the bloom right down — at small cell sizes the glow merges
+    adjacent digits into an unreadable blob. The headline can bloom; the data can't.
+
 ## [0.17.0] — 2026-06-15
 
 **A D-minor flourish + run-stat debrief.** Milestones now sing, and the run

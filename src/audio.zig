@@ -41,6 +41,7 @@ pub const Sound = enum {
     shield_up,
     shield_down,
     bonus,
+    tally,
 
     fn file(self: Sound) [:0]const u8 {
         return switch (self) {
@@ -67,6 +68,7 @@ pub const Sound = enum {
             .shield_up => "assets/sounds/shield_up.wav",
             .shield_down => "assets/sounds/shield_down.wav",
             .bonus => "assets/sounds/bonus.wav",
+            .tally => "assets/sounds/tally.wav",
         };
     }
 
@@ -95,6 +97,7 @@ pub const Sound = enum {
             .portal => 0.9,
             .rail => 0.9,
             .bonus => 0.75,
+            .tally => 0.4,
         };
     }
 };
@@ -147,6 +150,13 @@ pub const Manager = struct {
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;
         c.smb_audio_play(s.file().ptr, s.baseVolume(), 1.0);
+    }
+
+    /// Exact `pitch` multiplier — for the debrief tally roll (rising blips).
+    pub fn playPitched(self: *Manager, s: Sound, pitch: f32) void {
+        if (!enabled) return;
+        if (!self.live or self.muted or !self.sfx_on) return;
+        c.smb_audio_play(s.file().ptr, s.baseVolume(), pitch);
     }
 
     pub fn toggleMute(self: *Manager) void {

@@ -136,7 +136,7 @@ pub const SHIELD_MAX: u8 = 9; // most shields you can stockpile
 pub const SHIELD_DRAIN: i32 = 1; // shield frames spent per active frame
 
 // ---------------------------------------------------------------- game
-pub const START_LIVES: u8 = 30;
+pub const START_LIVES: u8 = 4; // NORMAL; easy/hard scale in Difficulty.params
 // Frames the "SECTOR CLEARED" card holds on the portal before the next sector
 // auto-loads (its own title card then takes over). Long enough to read.
 pub const LEVEL_DONE_DWELL: u32 = 110;
@@ -147,6 +147,9 @@ pub const SCORE_CUBE: u32 = 50;
 // every this-many points crossed fires a celebratory "milestone" pop at the
 // player (a bigger pickup-pop + a flashed score toast).
 pub const SCORE_MILESTONE: u32 = 2500;
+// end-of-run debrief bonuses (added to the final score on victory).
+pub const BONUS_NODEATH: u32 = 5000; // cleared the whole chapter without dying
+pub const BONUS_PER_LIFE: u32 = 200; // for each life still in reserve
 
 // ---------------------------------------------------------------- difficulty
 // Runtime game configuration, parsed from the command line (see cli.zig) and
@@ -189,7 +192,7 @@ pub const Difficulty = enum {
     pub fn params(self: Difficulty) DiffParams {
         return switch (self) {
             .easy => .{
-                .start_lives = 45,
+                .start_lives = 6,
                 .invuln_frames = 130,
                 .enemy_hp_mul = 1.0,
                 .boss_hp_mul = 0.75,
@@ -209,7 +212,7 @@ pub const Difficulty = enum {
                 .roto_recharge = ROTO_RECHARGE,
             },
             .hard => .{
-                .start_lives = 18,
+                .start_lives = 3,
                 .invuln_frames = 60,
                 .enemy_hp_mul = 1.5,
                 .boss_hp_mul = 1.40,
