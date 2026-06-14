@@ -3,6 +3,27 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.12.0] — 2026-06-14
+
+### Added
+- **True vertical legs in L1 & L3 — the level scrolls up/down, content intact.**
+  Each level is hard-split at flat-runway seams and its **middle segment is
+  transposed up 10 rows** into a taller grid, with vertical `=` "jumping-ladder"
+  bridges at the seams (climb up; drop/ladder down). **Every original tile and
+  mechanic is preserved** — just lifted: L1 keeps its plateau, destructible
+  wall, turret arena, hazard barbs, sky bridge and portal; L3 keeps its whole
+  quest, with the laser/mirror/amber-key section (incl. the amber door) raised.
+  Movers are shifted to match their segment. L2 stays flat (as requested); L4
+  remains the fully-vertical sector.
+
+### Learned
+38. **A per-column uniform row-shift transposes a level segment without
+    breaking it.** Lifting a contiguous range of columns by N rows preserves
+    every relative gap, jump and structure inside the segment *exactly* — the
+    only authored pieces are the connecting ladders (placed in asserted-empty
+    airspace so they never clobber real tiles) and bumping each mover's `ty` by
+    its column's offset. Re-authoring threw away the level; transposing keeps it.
+
 ## [0.11.0] — 2026-06-14
 
 ### Changed
