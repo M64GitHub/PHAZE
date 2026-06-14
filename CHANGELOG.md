@@ -25,6 +25,9 @@ designed deck, and points/pickups announce themselves.
   colour. A new event **cancels** the in-flight one (latest-only, never a queue),
   so it stays responsive under rapid fire. Reuses the sector-card font (+ new
   `+` / `!` glyphs).
+- **Persistent `SECTOR n/N` readout** in the HUD top-right (gold, beside the
+  difficulty), so you always know your progress mid-run — the sector *name* still
+  flashes on the title card, this is the at-a-glance counter.
 
 ### Changed
 - **Removed the persistent rail-cells widget** — the count lives on the `RAIL xN`

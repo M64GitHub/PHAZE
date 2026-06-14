@@ -101,6 +101,15 @@ pub const Game = struct {
         return leveldata.LEVELS[self.level_index].name;
     }
 
+    /// 1-based sector number and the total, for the HUD progress readout.
+    pub fn levelNumber(self: *const Game) usize {
+        return self.level_index + 1;
+    }
+    pub fn levelCount(self: *const Game) usize {
+        _ = self;
+        return leveldata.LEVELS.len;
+    }
+
     pub fn currentMusic(self: *const Game) [:0]const u8 {
         return leveldata.LEVELS[self.level_index].music;
     }

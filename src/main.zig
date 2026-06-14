@@ -515,6 +515,20 @@ fn runTerminal(
                     TXT_BG,
                 );
 
+                // SECTOR n/N — persistent sector progress, gold, just left of
+                // the difficulty tag (anchored to dx so god-mode can't collide)
+                var lbuf: [16]u8 = undefined;
+                const lstr = std.fmt.bufPrint(&lbuf, "SECTOR {d}/{d}", .{
+                    game.levelNumber(), game.levelCount(),
+                }) catch "SECTOR";
+                _ = screen.output_surface.putStrXYTransparent(
+                    lstr,
+                    tty.col0 + (dx -| (lstr.len + 2)),
+                    tty.row0,
+                    TXT_GOLD,
+                    TXT_BG,
+                );
+
                 // SHIELD count — green "SHIELD xN", sitting directly over its
                 // bar (both anchored at W - HUD_SHIELD_RX; see game.renderHud)
                 const sh_total: u8 = game.shields +
