@@ -30,6 +30,14 @@ The game runs **headless** and writes a 6x PNG you can `Read`. This is the
 primary way to verify visuals without a tty. Always screenshot-verify
 changes; never assume.
 
+**A shot captures only the pixel framebuffer**, though — terminal-text
+overlays (the HUD score/difficulty/`SHIELD xN` labels and the title menu,
+drawn via `tty`/`putStrXY`, not into the frame) are INVISIBLE in the PNGs;
+verify on-screen text by playing in a real terminal. Audio is likewise
+unhearable headless: `--gen-sfx`, then sanity-check WAVs by measuring (peak /
+zero-crossing brightness / low-band energy) — but the mix and feel are the
+user's ear.
+
 ```sh
 zig-out/bin/smb --shot 300 out.png [x]     # demo-bot plays N frames -> PNG (opt spawn x px)
 zig-out/bin/smb --levelshot 2 250 out.png  # demo-bot on level idx, frame N -> PNG
