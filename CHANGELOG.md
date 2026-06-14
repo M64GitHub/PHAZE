@@ -5,6 +5,14 @@ sections are the point: findings worth more than the code.
 
 ## [0.11.0] — 2026-06-14
 
+### Added
+- **Vertical movement woven into L2 & L3.** The accidental star of L4 (up/down
+  traversal) now seasons the horizontal levels too, kept "essentially as they
+  are": **solid humps** to jump up and over, and **crumble "dissolving-step"
+  arches** to hop up (and a cube reward at the peak) — slipped into empty
+  runway gaps between rooms so nothing existing moved. L1 is left untouched on
+  purpose; L4 remains the full vertical expression.
+
 ### Changed
 - **Every 2nd level is pink.** L2 (FIREWALL) now uses the CORE magenta optic
   like L4. Because magenta is invariant under the R↔B warmth swap, a *phase*
