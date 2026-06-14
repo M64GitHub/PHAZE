@@ -149,9 +149,10 @@ const LEVEL_4_MOVERS = [_]level.MoverSpec{
 };
 
 pub const LEVELS = [_]level.LevelDef{
+    // every 2nd level is pink (CORE optic); boss is the chapter finale, after L4
     .{ .name = "TRANSIT-01", .data = LEVEL_1, .theme = .transit, .uses_phase = false, .movers = &LEVEL_1_MOVERS, .music = "assets/music/music1.mp3" },
-    .{ .name = "FIREWALL-02", .data = LEVEL_2, .theme = .firewall, .uses_phase = true, .movers = &LEVEL_2_MOVERS, .music = "assets/music/music2.mp3" },
+    .{ .name = "FIREWALL-02", .data = LEVEL_2, .theme = .core, .uses_phase = true, .movers = &LEVEL_2_MOVERS, .music = "assets/music/music2.mp3" },
     .{ .name = "QUEST-03", .data = LEVEL_3, .theme = .firewall, .uses_phase = true, .movers = &LEVEL_3_MOVERS, .music = "assets/music/music3.mp3" },
-    .{ .name = "DUALITY-CORE", .data = LEVEL_BOSS, .theme = .firewall, .uses_phase = true, .music = "assets/music/musicB.mp3" },
     .{ .name = "CORE-04", .data = LEVEL_4, .theme = .core, .uses_phase = false, .movers = &LEVEL_4_MOVERS, .music = "assets/music/music4.mp3" },
+    .{ .name = "DUALITY-CORE", .data = LEVEL_BOSS, .theme = .firewall, .uses_phase = true, .music = "assets/music/musicB.mp3" },
 };

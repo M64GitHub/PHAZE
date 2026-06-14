@@ -48,6 +48,12 @@ pub const CORE_COLUMN_HOT = v3(0.55, 0.16, 0.62); // column node glow
 pub const CORE_RAIL = v3(0.85, 0.30, 0.80); // near vertical rails
 pub const CORE_MOTE = v3(0.90, 0.45, 0.95); // rising energy sparks
 pub const CORE_HAZE = v3(0.45, 0.10, 0.40); // ascension glow band
+// CORE grade (global tint). No-phase = static magenta; a phase CORE level
+// (pink FIREWALL) lerps the whole screen cool-pink<->hot-pink on the flip,
+// since the R<->B warmth swap leaves magenta unchanged.
+pub const CORE_TINT = v3(1.00, 0.72, 1.00); // static magenta (no-phase L4)
+pub const CORE_TINT_BLUE = v3(0.74, 0.62, 1.00); // cool violet-pink (phase blue)
+pub const CORE_TINT_RED = v3(1.00, 0.52, 0.82); // hot pink (phase red)
 
 // ------------------------------------------------------------ world tiles
 pub const TILE_BODY = v3(0.014, 0.105, 0.135);

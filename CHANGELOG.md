@@ -3,6 +3,17 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.11.0] — 2026-06-14
+
+### Changed
+- **Every 2nd level is pink.** L2 (FIREWALL) now uses the CORE magenta optic
+  like L4. Because magenta is invariant under the R↔B warmth swap, a *phase*
+  CORE level grades its flip as a whole-screen **cool-pink ↔ hot-pink tint
+  lerp** instead — so the polarity flip stays a dramatic full-screen event,
+  just in pink. (The gold R↔B swap remains the FIREWALL-theme flip; L3 keeps it.)
+- **Boss moved to the chapter finale.** Order is now `TRANSIT · FIREWALL(pink)
+  · QUEST · CORE-ascent · DUALITY-CORE` — you climb, *then* fight the boss.
+
 ## [0.10.0] — 2026-06-14
 
 **L4 — the upward ascent + per-level music.** Chapter 1 gets its finale and

@@ -1305,19 +1305,29 @@ pub const Game = struct {
             self.pending_flash = 0;
         }
         f.flash *= cfg.FLASH_DECAY;
-        // the CORE sector reads in a magenta optic (cut green a touch); death
-        // grades still override it.
-        const base_tint = if (self.lvl.theme == .core) pal.v3(1.0, 0.74, 1.0) else pal.WHITE;
+
+        // ease the phase-flip clock (drives the FIREWALL warmth swap OR the
+        // CORE pink tint lerp)
+        const target: f32 = if (self.plr.phase == .red) 1.0 else 0.0;
+        self.phase_warm += (target - self.phase_warm) * cfg.FLIP_EASE;
+
+        // CORE = magenta optic. A phase CORE (pink FIREWALL) lerps the whole
+        // screen cool<->hot pink on the flip; a no-phase CORE is static magenta.
+        // Death grades still override.
+        const base_tint = switch (self.lvl.theme) {
+            .core => if (self.lvl.uses_phase)
+                pal.CORE_TINT_BLUE.lerp(pal.CORE_TINT_RED, self.phase_warm)
+            else
+                pal.CORE_TINT,
+            else => pal.WHITE,
+        };
         f.tint = switch (self.state) {
             .dying => pal.v3(1.0, 0.62, 0.55),
             .game_over => pal.v3(0.80, 0.52, 0.50),
             else => base_tint,
         };
-
-        // ease the palette toward the current phase's warmth
-        const target: f32 = if (self.plr.phase == .red) 1.0 else 0.0;
-        self.phase_warm += (target - self.phase_warm) * cfg.FLIP_EASE;
-        f.warmth = self.phase_warm;
+        // the R<->B warmth swap is the FIREWALL (gold) flip; CORE uses the tint
+        f.warmth = if (self.lvl.theme == .firewall) self.phase_warm else 0;
     }
 
     fn drawRotoBeam(self: *Game, f: *movy.Frame) void {
