@@ -1228,7 +1228,7 @@ pub const Game = struct {
     pub fn render(self: *Game, f: *movy.Frame) void {
         const t = @as(f32, @floatFromInt(self.time_f)) / 60.0;
 
-        bg.draw(f, self.cam.x, t, self.lvl.theme == .firewall);
+        bg.draw(f, self.cam.x, t, self.lvl.theme);
         self.lvl.render(f, &self.cam, t);
         self.foes.draw(f, &self.cam, t);
         self.boss.draw(f, &self.cam, self.plr.phase, t);
@@ -1241,6 +1241,7 @@ pub const Game = struct {
         if (self.roto_active and self.state == .playing) self.drawRotoBeam(f);
         self.fxs.draw(f, &self.cam);
 
+        bg.drawFg(f, self.cam.x, t, self.lvl.theme);
         self.renderHud(f);
 
         // grading

@@ -26,6 +26,20 @@ pub const TOWER = v3(0.018, 0.070, 0.095);
 pub const TOWER_EDGE = v3(0.050, 0.220, 0.280);
 pub const MOTE = v3(0.10, 0.45, 0.55);
 
+// --- deep background: the great machine, search-beams, haze, packets, fg
+pub const MEGA = v3(0.012, 0.050, 0.075); // colossal machine body (far)
+pub const MEGA_TRACE = v3(0.035, 0.135, 0.175); // circuit strata on it
+pub const MEGA_NODE = v3(0.22, 0.74, 0.88); // pulsing energy nodes
+pub const BEAM = v3(0.10, 0.42, 0.56); // slow search-beam (glow-led)
+pub const HAZE = v3(0.05, 0.24, 0.32); // horizon atmosphere glow
+pub const PACKET = v3(0.50, 0.96, 1.00); // data packets on the grid floor
+pub const FG_OCCLUDE = v3(0.006, 0.030, 0.044); // foreground cables (dark)
+pub const FG_EDGE = v3(0.07, 0.30, 0.38); // rim light on foreground cables
+// FIREWALL skyline: a receding wall of vertical light-bars (replaces the
+// transit city silhouette in the polarity sector).
+pub const FW_BAR = v3(0.040, 0.135, 0.200);
+pub const FW_BAR_HOT = v3(0.16, 0.46, 0.62);
+
 // ------------------------------------------------------------ world tiles
 pub const TILE_BODY = v3(0.014, 0.105, 0.135);
 pub const TILE_BODY_DARK = v3(0.008, 0.062, 0.082);

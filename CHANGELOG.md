@@ -3,6 +3,44 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.6.0] — 2026-06-14
+
+The **polishing push** (plan in `IDEAZ2.md`): background → trams → Level-2
+redesign. This entry is workstream 1.
+
+### Added
+- **The parallax world got depth and a subject.** `bg.zig` went from "a few
+  silhouette towers on a flat horizon" to a layered, mysterious machine-world:
+  - a **colossal far machine** (a CPU-die / ziggurat landmark, parallax 0.10,
+    cross-hatched circuit traces, an energy pulse flowing up its core) tiled so
+    one always looms on the horizon — it barely moves, so it reads *enormous*;
+  - slow **search-beams** sweeping up from distant emitters (recognizers);
+  - a **horizon haze** glow band so far structures fade into atmosphere;
+  - **data-packets** streaming along the wire-grid floor;
+  - a **foreground pass** (`bg.drawFg`) of thin near "data cables" at parallax
+    1.3 drawn *in front of* the play layer — the first time anything sits ahead
+    of the player; kept thin + dark so they never obscure gameplay.
+- **Per-sector skylines.** `bg.draw` now takes the level `theme` (not a
+  `firewall: bool`). TRANSIT keeps the silhouette city; **FIREWALL** gets its
+  namesake: a receding **palisade of vertical light-bars** with pulsing crowns,
+  so the polarity sector and the boss arena finally look like their own place
+  instead of level 1 tinted gold.
+
+### Learned
+26. **Depth needs a foreground and a subject — not more midground.** The world
+    read flat because *everything* lived behind the player at similar parallax.
+    Adding one very-far landmark (parallax 0.10) and one nearer-than-the-player
+    occluder layer (parallax 1.3) created real depth that more towers never
+    could. The midground was never the problem.
+27. **Per-sector identity is a skyline swap, not just a tint.** FIREWALL stopped
+    being "level 1 in gold" the moment its horizon became a wall of light-bars.
+    Theme as a `bg` branch (city vs wall) is cheap and does more for place than
+    any palette change — and it composes with the existing R↔B warmth swap.
+28. **It's all still pure rect/line draws on stepped clocks.** Every new layer
+    is the renderer the engine already had; stepping the slow animations
+    (machine pulse 3 Hz, beams 8 Hz, packets/cables 10-12 Hz) keeps the
+    dirty-row diff cheap when the camera is still.
+
 ## [0.5.0] — 2026-06-14
 
 ### Added
