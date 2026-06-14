@@ -66,6 +66,14 @@ pub const CRUMBLE_BODY = v3(0.090, 0.082, 0.066); // unstable, desaturated
 pub const CRUMBLE_EDGE = v3(0.52, 0.50, 0.40);
 pub const CRUMBLE_WARN = v3(1.00, 0.64, 0.22); // brightens as it shakes
 
+// ------------------------------------------------------------ keys & doors
+// Quest gating. Swap-stable-ish hues so a key reads as the same colour in both
+// polarity phases (violet stays purple-family; amber<->blue but stays distinct
+// from violet in both phases). Doors use a neutral dark body + key-colour trim.
+pub const KEY_VIOLET = v3(0.74, 0.42, 1.00);
+pub const KEY_AMBER = v3(1.00, 0.72, 0.22);
+pub const DOOR_BODY = v3(0.090, 0.080, 0.130);
+
 // ------------------------------------------------------------ player
 pub const PLAYER_CORE = v3(0.92, 1.00, 1.00);
 pub const PLAYER_BODY = v3(0.10, 0.78, 0.92);

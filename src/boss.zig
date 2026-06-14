@@ -152,7 +152,9 @@ pub const Boss = struct {
         self.arena_w = @floatFromInt(arena_px_w);
         self.home_y = @floatFromInt(cy);
         const dp = cfg.active.difficulty.params();
-        const main_hp = cfg.scaleHp(60, dp.boss_hp_mul);
+        // a recurring chapter-end boss — tuned a bit softer than the original
+        // 60 so players get to enjoy the morph/split fight more often.
+        const main_hp = cfg.scaleHp(44, dp.boss_hp_mul);
         self.nodes[0] = .{
             .alive = true,
             .big = true,

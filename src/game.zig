@@ -51,6 +51,7 @@ pub const Game = struct {
     shields: u8 = 0, // stockpiled whole shields (reserve)
     shield_timer: i32 = 0, // frames left on the current shield (active or banked)
     shield_active: bool = false,
+    keys: [level.KEY_COLORS]bool = .{ false, false }, // quest keys held (per level)
     god: bool = false,
 
     state: GState = .playing,
@@ -141,6 +142,8 @@ pub const Game = struct {
         self.plr.phase = .blue;
         self.phase_warm = 0;
         self.flip_cd = 0;
+        self.keys = .{ false, false }; // keys are per-level
+        self.lvl.keys_held = self.keys;
         self.respawn_x = self.lvl.spawn_x;
         self.respawn_y = self.lvl.spawn_y;
         self.state = .playing;
@@ -393,6 +396,7 @@ pub const Game = struct {
             self.audio.play(.flip);
         }
         self.lvl.active_phase = self.plr.phase;
+        self.lvl.keys_held = self.keys; // doors read this for solidity/render
 
         // ROTO-BEAM: planted, sweeping; roots the player while held
         self.roto_active = false;
@@ -758,15 +762,26 @@ pub const Game = struct {
                     self.lvl.pulse(pk.x, pk.y, 0.5);
                     self.audio.playFlat(.cell);
                 },
+                .key => {
+                    const kc = level.keyColorPal(pk.key_color);
+                    self.keys[@intFromEnum(pk.key_color)] = true;
+                    self.lvl.keys_held = self.keys; // doors unlock immediately
+                    self.parts.burst(fx_x, fx_y, 14, kc, 1.3, .spark);
+                    self.fxs.addRing(fx_x, fx_y, kc.scale(0.9), 1.5, 26);
+                    self.addFlash(0.14, kc);
+                    self.lvl.pulse(pk.x, pk.y, 0.7);
+                    self.audio.playFlat(.cell);
+                },
             }
         }
 
-        // checkpoint
-        if (self.lvl.checkpoint_tx >= 0 and !self.lvl.checkpoint_active) {
-            const cx = self.lvl.checkpoint_tx * cfg.TILE + 2;
-            const cy = (self.lvl.checkpoint_ty + 1) * cfg.TILE;
+        // checkpoints (multiple; touching a fresh one banks respawn there)
+        for (self.lvl.checkpoints[0..self.lvl.checkpoint_count]) |*cp| {
+            if (cp.active) continue;
+            const cx = cp.tx * cfg.TILE + 2;
+            const cy = (cp.ty + 1) * cfg.TILE;
             if (@abs(pcx - cx) < 9 and @abs(self.plr.feetY() - cy) < 14) {
-                self.lvl.checkpoint_active = true;
+                cp.active = true;
                 self.respawn_x = cx - cfg.P_W / 2;
                 self.respawn_y = cy - cfg.P_H;
                 self.fxs.addRing(
@@ -1370,6 +1385,22 @@ pub const Game = struct {
             if (sw > 0) {
                 const scol = if (self.shield_active) pal.SHIELD else pal.SHIELD.scale(0.6);
                 f.hline(2, cfg.HUD_H - 1, sw, scol);
+            }
+        }
+
+        // quest keys held: small colored key glyphs, just right of the lives
+        {
+            var ki: usize = 0;
+            while (ki < level.KEY_COLORS) : (ki += 1) {
+                if (!self.keys[ki]) continue;
+                const kx = 36 + @as(i32, @intCast(ki)) * 6;
+                const kc = level.keyColorPal(@enumFromInt(ki));
+                f.px(kx, 1, kc); // bow
+                f.px(kx + 1, 1, kc);
+                f.px(kx, 2, kc);
+                f.px(kx + 1, 2, kc); // shaft + tooth
+                f.px(kx + 2, 2, kc);
+                f.grect(kx, 1, 3, 2, kc.scale(0.3));
             }
         }
 

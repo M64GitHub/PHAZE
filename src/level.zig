@@ -22,7 +22,10 @@ pub const Tile = enum(u8) {
     conveyor_l, // solid floor that shoves you left while grounded
     conveyor_r, // solid floor that shoves you right
     crumble, // solid until you stand on it; shakes, drops, respawns
+    collapse, // like crumble but NEVER respawns — a one-way "commit" bridge
     laser, // not solid; a telegraphed beam that's lethal during its ON window
+    door_violet, // locked: solid until the violet key is held, then opens
+    door_amber, // locked: solid until the amber key is held, then opens
 
     /// The phase this tile "belongs" to (gates only).
     pub inline fn gateColor(t: Tile) ?cfg.Phase {
@@ -39,6 +42,19 @@ pub const Tile = enum(u8) {
             .conveyor_r => 1,
             else => 0,
         };
+    }
+
+    /// The key colour that unlocks this tile (doors only).
+    pub inline fn doorColor(t: Tile) ?KeyColor {
+        return switch (t) {
+            .door_violet => .violet,
+            .door_amber => .amber,
+            else => null,
+        };
+    }
+
+    pub inline fn isCrumbly(t: Tile) bool {
+        return t == .crumble or t == .collapse;
     }
 };
 
@@ -95,12 +111,24 @@ pub const LevelDef = struct {
     movers: []const MoverSpec = &.{},
 };
 
-pub const PickupKind = enum { cube, cell, seeker, roto, shield };
+/// Quest key/door colours. Extensible; indexed into `keys_held` by ordinal.
+pub const KeyColor = enum(u8) { violet, amber };
+pub const KEY_COLORS = 2;
+
+pub fn keyColorPal(c: KeyColor) pal.V3 {
+    return switch (c) {
+        .violet => pal.KEY_VIOLET,
+        .amber => pal.KEY_AMBER,
+    };
+}
+
+pub const PickupKind = enum { cube, cell, seeker, roto, shield, key };
 
 pub const Pickup = struct {
     x: i32, // px, top-left of 3x3
     y: i32,
     kind: PickupKind,
+    key_color: KeyColor = .violet, // used when kind == .key
     alive: bool = true,
     // shimmer phase derived from position; no per-pickup state needed
 };
@@ -122,6 +150,8 @@ const Pulse = struct {
     alive: bool = true,
 };
 
+pub const Checkpoint = struct { tx: i32, ty: i32, active: bool = false };
+
 pub const Level = struct {
     allocator: std.mem.Allocator,
     w: i32, // tiles
@@ -132,9 +162,8 @@ pub const Level = struct {
     spawn_x: i32 = 10, // px
     spawn_y: i32 = 10,
 
-    checkpoint_tx: i32 = -1,
-    checkpoint_ty: i32 = -1,
-    checkpoint_active: bool = false,
+    checkpoints: [12]Checkpoint = undefined,
+    checkpoint_count: usize = 0,
 
     portal_tx: i32 = -1,
     portal_ty: i32 = -1,
@@ -145,6 +174,7 @@ pub const Level = struct {
     theme: Theme = .transit,
     uses_phase: bool = false,
     active_phase: cfg.Phase = .blue, // set each frame from player phase
+    keys_held: [KEY_COLORS]bool = .{ false, false }, // synced from game each frame
 
     pickups: [96]Pickup = undefined,
     pickup_count: usize = 0,
@@ -204,6 +234,7 @@ pub const Level = struct {
         self.enemy_spawn_count = 0;
         self.mover_count = 0;
         self.crumble_count = 0;
+        self.checkpoint_count = 0;
 
         var ty: i32 = 0;
         while (ty < h) : (ty += 1) {
@@ -224,8 +255,10 @@ pub const Level = struct {
                         self.spawn_y = (ty + 1) * cfg.TILE - cfg.P_H;
                     },
                     'C' => {
-                        self.checkpoint_tx = tx;
-                        self.checkpoint_ty = ty;
+                        if (self.checkpoint_count < self.checkpoints.len) {
+                            self.checkpoints[self.checkpoint_count] = .{ .tx = tx, .ty = ty };
+                            self.checkpoint_count += 1;
+                        }
                     },
                     'X' => {
                         self.portal_tx = tx;
@@ -250,13 +283,17 @@ pub const Level = struct {
                     'L' => self.tiles[i] = .laser,
                     '<' => self.tiles[i] = .conveyor_l,
                     '>' => self.tiles[i] = .conveyor_r,
-                    '~' => {
-                        self.tiles[i] = .crumble;
+                    '~', '_' => {
+                        self.tiles[i] = if (ch == '_') .collapse else .crumble;
                         if (self.crumble_count < self.crumble_idx.len) {
                             self.crumble_idx[self.crumble_count] = i;
                             self.crumble_count += 1;
                         }
                     },
+                    'v' => self.addKey(tx, ty, .violet),
+                    'a' => self.addKey(tx, ty, .amber),
+                    'V' => self.tiles[i] = .door_violet,
+                    'A' => self.tiles[i] = .door_amber,
                     '.', ' ' => {},
                     else => return error.UnknownTileChar,
                 }
@@ -296,6 +333,17 @@ pub const Level = struct {
             .x = tx * cfg.TILE + 1,
             .y = ty * cfg.TILE + 1,
             .kind = kind,
+        };
+        self.pickup_count += 1;
+    }
+
+    fn addKey(self: *Level, tx: i32, ty: i32, color: KeyColor) void {
+        if (self.pickup_count >= self.pickups.len) return;
+        self.pickups[self.pickup_count] = .{
+            .x = tx * cfg.TILE + 1,
+            .y = ty * cfg.TILE + 1,
+            .kind = .key,
+            .key_color = color,
         };
         self.pickup_count += 1;
     }
@@ -341,7 +389,8 @@ pub const Level = struct {
         const t = self.tileAt(tx, ty);
         if (isBody(t)) return true;
         if (t.gateColor()) |gc| return gc != self.active_phase;
-        if (t == .crumble) return self.crumb[self.tidx(tx, ty)] >= 0;
+        if (t.doorColor()) |dc| return !self.keys_held[@intFromEnum(dc)];
+        if (t.isCrumbly()) return self.crumb[self.tidx(tx, ty)] >= 0;
         return false;
     }
 
@@ -426,7 +475,7 @@ pub const Level = struct {
         while (tx <= tx1) : (tx += 1) {
             if (tx < 0 or tx >= self.w) continue;
             const i = self.tidx(tx, ty);
-            if (self.tiles[i] == .crumble and self.crumb[i] == 0)
+            if (self.tiles[i].isCrumbly() and self.crumb[i] == 0)
                 self.crumb[i] = cfg.CRUMBLE_SHAKE;
         }
     }
@@ -556,8 +605,11 @@ pub const Level = struct {
             const s = self.crumb[ci];
             if (s > 0) {
                 self.crumb[ci] = s - 1;
-                if (self.crumb[ci] == 0) self.crumb[ci] = -cfg.CRUMBLE_RESPAWN;
+                // dropped: a crumble schedules a respawn; a collapse stays gone
+                if (self.crumb[ci] == 0)
+                    self.crumb[ci] = if (self.tiles[ci] == .collapse) -1 else -cfg.CRUMBLE_RESPAWN;
             } else if (s < 0) {
+                if (self.tiles[ci] == .collapse) continue; // one-way: never returns
                 // about to re-solidify (-1 -> 0)? hold off while the player is
                 // standing in the gap, or it would embed and trap them
                 if (s == -1 and self.crumbleHitsRect(ci, px, py, w, h)) continue;
@@ -645,15 +697,17 @@ pub const Level = struct {
                         ts,
                     ),
                     .conveyor_l, .conveyor_r => drawConveyor(f, tile, sx, sy, e, t),
-                    .crumble => drawCrumble(
+                    .crumble, .collapse => drawCrumble(
                         f,
                         sx,
                         sy,
                         self.crumb[self.tidx(tx, ty)],
                         e,
                         tf,
+                        tile == .collapse,
                     ),
                     .laser => self.drawLaser(f, sx, sy),
+                    .door_violet, .door_amber => self.drawDoor(f, tile, sx, sy, t),
                     .empty => unreachable,
                 }
             }
@@ -898,11 +952,11 @@ pub const Level = struct {
         f.px(ax + dir, sy + 3, pal.CONV_ARROW.scale(0.40));
     }
 
-    fn drawCrumble(f: *movy.Frame, sx: i32, sy: i32, state: i16, e: f32, t: f32) void {
+    fn drawCrumble(f: *movy.Frame, sx: i32, sy: i32, state: i16, e: f32, t: f32, collapse: bool) void {
         const T = cfg.TILE;
         if (state < 0) {
-            // gone: faint corner ghosts so the player knows it will return
-            const a = 0.09 + 0.05 * @sin(t * 3.0);
+            // gone: faint corner ghosts (crumble will return; collapse won't)
+            const a = if (collapse) 0.05 else 0.09 + 0.05 * @sin(t * 3.0);
             f.px(sx, sy, pal.CRUMBLE_EDGE.scale(a));
             f.px(sx + T - 1, sy, pal.CRUMBLE_EDGE.scale(a));
             f.px(sx, sy + T - 1, pal.CRUMBLE_EDGE.scale(a));
@@ -916,14 +970,39 @@ pub const Level = struct {
                 @as(f32, @floatFromInt(cfg.CRUMBLE_SHAKE));
             jx = if (@mod(state, 2) == 0) @as(i32, 1) else -1; // shake jitter
         }
-        const body = pal.CRUMBLE_BODY.lerp(pal.CRUMBLE_WARN, warn * 0.45).scale(1.0 + e);
+        // a collapse (one-way) tile reads hotter even at rest, to warn it's a
+        // commit — its edge is tinted toward the warning colour.
+        const idle_warn: f32 = if (collapse) 0.35 else 0.0;
+        const body = pal.CRUMBLE_BODY.lerp(pal.CRUMBLE_WARN, @max(warn, idle_warn) * 0.45).scale(1.0 + e);
         f.rect(sx + jx, sy, T, T, body);
-        const ec = pal.CRUMBLE_EDGE.lerp(pal.CRUMBLE_WARN, warn).scale(0.55 + e + warn * 0.4);
+        const ec = pal.CRUMBLE_EDGE.lerp(pal.CRUMBLE_WARN, @max(warn, idle_warn)).scale(0.55 + e + warn * 0.4);
         f.hline(sx + jx, sy, T, ec);
         f.px(sx + jx + 1, sy + 2, ec); // fissures
         f.px(sx + jx + 2, sy + 3, ec);
         f.px(sx + jx + 3, sy + 1, ec.scale(0.7));
         if (warn > 0) f.grect(sx + jx, sy, T, T, pal.CRUMBLE_WARN.scale(warn * 0.30));
+    }
+
+    /// Locked door (key-gated). Reuses the gate visual language: a filled,
+    /// hatched, key-coloured construct when locked; a faint frame when open.
+    fn drawDoor(self: *const Level, f: *movy.Frame, tile: Tile, sx: i32, sy: i32, t: f32) void {
+        const T = cfg.TILE;
+        const dc = tile.doorColor().?;
+        const col = keyColorPal(dc);
+        const locked = !self.keys_held[@intFromEnum(dc)];
+        if (locked) {
+            f.rect(sx, sy, T, T, pal.DOOR_BODY);
+            f.rectOutline(sx, sy, T, T, col.scale(0.85));
+            // keyhole: a bright dot + slit in the door's colour
+            f.px(sx + 2, sy + 1, col);
+            f.px(sx + 2, sy + 2, col.scale(0.8));
+            f.grect(sx, sy, T, T, col.scale(0.18));
+        } else {
+            // open: faint side jambs so you can read where the door was
+            const a = 0.16 + 0.05 * @sin(t * 2.5);
+            f.vline(sx, sy, T, col.scale(a));
+            f.vline(sx + T - 1, sy, T, col.scale(a));
+        }
     }
 
     fn drawTram(f: *movy.Frame, sx: i32, sy: i32, w: i32, h: i32, t: f32) void {
@@ -983,21 +1062,20 @@ pub const Level = struct {
         cam: *const camera.Camera,
         t: f32,
     ) void {
-        if (self.checkpoint_tx < 0) return;
-        const bx = self.checkpoint_tx * cfg.TILE + 2;
-        const base_y = (self.checkpoint_ty + 1) * cfg.TILE;
-        const sx = cam.sx(bx);
-        const sy = cam.sy(base_y);
         const hgt: i32 = 11;
-        if (self.checkpoint_active) {
-            const puls = 0.7 + 0.3 * @sin(t * 4.0);
-            f.vline(sx, sy - hgt, hgt, pal.RIBBON.scale(puls));
-            f.gvline(sx, sy - hgt, hgt, pal.RIBBON_GLOW.scale(0.6 * puls));
-            f.px(sx, sy - hgt - 1, pal.WHITE.scale(puls));
-        } else {
-            const puls = 0.45 + 0.18 * @sin(t * 2.0);
-            f.vline(sx, sy - hgt, hgt, pal.TILE_EDGE.scale(puls));
-            f.gvline(sx, sy - hgt, hgt, pal.RIBBON_GLOW.scale(0.18));
+        for (self.checkpoints[0..self.checkpoint_count]) |cp| {
+            const sx = cam.sx(cp.tx * cfg.TILE + 2);
+            const sy = cam.sy((cp.ty + 1) * cfg.TILE);
+            if (cp.active) {
+                const puls = 0.7 + 0.3 * @sin(t * 4.0);
+                f.vline(sx, sy - hgt, hgt, pal.RIBBON.scale(puls));
+                f.gvline(sx, sy - hgt, hgt, pal.RIBBON_GLOW.scale(0.6 * puls));
+                f.px(sx, sy - hgt - 1, pal.WHITE.scale(puls));
+            } else {
+                const puls = 0.45 + 0.18 * @sin(t * 2.0);
+                f.vline(sx, sy - hgt, hgt, pal.TILE_EDGE.scale(puls));
+                f.gvline(sx, sy - hgt, hgt, pal.RIBBON_GLOW.scale(0.18));
+            }
         }
     }
 
@@ -1126,6 +1204,20 @@ pub const Level = struct {
                     f.grect(sx - 1, sy - 1, 5, 5, pal.SHIELD_GLOW.scale(0.45 + 0.7 * puls));
                     f.rect(sx, sy, 2, 2, pal.SHIELD.scale(0.8 + 0.4 * puls));
                     f.gpx(sx, sy, pal.SHIELD.scale(0.35));
+                },
+                .key => {
+                    // a small key glyph: a bow (ring) + shaft + tooth, in colour
+                    const c = keyColorPal(p.key_color);
+                    const puls = 0.7 + 0.3 * @sin(phase * 2.2);
+                    const cc = c.scale(0.7 + 0.4 * puls);
+                    f.px(sx, sy, cc); // bow
+                    f.px(sx + 1, sy, cc);
+                    f.px(sx, sy + 1, cc);
+                    f.px(sx + 1, sy + 1, c.scale(puls)); // shaft
+                    f.px(sx + 2, sy + 1, c.scale(puls));
+                    f.px(sx + 2, sy + 2, cc); // tooth
+                    f.px(sx + 1, sy, pal.WHITE.scale(0.5 * puls)); // glint
+                    f.grect(sx - 1, sy - 1, 5, 5, c.scale(0.22 * puls));
                 },
             }
         }

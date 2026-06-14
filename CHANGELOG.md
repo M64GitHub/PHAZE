@@ -3,6 +3,43 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.9.0] — 2026-06-14
+
+The **L3 "quest" sidestep** (plan in `IDEAZ3.md`): L3 becomes the centerpiece —
+the longest level, a real quest — and the boss becomes a recurring chapter-end.
+
+### Added
+- **Keys & colored doors.** Collectible-gated progression: violet/amber **key**
+  pickups (small pixel key glyph) and matching **door** tiles that are solid
+  until you hold the key, then open. Held keys show as HUD pips and sync to the
+  level like the active phase. Colours are swap-stable so they read in both
+  polarity phases. Turns "run right" into "explore + fetch."
+- **Collapsing one-way bridges** (`collapse` tile, `_`). Like crumble but it
+  **never respawns** — crossing commits you forward (no backtrack), and reads
+  hotter at rest to telegraph the commit.
+- **Multiple checkpoints per level.** The single checkpoint became an array
+  (touching a fresh one banks respawn there) — needed for a level this long.
+- **QUEST-03 — the new L3** (400 tiles, 2× FIREWALL): five rooms remixing every
+  L2 mechanic plus the new ones — a flip-gate refresher, a tram-ferry chasm +
+  a one-way collapse bridge + a **vertical crumble-climb to the VIOLET key** →
+  violet door, a laser/mirror gauntlet + a chasm **AMBER key** → amber door, a
+  conveyor/crumble stretch, and a combined finale (phase-tram chasm with a live
+  mirror, a laser dash, a crumble run, a last flip-gate) → portal.
+
+### Changed
+- **Progression reordered into the chapter model:** `TRANSIT · FIREWALL ·
+  QUEST-03 · DUALITY-CORE`. The boss moved out of the early slot to *after* L3;
+  it's now a **recurring chapter-end** and its base HP was softened (60 → 44)
+  so the morph/split spectacle is reached more often. (Next chapter's upward
+  ascent + magenta is the planned follow-on.)
+
+### Learned
+35. **Keys/doors are mostly a re-skin of systems we had.** A key is a pickup
+    that sets a flag; a door is a tile whose solidity reads that flag (synced to
+    the level like `active_phase`). The one-way collapse bridge is the crumble
+    tick minus the respawn. The *quest feel* came from placement and ordering,
+    not new engines — exactly the "compose before you code" lesson, again.
+
 ## [0.8.1] — 2026-06-14
 
 ### Fixed
