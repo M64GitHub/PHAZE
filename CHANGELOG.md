@@ -3,6 +3,31 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.8.1] — 2026-06-14
+
+### Fixed
+- **Crumble tiles could trap the player.** Standing on a crumble dropped you
+  into its divot; the tile then respawned *into* you and you were embedded —
+  no move, no jump. Respawn is now **deferred while the player overlaps the
+  tile** (`tickCrumbles`, which takes the player rect), so it only
+  re-solidifies once you've stepped off. Verified by pinning the demo bot on a
+  crumble through a full drop→respawn cycle: it rests free in the divot, the
+  tile stays gone until it leaves.
+- **Player spawned embedded in the floor on L2.** The `P` spawn used
+  `spawn_y = ty*TILE`, which buries the player when the marker sits on the
+  walk row (L2's did). It now rests on the tile below the marker
+  (`(ty+1)*TILE - P_H`) — the same convention the checkpoint respawn already
+  used — so `P` placement can't embed regardless of row.
+
+### Learned
+34. **"Solid geometry must never appear where the player is" is a real
+    invariant, not an edge case.** Two unrelated-looking bugs (a respawning
+    crumble, a mis-rowed spawn) were the same failure: geometry became solid
+    inside the player's box, and the pixel-stepped collision (which only
+    resolves while *moving*) can't push a standing player out. Fix at the
+    source — defer the state change / compute a resting spawn — rather than
+    relying on collision to dig them out.
+
 ## [0.8.0] — 2026-06-14
 
 Polishing push, **workstream 3: Level 2 is a *world* now.** FIREWALL-02 went

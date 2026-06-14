@@ -856,6 +856,7 @@ pub const Game = struct {
         self.rail_denied -|= 1;
 
         self.lvl.update();
+        self.lvl.tickCrumbles(self.plr.pxX(), self.plr.pxY(), cfg.P_W, cfg.P_H);
         self.fxs.update();
         self.camUpdate();
     }

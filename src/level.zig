@@ -217,8 +217,11 @@ pub const Level = struct {
                     'D' => self.tiles[i] = .destruct,
                     '^' => self.tiles[i] = .hazard,
                     'P' => {
+                        // rest the player on the tile BELOW the marker (same
+                        // convention as the checkpoint respawn) so P can sit on
+                        // the walk row without spawning embedded in the floor
                         self.spawn_x = tx * cfg.TILE;
-                        self.spawn_y = ty * cfg.TILE;
+                        self.spawn_y = (ty + 1) * cfg.TILE - cfg.P_H;
                     },
                     'C' => {
                         self.checkpoint_tx = tx;
@@ -542,16 +545,35 @@ pub const Level = struct {
             }
         }
         self.laser_t +%= 1;
-        // crumble tiles: shake (still solid) -> drop (gone) -> respawn
+        // (crumble tiles tick in tickCrumbles — it needs the player rect so a
+        // tile never re-solidifies on top of a player standing in its divot)
+    }
+
+    /// Crumble tiles: shake (still solid) -> drop (gone) -> respawn. Respawn is
+    /// DEFERRED while the player overlaps the tile, so it can't trap them.
+    pub fn tickCrumbles(self: *Level, px: i32, py: i32, w: i32, h: i32) void {
         for (self.crumble_idx[0..self.crumble_count]) |ci| {
             const s = self.crumb[ci];
             if (s > 0) {
                 self.crumb[ci] = s - 1;
                 if (self.crumb[ci] == 0) self.crumb[ci] = -cfg.CRUMBLE_RESPAWN;
             } else if (s < 0) {
+                // about to re-solidify (-1 -> 0)? hold off while the player is
+                // standing in the gap, or it would embed and trap them
+                if (s == -1 and self.crumbleHitsRect(ci, px, py, w, h)) continue;
                 self.crumb[ci] = s + 1;
             }
         }
+    }
+
+    fn crumbleHitsRect(self: *const Level, ci: usize, px: i32, py: i32, w: i32, h: i32) bool {
+        const wi: usize = @intCast(self.w);
+        const tx: i32 = @intCast(ci % wi);
+        const ty: i32 = @intCast(ci / wi);
+        const bx = tx * cfg.TILE;
+        const by = ty * cfg.TILE;
+        return px < bx + cfg.TILE and px + w > bx and
+            py < by + cfg.TILE and py + h > by;
     }
 
     /// Total energy affecting a tile right now (field + traveling rings).
