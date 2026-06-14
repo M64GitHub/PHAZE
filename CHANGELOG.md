@@ -3,6 +3,28 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.16.0] — 2026-06-15
+
+**Juice — pickup pops + score milestones.** Every reward now *feels* like one.
+
+### Added
+- **`pickupPop` — a reusable "pickup pop."** Folds the three effects players
+  already love — the rail-pickup **flare ring** (+ a hot white inner pop), the
+  enemy-death **shards that home to the player** (a cube literally bursts into
+  collectible bits that fly to you), and the landing **Living-Grid pulse** — into
+  one helper **scaled by `weight`**. Wired into cube (0.5), rail cell / shield
+  (0.9) and key (1.0) pickups; weapon pickups gain the homing-shard vacuum too.
+- **Score milestones.** Every `cfg.SCORE_MILESTONE` (2500) points crossed fires a
+  bigger gold pop from the *player* with a screen-shake and a flashed `2500!`
+  toast — sustained scoring builds to little celebrations.
+
+### Learned
+46. **Premium juice for cheap = reuse the vocabulary the player already loves,
+    dialed by a weight.** Instead of inventing effects for small pickups, the
+    flare/homing-shard/world-pulse trio that sold kills and rail-cells was lifted
+    into one `pickupPop(col, weight)` — a +50 cube now reads as satisfying as a
+    kill for ~10 lines, and every reward speaks the same visual language.
+
 ## [0.15.0] — 2026-06-15
 
 **UI polish, part 3 — screens pass + the PHAZE rename.** Every screen is now a

@@ -144,6 +144,9 @@ pub const SCORE_STRIDER: u32 = 100;
 pub const SCORE_DRONE: u32 = 150;
 pub const SCORE_TURRET: u32 = 250;
 pub const SCORE_CUBE: u32 = 50;
+// every this-many points crossed fires a celebratory "milestone" pop at the
+// player (a bigger pickup-pop + a flashed score toast).
+pub const SCORE_MILESTONE: u32 = 2500;
 
 // ---------------------------------------------------------------- difficulty
 // Runtime game configuration, parsed from the command line (see cli.zig) and

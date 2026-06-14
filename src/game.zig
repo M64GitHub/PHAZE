@@ -36,6 +36,7 @@ pub const Game = struct {
 
     level_index: usize = 0,
     score: u32 = 0,
+    next_milestone: u32 = cfg.SCORE_MILESTONE, // next score that fires a pop
     lives: u8 = cfg.START_LIVES,
     cells: u8 = 1,
     shard_charge: u32 = 0, // collected shards toward the next rail cell
@@ -197,10 +198,28 @@ pub const Game = struct {
         self.notify(std.fmt.bufPrint(&buf, "+{d}", .{pts}) catch "+", col);
     }
 
+    /// A satisfying "pickup pop" at (px,py): the flare/shard/sweep vocabulary
+    /// the player already loves — a coloured flare ring + a hot white inner
+    /// pop, a spark burst, a few derez shards that HOME to the player (the
+    /// vacuum), and a soft Living-Grid pulse — all scaled by `weight`
+    /// (~0.5 for a little cube, ~1.0 for a big pickup).
+    fn pickupPop(self: *Game, px: i32, py: i32, col: pal.V3, weight: f32) void {
+        const wx: f32 = @floatFromInt(px);
+        const wy: f32 = @floatFromInt(py);
+        self.fxs.addRing(wx, wy, col, 0.9 + 0.7 * weight, 12.0 + 8.0 * weight);
+        self.fxs.addRing(wx, wy, pal.WHITE, 0.6 + 0.5 * weight, 7.0 + 5.0 * weight);
+        self.parts.burst(wx, wy, @intFromFloat(3.0 + 6.0 * weight), col, 0.8 + 0.5 * weight, .spark);
+        self.parts.burst(wx, wy, @intFromFloat(2.0 + 4.0 * weight), col, 0.9 + 0.6 * weight, .shard);
+        self.lvl.pulse(px, py, 0.2 + 0.4 * weight);
+        self.lvl.stampEnergy(px, py, 0.3 + 0.4 * weight, 1 + @as(i32, @intFromFloat(weight)));
+        self.addFlash(0.04 + 0.10 * weight, col);
+    }
+
     /// Full new run from level 0.
     fn resetRun(self: *Game) void {
         const dp = cfg.active.difficulty.params();
         self.score = 0;
+        self.next_milestone = cfg.SCORE_MILESTONE;
         self.lives = dp.start_lives;
         self.cells = 1;
         self.shard_charge = 0;
@@ -783,18 +802,13 @@ pub const Game = struct {
             switch (pk.kind) {
                 .cube => {
                     self.award(cfg.SCORE_CUBE, pal.CUBE);
-                    self.parts.burst(fx_x, fx_y, 6, pal.CUBE, 0.9, .spark);
-                    self.fxs.addRing(fx_x, fx_y, pal.RIBBON_GLOW, 0.9, 12);
-                    self.lvl.stampEnergy(pk.x, pk.y, 0.35, 1);
+                    self.pickupPop(pk.x + 1, pk.y + 1, pal.CUBE, 0.5);
                     self.audio.play(.cube);
                 },
                 .cell => {
                     if (self.cells < cfg.RAIL_CELLS_MAX) self.cells += 1;
                     self.notify("RAIL +1", pal.HUD_RAIL);
-                    self.parts.burst(fx_x, fx_y, 12, pal.CELL, 1.3, .spark);
-                    self.fxs.addRing(fx_x, fx_y, pal.CELL.scale(0.8), 1.4, 22);
-                    self.addFlash(0.12, pal.CELL);
-                    self.lvl.pulse(pk.x, pk.y, 0.5);
+                    self.pickupPop(pk.x + 1, pk.y + 1, pal.CELL, 0.9);
                     self.audio.playFlat(.cell);
                 },
                 .seeker => self.collectWeapon(.seeker, fx_x, fx_y, pal.HUD_SEEKER),
@@ -802,10 +816,7 @@ pub const Game = struct {
                 .shield => {
                     if (self.shields < cfg.SHIELD_MAX) self.shields += 1;
                     self.notify("SHIELD +1", pal.SHIELD);
-                    self.parts.burst(fx_x, fx_y, 12, pal.SHIELD, 1.2, .spark);
-                    self.fxs.addRing(fx_x, fx_y, pal.SHIELD.scale(0.85), 1.3, 22);
-                    self.addFlash(0.12, pal.SHIELD);
-                    self.lvl.pulse(pk.x, pk.y, 0.5);
+                    self.pickupPop(pk.x + 1, pk.y + 1, pal.SHIELD, 0.9);
                     self.audio.playFlat(.cell);
                 },
                 .key => {
@@ -813,10 +824,7 @@ pub const Game = struct {
                     self.keys[@intFromEnum(pk.key_color)] = true;
                     self.lvl.keys_held = self.keys; // doors unlock immediately
                     self.notify("KEY!", kc);
-                    self.parts.burst(fx_x, fx_y, 14, kc, 1.3, .spark);
-                    self.fxs.addRing(fx_x, fx_y, kc.scale(0.9), 1.5, 26);
-                    self.addFlash(0.14, kc);
-                    self.lvl.pulse(pk.x, pk.y, 0.7);
+                    self.pickupPop(pk.x + 1, pk.y + 1, kc, 1.0);
                     self.audio.playFlat(.cell);
                 },
             }
@@ -918,6 +926,18 @@ pub const Game = struct {
             self.shard_charge = @min(self.shard_charge, cfg.SHARDS_PER_CELL);
         }
         self.rail_denied -|= 1;
+
+        // score milestones: a celebratory pop at the player each time the score
+        // crosses the next threshold (while-loop in case one event jumps it).
+        while (self.score >= self.next_milestone) {
+            const m = self.next_milestone;
+            self.next_milestone += cfg.SCORE_MILESTONE;
+            const gold = pal.v3(1.0, 0.85, 0.40);
+            self.pickupPop(pcx, pcy, gold, 1.2);
+            self.cam.addTrauma(0.16);
+            var mb: [16]u8 = undefined;
+            self.notify(std.fmt.bufPrint(&mb, "{d}!", .{m}) catch "MILESTONE", gold);
+        }
 
         self.lvl.update();
         self.lvl.tickCrumbles(self.plr.pxX(), self.plr.pxY(), cfg.P_W, cfg.P_H);
@@ -1123,6 +1143,7 @@ pub const Game = struct {
         var nb: [12]u8 = undefined;
         self.notify(std.fmt.bufPrint(&nb, "{s}!", .{w.name()}) catch w.name(), col);
         self.parts.burst(fx_x, fx_y, 18, col, 1.6, .spark);
+        self.parts.burst(fx_x, fx_y, 8, col, 1.3, .shard); // homing vacuum
         self.fxs.addRing(fx_x, fx_y, col, 1.8, 28);
         self.fxs.addRing(fx_x, fx_y, pal.WHITE, 1.2, 18);
         self.addFlash(0.4, col);
