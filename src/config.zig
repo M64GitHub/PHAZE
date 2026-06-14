@@ -133,6 +133,9 @@ pub const SHIELD_DRAIN: i32 = 1; // shield frames spent per active frame
 
 // ---------------------------------------------------------------- game
 pub const START_LIVES: u8 = 30;
+// Frames the "SECTOR CLEARED" card holds on the portal before the next sector
+// auto-loads (its own title card then takes over). Long enough to read.
+pub const LEVEL_DONE_DWELL: u32 = 110;
 pub const SCORE_STRIDER: u32 = 100;
 pub const SCORE_DRONE: u32 = 150;
 pub const SCORE_TURRET: u32 = 250;

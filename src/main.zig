@@ -135,6 +135,7 @@ fn runHeadless(
     defer game.deinit();
 
     if (level_index != 0) try game.devGoto(level_index);
+    if (title_mode) game.card.reset(); // title-shot: no card behind the logo
 
     if (start_x) |sx| {
         game.plr.spawnAt(sx, 20);
@@ -185,6 +186,7 @@ fn renderMap(
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
     if (level_index != 0) try game.devGoto(level_index);
+    game.card.reset(); // the wide map shot shouldn't show a title card
 
     cfg.view_w = game.lvl.w * cfg.TILE; // see everything (full width)
     const fh = @max(cfg.VIEW_H, game.lvl.h * cfg.TILE + cfg.HUD_H); // full height too
@@ -323,6 +325,7 @@ fn runTerminal(
     defer frame.deinit();
     const game = try game_mod.Game.init(allocator);
     defer game.deinit();
+    game.card.reset(); // no sector card behind the title logo
 
     // audio: opens the device + starts looping music (no-op if built with
     // -Daudio=false). --mute starts silent; M toggles at runtime.
@@ -404,9 +407,11 @@ fn runTerminal(
 
                 const finished = (game.state == .game_over and
                     game.state_t > 40) or
-                    (game.state == .level_done and game.state_t > 90);
+                    (game.state == .level_done and game.isLastLevel() and
+                        game.state_t > 90);
                 if (finished and in.confirm) {
                     try game.restartLevel();
+                    game.card.reset(); // keep the title clean
                     app = .title;
                     title_t = 0;
                 }
@@ -531,12 +536,8 @@ fn runTerminal(
                     tty.center("  P A U S E D  ", 17, TXT_BRIGHT);
                 }
 
-                // brief sector-transition banner between levels
-                if (game.state == .level_done and !game.isLastLevel() and
-                    game.state_t < 80)
-                {
-                    tty.center("  S E C T O R   C L E A R  ", 15, TXT_GOLD);
-                }
+                // (the between-sector "SECTOR CLEARED" banner is now the
+                // pixel title card drawn by game.render — see card.zig)
                 if (game.state == .game_over and game.state_t > 40) {
                     tty.center("  G A M E   O V E R  ", 15, TXT_BRIGHT);
                     const s = try std.fmt.bufPrint(

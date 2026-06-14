@@ -3,6 +3,40 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.13.0] — 2026-06-14
+
+**UI polish, part 1 — sector title cards.** Every sector now announces itself.
+
+### Added
+- **Sector title cards (`card.zig`).** On each level start the sector name
+  (TRANSIT-01 / FIREWALL-02 / QUEST-03 / CORE-04 / DUALITY-CORE) reveals as a
+  neon block-font banner whose cells **converge from scattered data particles**
+  (the title-logo effect), hold under a travelling energy sweep, then dissolve —
+  with a faint baseline rule. Themed per sector: cyan TRANSIT, gold FIREWALL /
+  QUEST / boss, magenta CORE. A clean **SECTOR CLEARED** card fires on the
+  portal, then wipes as the next sector's name re-forms. Auto-sizes to fit
+  110–160-wide terminals (short names big, long names smaller).
+- A compact **5×7 pixel block font** (A–Z, 0–9, `-`) rendered straight into the
+  framebuffer, so the cards bloom in the glow buffer and are visible in headless
+  PNGs (unlike the old tty "SECTOR CLEAR" banner, now removed).
+
+### Changed
+- `LEVEL_DONE_DWELL` (80 → 110 frames) so SECTOR CLEARED reads before the next
+  sector loads. The between-level "confirm → title" shortcut is now gated to the
+  final level; mid-run the only path is auto-advance.
+
+### Learned
+39. **Draw UI text as frame pixels, not tty, when you want it in the dev loop.**
+    The HUD/menu `putStrXY` text is invisible in headless PNGs; a pixel block-
+    font banner screenshots fine *and* blooms in the glow buffer for free. The
+    whole card system is verifiable by `--shot` / `--levelshot` precisely because
+    it never touches the terminal text layer.
+40. **Anything drawn before `composite()` rides the warmth swap.** A card drawn
+    in `game.render` gets the same R↔B phase grade as the HUD and world, so a
+    themed (gold) phase-level card reads gold in blue phase and cyan in red.
+    Brightness still carries it (the project rule); pin R==B colours only if you
+    need a hue that never flips.
+
 ## [0.12.0] — 2026-06-14
 
 ### Added

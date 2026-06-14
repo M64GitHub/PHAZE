@@ -14,14 +14,14 @@ detail lives in `CHANGELOG.md` (per-version, with **Learned** notes), the
 
 ## ▶ IMMEDIATE NEXT TASK: UI polish (user chose all four; do in this order)
 
-1. **Sector title cards** ← start here. When each level begins, reveal its
-   name (TRANSIT-01 / FIREWALL-02 / QUEST-03 / CORE-04 / DUALITY-CORE) with a
-   Tron flourish — particles assembling like the title logo (`title.zig` has
-   the convergence effect to borrow). Plus a clean "SECTOR CLEARED" on the
-   portal. NOTE: title text drawn via `tty`/`putStrXY` is **invisible in
-   headless PNGs** — the particle/pixel parts screenshot fine, the text needs a
-   real terminal to verify.
-2. **HUD glow-up** — the top bar (`game.zig renderHud`) has grown busy: lives,
+1. ~~**Sector title cards**~~ ✅ **DONE (v0.13.0, `card.zig`).** Pixel block-font
+   banners that converge from data particles → sweep → dissolve, themed per
+   sector, plus a **SECTOR CLEARED** card on the portal. Drawn into the frame
+   (not tty), so they screenshot-verify. User verified & loves it. Feel knobs
+   live in `card.zig` (assemble/hold/fade timing, `MAX_CELL` size) +
+   `cfg.LEVEL_DONE_DWELL`. Phase-level cards ride the warmth swap (gold↔cyan on
+   flip) by design — pin R==B if that ever needs to be hue-stable.
+2. **HUD glow-up** ← **start here.** The top bar (`game.zig renderHud`) has grown busy: lives,
    5 weapon pips, key pips, shield bar, rail cells + shard charge, score, phase
    text. Refine layout/spacing/glow/grouping/readability.
 3. **Screens pass** — title, difficulty select, pause, game-over, and a proper

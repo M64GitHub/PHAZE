@@ -16,6 +16,7 @@ const fx = @import("fx.zig");
 const particles = @import("particles.zig");
 const input = @import("input.zig");
 const audio = @import("audio.zig");
+const card_mod = @import("card.zig");
 
 pub const GState = enum { playing, dying, level_done, game_over };
 
@@ -30,6 +31,7 @@ pub const Game = struct {
     foes: enemies.Enemies = .{},
     boss: boss_mod.Boss = .{},
     audio: audio.Manager = .{},
+    card: card_mod.Card = .{},
 
     level_index: usize = 0,
     score: u32 = 0,
@@ -159,6 +161,18 @@ pub const Game = struct {
             self.lvl.w * cfg.TILE,
             self.lvl.h * cfg.TILE,
         );
+        // reveal the sector name as an assembling neon title card
+        self.card.show(self.levelName(), self.cardColor());
+    }
+
+    /// Title-card colour for this sector — matches the theme identity (cyan
+    /// transit, gold firewall, magenta core).
+    fn cardColor(self: *const Game) pal.V3 {
+        return switch (self.lvl.theme) {
+            .transit => pal.RIBBON,
+            .firewall => pal.v3(1.0, 0.80, 0.38),
+            .core => pal.CORE_MOTE,
+        };
     }
 
     /// Full new run from level 0.
@@ -350,6 +364,7 @@ pub const Game = struct {
 
     pub fn update(self: *Game, in: *input.Input) !void {
         self.time_f += 1;
+        self.card.update();
         if (in.god) self.god = !self.god;
         if (in.restart) try self.restartLevel();
 
@@ -1216,6 +1231,7 @@ pub const Game = struct {
         self.addFlash(0.65, pal.WHITE);
         self.cam.addTrauma(0.35);
         self.score += 1000;
+        self.card.show("SECTOR CLEARED", pal.RIBBON);
         self.audio.playFlat(.portal);
     }
 
@@ -1256,7 +1272,7 @@ pub const Game = struct {
     fn updateDone(self: *Game) void {
         self.updateIdle();
         // not the last level? auto-advance to the next sector after a beat
-        if (!self.isLastLevel() and self.state_t >= 80) {
+        if (!self.isLastLevel() and self.state_t >= cfg.LEVEL_DONE_DWELL) {
             self.loadLevel(self.level_index + 1) catch {};
             self.addFlash(0.5, pal.WHITE);
             return;
@@ -1295,6 +1311,7 @@ pub const Game = struct {
 
         bg.drawFg(f, self.cam.x, t, self.lvl.theme);
         self.renderHud(f);
+        self.card.render(f);
 
         // grading
         if (self.pending_flash > 0) {
