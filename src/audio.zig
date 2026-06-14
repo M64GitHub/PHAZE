@@ -38,6 +38,8 @@ pub const Sound = enum {
     roto,
     slam,
     powerup,
+    shield_up,
+    shield_down,
 
     fn file(self: Sound) [:0]const u8 {
         return switch (self) {
@@ -61,6 +63,8 @@ pub const Sound = enum {
             .roto => "assets/sounds/roto.wav",
             .slam => "assets/sounds/slam.wav",
             .powerup => "assets/sounds/powerup.wav",
+            .shield_up => "assets/sounds/shield_up.wav",
+            .shield_down => "assets/sounds/shield_down.wav",
         };
     }
 
@@ -74,6 +78,8 @@ pub const Sound = enum {
             .roto => 0.45,
             .slam => 0.85,
             .powerup => 0.8,
+            .shield_up => 0.6,
+            .shield_down => 0.55,
             .land => 0.45,
             .jump => 0.5,
             .disc => 0.55,
@@ -90,9 +96,14 @@ pub const Sound = enum {
     }
 };
 
+/// Background-music volume when on (0 = off). Toggled by M / toggleMusic.
+const MUSIC_VOL: f32 = 0.55;
+
 pub const Manager = struct {
     live: bool = false,
     muted: bool = false,
+    music_on: bool = true,
+    sfx_on: bool = true,
     rng: std.Random.DefaultPrng = std.Random.DefaultPrng.init(0x5717),
 
     /// Bring audio up and (optionally) start music. Safe to call when
@@ -102,7 +113,7 @@ pub const Manager = struct {
         if (c.smb_audio_init() != 0) return;
         self.live = true;
         c.smb_audio_set_master_volume(0.9);
-        if (music_path) |p| _ = c.smb_audio_music_play(p, 0.55);
+        if (music_path) |p| _ = c.smb_audio_music_play(p, MUSIC_VOL);
     }
 
     pub fn deinit(self: *Manager) void {
@@ -113,7 +124,7 @@ pub const Manager = struct {
 
     pub fn play(self: *Manager, s: Sound) void {
         if (!enabled) return;
-        if (!self.live or self.muted) return;
+        if (!self.live or self.muted or !self.sfx_on) return;
         // small random pitch wobble so rapid repeats don't sound robotic
         const r = self.rng.random().float(f32);
         const pitch = 0.94 + r * 0.12;
@@ -123,7 +134,7 @@ pub const Manager = struct {
     /// Same sound, exact pitch (no wobble) — for UI/confirmation blips.
     pub fn playFlat(self: *Manager, s: Sound) void {
         if (!enabled) return;
-        if (!self.live or self.muted) return;
+        if (!self.live or self.muted or !self.sfx_on) return;
         c.smb_audio_play(s.file().ptr, s.baseVolume(), 1.0);
     }
 
@@ -133,5 +144,19 @@ pub const Manager = struct {
         if (self.live) {
             c.smb_audio_set_master_volume(if (self.muted) 0.0 else 0.9);
         }
+    }
+
+    /// M key: turn the looping background music on/off, independent of SFX.
+    pub fn toggleMusic(self: *Manager) void {
+        if (!enabled) return;
+        self.music_on = !self.music_on;
+        if (self.live) {
+            c.smb_audio_music_set_volume(if (self.music_on) MUSIC_VOL else 0.0);
+        }
+    }
+
+    /// X key: turn sound effects on/off (independent of music and master).
+    pub fn toggleSfx(self: *Manager) void {
+        self.sfx_on = !self.sfx_on;
     }
 };

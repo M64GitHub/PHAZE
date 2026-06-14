@@ -14,10 +14,13 @@
 //!   smb --title-shot N out.png   headless: title screen at frame N
 //!   smb --map out.png            headless: whole level in one image
 //!   smb --bench N                headless: N frames, print timing
+//!   smb -d easy|normal|hard      difficulty (also selectable on title)
+//!   smb --help                   list every mode and option
 //!
 //! Controls:
 //!   move   <- -> or A/D        jump  ^ / W / K
 //!   fire   SPACE / J           weapon 1/2/3 or TAB
+//!   shield v / S               flip  F (polarity)
 //!   pause  P    restart R      quit  ESC / Q
 
 const std = @import("std");
@@ -29,6 +32,7 @@ const title = @import("title.zig");
 const game_mod = @import("game.zig");
 const gate = @import("gate.zig");
 const sfxgen = @import("sfxgen.zig");
+const cli = @import("cli.zig");
 
 const AppState = enum { title, playing };
 
@@ -40,139 +44,65 @@ pub fn main() !void {
     const args = try std.process.argsAlloc(allocator);
     defer std.process.argsFree(allocator, args);
 
-    // Player sprite style — scanned up front so it applies to every mode
-    // (interactive + all headless screenshot modes). `--classic` /
-    // `--player original` -> original v0.1.0 sprite; default -> current.
-    for (args, 0..) |a, ai| {
-        if (std.mem.eql(u8, a, "--classic")) cfg.player_classic = true;
-        if (std.mem.eql(u8, a, "--player") and ai + 1 < args.len) {
-            const v = args[ai + 1];
-            if (std.mem.eql(u8, v, "original") or std.mem.eql(u8, v, "orig") or
-                std.mem.eql(u8, v, "classic"))
-            {
-                cfg.player_classic = true;
-            } else if (std.mem.eql(u8, v, "current") or std.mem.eql(u8, v, "new")) {
-                cfg.player_classic = false;
-            }
-        }
-    }
+    // All argv parsing lives in cli.zig: it yields the mode to run plus the
+    // run configuration (difficulty + flags). main() just dispatches.
+    const parsed = cli.parse(args) catch return; // usage already printed
+    cfg.active = parsed.cfg;
+    cfg.player_classic = parsed.cfg.classic;
 
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--shot")) {
-        if (args.len < 4) {
-            std.debug.print("usage: smb --shot <frames> <out.png> [x]\n", .{});
-            return;
-        }
-        const frames = try std.fmt.parseInt(u32, args[2], 10);
-        // optional spawn x; tolerate a trailing flag (e.g. --classic) here
-        const start_x: ?i32 = if (args.len >= 5)
-            (std.fmt.parseInt(i32, args[4], 10) catch null)
-        else
-            null;
-        try runHeadless(allocator, frames, args[3], false, start_x, false, 0);
-        return;
+    switch (parsed.cmd) {
+        .help => std.debug.print("{s}", .{cli.USAGE}),
+        .run => try runTerminal(
+            allocator,
+            parsed.cfg.kitty,
+            parsed.cfg.mute,
+            parsed.cfg.start_level,
+        ),
+        .shot => |s| try runHeadless(allocator, s.frames, s.path, false, s.spawn_x, false, 0),
+        .title_shot => |s| try runHeadless(allocator, s.frames, s.path, false, null, true, 0),
+        .level_shot => |s| try runHeadless(allocator, s.frames, s.path, false, null, false, s.idx),
+        .map => |m| try renderMap(allocator, m.path, m.idx),
+        .gate_shot => |g| try runGateShot(allocator, g.path),
+        .gen_sfx => |g| try sfxgen.generateAll(allocator, g.dir),
+        .audio_test => try runAudioTest(),
+        .bench => |b| try runHeadless(allocator, b.frames, null, true, null, false, 0),
     }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--title-shot")) {
-        if (args.len < 4) {
-            std.debug.print("usage: smb --title-shot <frames> <out.png>\n", .{});
-            return;
-        }
-        const frames = try std.fmt.parseInt(u32, args[2], 10);
-        try runHeadless(allocator, frames, args[3], false, null, true, 0);
-        return;
-    }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--gen-sfx")) {
-        const dir = if (args.len >= 3) args[2] else "assets/sounds";
-        try sfxgen.generateAll(allocator, dir);
-        return;
-    }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--audio-test")) {
-        const audio = @import("audio.zig");
-        var mgr = audio.Manager{};
-        mgr.start(MUSIC_PATH);
-        std.debug.print("audio live: {}\n", .{mgr.live});
-        const seq = [_]audio.Sound{
-            .pulse, .disc, .rail,       .explosion, .jump,
-            .cube,  .cell, .checkpoint, .portal,    .death,
-        };
-        for (seq) |s| {
-            mgr.playFlat(s);
-            std.Thread.sleep(450 * std.time.ns_per_ms);
-        }
-        mgr.deinit();
-        std.debug.print("audio test done\n", .{});
-        return;
-    }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--gate-shot")) {
-        if (args.len < 3) {
-            std.debug.print("usage: smb --gate-shot <out.png>\n", .{});
-            return;
-        }
-        const frame = try movy.Frame.init(allocator, 100, 66);
-        defer frame.deinit();
-        var t: f32 = 0;
-        var i: u32 = 0;
-        while (i < 24) : (i += 1) {
-            frame.beginFrame();
-            gate.renderScene(frame, 100, 33, t);
-            frame.composite();
-            t += 0.12;
-        }
-        try frame.savePng(allocator, args[2].ptr, 6);
-        std.debug.print("saved {s}\n", .{args[2]});
-        return;
-    }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--map")) {
-        if (args.len < 3) {
-            std.debug.print("usage: smb --map <out.png> [levelIndex]\n", .{});
-            return;
-        }
-        const lvl_idx: usize = if (args.len >= 4)
-            (std.fmt.parseInt(usize, args[3], 10) catch 0)
-        else
-            0;
-        try renderMap(allocator, args[2], lvl_idx);
-        return;
-    }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--levelshot")) {
-        if (args.len < 5) {
-            std.debug.print(
-                "usage: smb --levelshot <idx> <frames> <out.png>\n",
-                .{},
-            );
-            return;
-        }
-        const idx = try std.fmt.parseInt(usize, args[2], 10);
-        const frames = try std.fmt.parseInt(u32, args[3], 10);
-        try runHeadless(allocator, frames, args[4], false, null, false, idx);
-        return;
-    }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "--bench")) {
-        const frames = if (args.len >= 3)
-            try std.fmt.parseInt(u32, args[2], 10)
-        else
-            600;
-        try runHeadless(allocator, frames, null, true, null, false, 0);
-        return;
-    }
-
-    var kitty_arg: KittyArg = .auto;
-    var mute = false;
-    var start_level: usize = 0;
-    var i: usize = 1;
-    while (i < args.len) : (i += 1) {
-        const arg = args[i];
-        if (std.mem.eql(u8, arg, "--kitty")) kitty_arg = .on;
-        if (std.mem.eql(u8, arg, "--no-kitty")) kitty_arg = .off;
-        if (std.mem.eql(u8, arg, "--mute")) mute = true;
-        if (std.mem.eql(u8, arg, "--start") and i + 1 < args.len) {
-            start_level = std.fmt.parseInt(usize, args[i + 1], 10) catch 0;
-            i += 1;
-        }
-    }
-    try runTerminal(allocator, kitty_arg, mute, start_level);
 }
 
-const KittyArg = enum { auto, on, off };
+fn runGateShot(allocator: std.mem.Allocator, path: [:0]const u8) !void {
+    const frame = try movy.Frame.init(allocator, 100, 66);
+    defer frame.deinit();
+    var t: f32 = 0;
+    var i: u32 = 0;
+    while (i < 24) : (i += 1) {
+        frame.beginFrame();
+        gate.renderScene(frame, 100, 33, t);
+        frame.composite();
+        t += 0.12;
+    }
+    try frame.savePng(allocator, path.ptr, 6);
+    std.debug.print("saved {s}\n", .{path});
+}
+
+fn runAudioTest() !void {
+    const audio = @import("audio.zig");
+    var mgr = audio.Manager{};
+    mgr.start(MUSIC_PATH);
+    std.debug.print("audio live: {}\n", .{mgr.live});
+    const seq = [_]audio.Sound{
+        .pulse,     .bolt,          .disc,  .rail,    .stomp,
+        .explosion, .explosion_big, .slam,  .jump,    .land,
+        .cube,      .cell,          .checkpoint, .powerup, .portal,
+        .flip,      .seeker,        .roto,  .hit,
+        .shield_up, .shield_down,   .death,
+    };
+    for (seq) |s| {
+        mgr.playFlat(s);
+        std.Thread.sleep(450 * std.time.ns_per_ms);
+    }
+    mgr.deinit();
+    std.debug.print("audio test done\n", .{});
+}
 
 // ---------------------------------------------------------------- headless
 
@@ -279,6 +209,8 @@ const TXT_BRIGHT = movy.core.types.Rgb{ .r = 0xd9, .g = 0xf7, .b = 0xff };
 const TXT_DIM = movy.core.types.Rgb{ .r = 0x4a, .g = 0x6e, .b = 0x80 };
 const TXT_BG = movy.core.types.Rgb{ .r = 2, .g = 5, .b = 10 };
 const TXT_GOLD = movy.core.types.Rgb{ .r = 0xff, .g = 0xc8, .b = 0x66 };
+const TXT_GREEN = movy.core.types.Rgb{ .r = 0x5a, .g = 0xff, .b = 0x6a };
+const TXT_GREEN_DIM = movy.core.types.Rgb{ .r = 0x2a, .g = 0x6e, .b = 0x34 };
 
 const Tty = struct {
     screen: *movy.Screen,
@@ -306,7 +238,7 @@ const MUSIC_PATH = "assets/music/music.mp3";
 
 fn runTerminal(
     allocator: std.mem.Allocator,
-    kitty_arg: KittyArg,
+    kitty_arg: cfg.KittyArg,
     mute: bool,
     start_level: usize,
 ) !void {
@@ -404,6 +336,7 @@ fn runTerminal(
 
     var in = input.Input{ .kitty = kitty };
     var app: AppState = .title;
+    var sel_diff: cfg.Difficulty = cfg.active.difficulty; // seeded by --difficulty
     var title_t: u32 = 0;
     var paused = false;
     var hud_buf: [96]u8 = undefined;
@@ -433,15 +366,21 @@ fn runTerminal(
         }
         if (in.quit) break;
         if (in.perf) perf_on = !perf_on;
-        if (in.mute) game.audio.toggleMute();
+        if (in.music) game.audio.toggleMusic();
+        if (in.sfx) game.audio.toggleSfx();
 
         // ---------------- update
         switch (app) {
             .title => {
                 title_t +%= 1;
                 try game.update(&in); // empty-ish input: world lives, player idles
+                if (title.assembled(title_t)) {
+                    if (in.up_press) sel_diff = sel_diff.prev();
+                    if (in.down_press) sel_diff = sel_diff.next();
+                }
                 if (in.confirm) {
                     if (title.assembled(title_t)) {
+                        cfg.active.difficulty = sel_diff;
                         try game.restartLevel();
                         if (start_level != 0) try game.devGoto(start_level);
                         app = .playing;
@@ -489,15 +428,30 @@ fn runTerminal(
             .title => {
                 if (title.assembled(title_t)) {
                     tty.center("S U P E R   M E G A   B L A S T E R", 19, TXT_BRIGHT);
+
+                    // difficulty selector — up/down to choose, space to run
+                    tty.center("-  D I F F I C U L T Y  -", 22, TXT_DIM);
+                    for ([_]cfg.Difficulty{ .easy, .normal, .hard }, 0..) |d, di| {
+                        const row: usize = 24 + di;
+                        if (d == sel_diff) {
+                            var lb: [24]u8 = undefined;
+                            const s = std.fmt.bufPrint(&lb, "[ {s} ]", .{d.label()}) catch d.label();
+                            tty.center(s, row, TXT_GOLD);
+                        } else {
+                            tty.center(d.label(), row, TXT_DIM);
+                        }
+                    }
+
                     if ((title_t / 26) % 2 == 0) {
-                        tty.center(">>  PRESS SPACE TO RUN  <<", 23, TXT_GOLD);
+                        tty.center(">>  PRESS SPACE TO RUN  <<", 29, TXT_GOLD);
                     }
-                    tty.center("move A/D or arrows   jump W/K/up   fire SPACE/J   weapon 1/2/3", 27, TXT_DIM);
-                    tty.center("F: flip polarity (FIREWALL)   stomp orange - derez violet", 29, TXT_DIM);
+                    tty.center("up/down: difficulty    move A/D - arrows    jump W/K/up", 31, TXT_DIM);
+                    tty.center("fire SPACE/J    flip F    down: shield    weapon 1-5", 33, TXT_DIM);
                     if (kitty) {
-                        tty.center("[ kitty keyboard: exact key events ]", 32, TXT_DIM);
+                        tty.center("[ kitty keyboard: exact key events ]", 35, TXT_DIM);
+                    } else {
+                        tty.center("a movy engine game", 35, TXT_DIM);
                     }
-                    tty.center("a movy engine game", 34, TXT_DIM);
                 }
             },
             .playing => {
@@ -512,10 +466,11 @@ fn runTerminal(
                     game.cur_weapon.name();
                 const hud = try std.fmt.bufPrint(
                     &hud_buf,
-                    " SCORE {d:0>6}   {s}{s}",
+                    " SCORE {d:0>6}   {s}   {s}{s}",
                     .{
                         game.score,
                         wlabel,
+                        cfg.active.difficulty.label(),
                         if (game.god) "   [GOD]" else "",
                     },
                 );
@@ -526,6 +481,28 @@ fn runTerminal(
                     TXT_BRIGHT,
                     TXT_BG,
                 );
+
+                // shield indicator: green "SHIELD xN" (stockpile count; bright
+                // when the flare is up), tucked left of the rail-cell pixels.
+                const sh_total: u8 = game.shields +
+                    @as(u8, if (game.shield_timer > 0) 1 else 0);
+                if (sh_total > 0) {
+                    var sbuf: [16]u8 = undefined;
+                    const sstr = std.fmt.bufPrint(
+                        &sbuf,
+                        "SHIELD x{d}",
+                        .{sh_total},
+                    ) catch "SHIELD";
+                    const svw: usize = @intCast(cfg.view_w);
+                    const scol = (svw -| 22) -| sstr.len;
+                    _ = screen.output_surface.putStrXYTransparent(
+                        sstr,
+                        tty.col0 + scol,
+                        tty.row0,
+                        if (game.shield_active) TXT_GREEN else TXT_GREEN_DIM,
+                        TXT_BG,
+                    );
+                }
 
                 // phase indicator (FIREWALL): stable colored label
                 if (game.lvl.uses_phase) {

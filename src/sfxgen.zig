@@ -1,7 +1,13 @@
 //! Procedural SFX generator — synthesizes all the game's sound effects as
-//! 16-bit mono WAV files. Chiptune-flavored (square/saw/noise + sweeps),
+//! 16-bit mono WAV files. Chiptune-flavored (square/PWM/saw/noise + sweeps),
 //! which matches the abstract neon-block look: the sounds are "made of the
 //! same stuff" as the graphics. No sampled assets needed.
+//!
+//! Aesthetic: dark / mystic. Everything is tuned to **D minor** and grounded
+//! by a shared low-D drone (`dDrone` — detuned saws + a sub octave), so the
+//! whole set sits in one brooding key. Bright/melodic shapes are kept but
+//! darkened (PWM instead of raw square, minor intervals, sub layers, and a
+//! feedback `echo` for cavernous space on the big moments).
 //!
 //! Run via `smb --gen-sfx [dir]` (default dir: assets/sounds).
 
@@ -9,6 +15,24 @@ const std = @import("std");
 
 const SR: f32 = 44100.0;
 const TAU: f32 = std.math.tau;
+
+// ---- D-minor note frequencies (the dark key everything is tuned to) -------
+const D1: f32 = 36.71;
+const D2: f32 = 73.42;
+const D3: f32 = 146.83;
+const D4: f32 = 293.66;
+const D5: f32 = 587.33;
+const D6: f32 = 1174.66;
+const F2: f32 = 87.31;
+const F3: f32 = 174.61;
+const F4: f32 = 349.23;
+const F5: f32 = 698.46;
+const A2: f32 = 110.0;
+const A3: f32 = 220.0;
+const A4: f32 = 440.0;
+const A5: f32 = 880.0;
+const A6: f32 = 1760.0;
+const Ab4: f32 = 415.30; // tritone above D — the "diabolus", for unease
 
 const Wave = enum { sine, square, saw, triangle, noise };
 
@@ -68,6 +92,40 @@ const Gen = struct {
         }
     }
 
+    /// Mix a pulse wave whose duty cycle is swept by an LFO — the warm,
+    /// hollow "PWM" voice that gives the set its retro-synth body.
+    fn addPwm(
+        self: *Gen,
+        t0: f32,
+        dur: f32,
+        f0: f32,
+        f1: f32,
+        vol: f32,
+        atk: f32,
+        decay: f32,
+        duty: f32,
+        lfo_hz: f32,
+        lfo_amt: f32,
+    ) void {
+        const n0: usize = @intFromFloat(t0 * SR);
+        const n: usize = @intFromFloat(dur * SR);
+        var phase: f32 = 0;
+        var i: usize = 0;
+        while (i < n) : (i += 1) {
+            const t = @as(f32, @floatFromInt(i)) / SR;
+            const frac = t / dur;
+            const f = f0 * std.math.pow(f32, f1 / f0, frac);
+            phase += TAU * f / SR;
+            const d = std.math.clamp(duty + lfo_amt * @sin(TAU * lfo_hz * t), 0.05, 0.95);
+            const ph = @mod(phase, TAU) / TAU;
+            const s: f32 = if (ph < d) 1.0 else -1.0;
+            const idx = n0 + i;
+            if (idx < self.buf.len) {
+                self.buf[idx] += s * vol * env(t, atk, decay);
+            }
+        }
+    }
+
     /// Mix one-pole low-passed noise with an AD envelope.
     fn addNoise(
         self: *Gen,
@@ -89,6 +147,32 @@ const Gen = struct {
             const idx = n0 + i;
             if (idx < self.buf.len) {
                 self.buf[idx] += state * vol * env(t, atk, decay);
+            }
+        }
+    }
+
+    /// The shared dark signature: a low-D pedal (two slightly-detuned saws for
+    /// a slow beating chorus + a sub octave) that grounds every SFX in the
+    /// same key. Subtle by design — finalize() peak-normalizes, so keep `vol`
+    /// well under the main voices and it reads as a brooding underlay.
+    fn dDrone(self: *Gen, t0: f32, dur: f32, root: f32, vol: f32, decay: f32) void {
+        self.add(t0, dur, root, root, .saw, vol, 0.012, decay, 0, 0);
+        self.add(t0, dur, root * 1.006, root * 1.006, .saw, vol * 0.8, 0.014, decay, 0, 0);
+        self.add(t0, dur, root * 0.5, root * 0.5, .sine, vol * 0.9, 0.010, decay, 0, 0);
+    }
+
+    /// In-place feedback comb — decaying echoes for cavernous, mystic space.
+    /// Call LAST in a sound (it echoes whatever is already in the buffer).
+    fn echo(self: *Gen, t0: f32, dur: f32, delay: f32, fb: f32) void {
+        const n0: usize = @intFromFloat(t0 * SR);
+        const n: usize = @intFromFloat(dur * SR);
+        const d: usize = @intFromFloat(delay * SR);
+        if (d == 0) return;
+        var i: usize = d;
+        while (i < n) : (i += 1) {
+            const idx = n0 + i;
+            if (idx < self.buf.len and n0 + i - d < self.buf.len) {
+                self.buf[idx] += fb * self.buf[n0 + i - d];
             }
         }
     }
@@ -169,104 +253,160 @@ fn make(
 }
 
 // ----------------------------------------------------------- the sounds
+// Tuned to D minor; each is grounded by a low-D voice (full dDrone on the
+// meaty ones, a faint sub sine on the rapid-fire ones so sustained fire
+// doesn't turn to mud).
 
 fn sPulse(g: *Gen) void {
-    g.add(0, 0.10, 1300, 460, .square, 0.5, 0.001, 42, 0, 0);
-    g.add(0, 0.04, 2600, 1800, .square, 0.15, 0.001, 60, 0, 0);
+    g.addPwm(0, 0.09, D6, A4, 0.5, 0.001, 44, 0.5, 90, 0.18); // D6->A4 PWM zap
+    g.add(0, 0.03, A6, A5, .square, 0.10, 0.001, 60, 0, 0); // bright tick
+    g.add(0, 0.06, D2, D2, .sine, 0.12, 0.002, 40, 0, 0); // faint D sub body
 }
 fn sBolt(g: *Gen) void {
-    g.add(0, 0.13, 520, 150, .saw, 0.5, 0.002, 26, 0, 0);
-    g.addNoise(0, 0.05, 0.18, 0.001, 40, 0.4);
+    // darker, rounder enemy shot: a descending PWM "voop" + sub drop
+    g.addPwm(0, 0.12, D4, A2, 0.5, 0.002, 24, 0.35, 40, 0.2);
+    g.add(0, 0.12, D4 * 1.003, A2 * 1.003, .saw, 0.18, 0.002, 24, 0, 0); // detuned edge
+    g.add(0, 0.10, D2, D1, .sine, 0.30, 0.002, 18, 0, 0); // sub drop
+    g.addNoise(0, 0.03, 0.10, 0.001, 50, 0.6); // soft, dull transient
 }
 fn sDisc(g: *Gen) void {
-    g.add(0, 0.22, 320, 880, .triangle, 0.4, 0.01, 8, 18, 0.06);
+    g.add(0, 0.22, D4, A5, .triangle, 0.4, 0.01, 8, 18, 0.06); // airy rising
     g.addNoise(0, 0.20, 0.12, 0.02, 9, 0.85);
+    g.dDrone(0, 0.18, D2, 0.12, 9);
 }
 fn sRail(g: *Gen) void {
-    g.add(0, 0.50, 130, 42, .saw, 0.5, 0.004, 6, 0, 0); // low body
-    g.add(0, 0.30, 1700, 220, .square, 0.32, 0.002, 11, 0, 0); // bright sweep
+    g.add(0, 0.50, D3, 42, .saw, 0.5, 0.004, 6, 0, 0); // low body
+    g.addPwm(0, 0.30, A6, A3, 0.3, 0.002, 11, 0.4, 25, 0.2); // bright PWM sweep
     g.addNoise(0, 0.10, 0.5, 0.001, 26, 0.2); // crack
     g.addNoise(0.02, 0.45, 0.12, 0.05, 6, 0.7); // tail hiss
+    g.dDrone(0, 0.50, D1, 0.2, 4); // deep D1 drone
+    g.echo(0, 0.55, 0.075, 0.28);
 }
 fn sExplosion(g: *Gen) void {
-    g.addNoise(0, 0.34, 0.7, 0.002, 12, 0.45);
-    g.add(0, 0.22, 95, 38, .sine, 0.5, 0.004, 14, 0, 0);
+    g.add(0, 0.30, D2, 29, .sine, 0.6, 0.004, 10, 0, 0); // sub boom
+    g.add(0, 0.18, D3, D2, .saw, 0.25, 0.003, 12, 0, 0); // body collapse
+    g.addNoise(0, 0.34, 0.55, 0.002, 9, 0.6); // dark rumble (dull)
+    g.addNoise(0, 0.05, 0.32, 0.001, 26, 0.35); // initial crack
+    g.dDrone(0, 0.30, D1, 0.22, 7);
+    g.echo(0, 0.42, 0.06, 0.3);
 }
 fn sExplosionBig(g: *Gen) void {
-    g.addNoise(0, 0.55, 0.8, 0.003, 7, 0.55);
-    g.add(0, 0.40, 72, 28, .sine, 0.6, 0.005, 8, 0, 0);
-    g.addNoise(0.0, 0.10, 0.4, 0.001, 22, 0.2); // initial crack
+    g.add(0, 0.55, 59, 29, .sine, 0.7, 0.005, 6, 0, 0); // deep sub
+    g.add(0, 0.30, D2, D1, .saw, 0.3, 0.004, 8, 0, 0); // collapse
+    g.add(0, 0.30, D2 * 1.005, D1 * 1.005, .saw, 0.22, 0.004, 8, 0, 0); // detune
+    g.addNoise(0, 0.60, 0.6, 0.003, 6, 0.65); // long dark rumble
+    g.addNoise(0, 0.06, 0.42, 0.001, 22, 0.3); // crack
+    g.dDrone(0, 0.60, D1, 0.28, 4);
+    g.echo(0, 0.72, 0.08, 0.36);
 }
 fn sJump(g: *Gen) void {
-    g.add(0, 0.14, 300, 660, .square, 0.42, 0.002, 10, 0, 0);
+    g.addPwm(0, 0.14, D4, A4, 0.42, 0.002, 10, 0.45, 30, 0.2); // D4->A4 hop
+    g.add(0, 0.10, D2, D3, .sine, 0.14, 0.002, 12, 0, 0); // faint sub rise
 }
 fn sLand(g: *Gen) void {
-    g.add(0, 0.10, 170, 70, .sine, 0.5, 0.002, 26, 0, 0);
-    g.addNoise(0, 0.04, 0.18, 0.001, 50, 0.5);
+    g.add(0, 0.10, D3, D2, .sine, 0.5, 0.002, 26, 0, 0);
+    g.addNoise(0, 0.04, 0.16, 0.001, 50, 0.55);
+    g.add(0, 0.08, D1, D1, .sine, 0.18, 0.003, 18, 0, 0); // sub
 }
 fn sStomp(g: *Gen) void {
-    g.add(0, 0.16, 420, 110, .square, 0.5, 0.002, 20, 0, 0);
-    g.addNoise(0, 0.08, 0.3, 0.001, 30, 0.35);
+    g.addPwm(0, 0.15, A4, A2, 0.5, 0.002, 20, 0.4, 35, 0.2); // A4->A2 thunk
+    g.addNoise(0, 0.07, 0.28, 0.001, 30, 0.4);
+    g.add(0, 0.12, D2, D1, .sine, 0.25, 0.002, 16, 0, 0); // sub
 }
 fn sCube(g: *Gen) void {
-    g.add(0.00, 0.06, 880, 880, .triangle, 0.45, 0.002, 22, 0, 0);
-    g.add(0.05, 0.08, 1320, 1320, .triangle, 0.45, 0.002, 20, 0, 0);
+    g.add(0.00, 0.06, D5, D5, .triangle, 0.45, 0.002, 22, 0, 0);
+    g.add(0.05, 0.09, A5, A5, .triangle, 0.45, 0.002, 18, 0, 0); // rising fifth
+    g.dDrone(0.0, 0.10, D2, 0.12, 16);
 }
 fn sCell(g: *Gen) void {
-    g.add(0.00, 0.10, 660, 660, .triangle, 0.4, 0.003, 16, 0, 0);
-    g.add(0.07, 0.10, 990, 990, .triangle, 0.4, 0.003, 16, 0, 0);
-    g.add(0.14, 0.18, 1320, 1320, .triangle, 0.45, 0.003, 12, 0, 0);
+    g.add(0.00, 0.10, D5, D5, .triangle, 0.4, 0.003, 16, 0, 0); // D
+    g.add(0.07, 0.10, F5, F5, .triangle, 0.4, 0.003, 16, 0, 0); // F
+    g.add(0.14, 0.18, A5, A5, .triangle, 0.45, 0.003, 12, 0, 0); // A (D-minor triad)
     g.addNoise(0.14, 0.16, 0.06, 0.02, 12, 0.9);
+    g.dDrone(0.0, 0.30, D2, 0.14, 7);
 }
 fn sCheckpoint(g: *Gen) void {
-    g.add(0.00, 0.12, 523, 523, .square, 0.32, 0.004, 14, 0, 0);
-    g.add(0.10, 0.12, 659, 659, .square, 0.32, 0.004, 14, 0, 0);
-    g.add(0.20, 0.20, 784, 784, .square, 0.36, 0.004, 9, 0, 0);
+    g.addPwm(0.00, 0.12, D5, D5, 0.30, 0.004, 14, 0.5, 12, 0.15);
+    g.addPwm(0.10, 0.12, F5, F5, 0.30, 0.004, 14, 0.5, 12, 0.15);
+    g.addPwm(0.20, 0.22, A5, A5, 0.34, 0.004, 9, 0.5, 8, 0.15);
+    g.dDrone(0.0, 0.40, D2, 0.14, 6);
 }
 fn sPortal(g: *Gen) void {
-    g.add(0.0, 0.70, 220, 660, .triangle, 0.34, 0.05, 2.5, 6, 0.04);
-    g.add(0.0, 0.70, 330, 990, .triangle, 0.26, 0.10, 2.5, 6, 0.04);
-    g.add(0.1, 0.60, 440, 1320, .sine, 0.22, 0.10, 2.5, 9, 0.03);
+    // the most mystic moment: rising D-minor shimmer over a sustained drone
+    g.add(0.0, 0.70, D3, A4, .triangle, 0.34, 0.05, 2.5, 6, 0.04);
+    g.add(0.0, 0.70, A3, F4 * 1.5, .triangle, 0.26, 0.10, 2.5, 6, 0.04); // ->~E5
+    g.add(0.1, 0.60, D4, A5, .sine, 0.22, 0.10, 2.5, 9, 0.03);
     g.addNoise(0.0, 0.70, 0.08, 0.2, 2.0, 0.92);
+    g.dDrone(0.0, 0.70, D2, 0.24, 2.5);
+    g.echo(0.0, 0.72, 0.09, 0.34);
 }
 fn sDeath(g: *Gen) void {
-    g.add(0, 0.50, 600, 70, .saw, 0.5, 0.004, 5, 14, 0.05);
-    g.add(0, 0.45, 900, 90, .square, 0.2, 0.01, 6, 0, 0);
-    g.addNoise(0, 0.45, 0.18, 0.01, 6, 0.5);
+    // dark mystic dissolve: a detuned descent through a tritone into the void
+    g.addPwm(0, 0.55, D4, D1, 0.5, 0.004, 4, 0.4, 18, 0.25); // main descent
+    g.add(0, 0.50, D4 * 1.004, D1 * 1.004, .saw, 0.28, 0.006, 4, 0, 0); // detune
+    g.add(0, 0.45, Ab4, D2, .triangle, 0.18, 0.01, 5, 10, 0.04); // tritone wail
+    g.add(0, 0.60, D1, D1, .sine, 0.4, 0.01, 3, 0, 0); // sub D1 drone
+    g.addNoise(0, 0.45, 0.16, 0.01, 6, 0.6); // dark wash
+    g.echo(0, 0.78, 0.085, 0.4); // long mystic tail
 }
 fn sHit(g: *Gen) void {
-    g.add(0, 0.05, 950, 600, .square, 0.3, 0.001, 40, 0, 0);
-    g.addNoise(0, 0.03, 0.2, 0.001, 60, 0.3);
+    g.addPwm(0, 0.05, A5, D5, 0.3, 0.001, 42, 0.5, 60, 0.2);
+    g.addNoise(0, 0.03, 0.16, 0.001, 60, 0.35);
+    g.add(0, 0.04, D2, D2, .sine, 0.12, 0.001, 40, 0, 0);
 }
 fn sFlip(g: *Gen) void {
-    // a quick phase "whoosh": two opposing sweeps + a soft noise sweep
-    g.add(0, 0.12, 300, 1200, .triangle, 0.35, 0.002, 14, 0, 0);
-    g.add(0, 0.12, 1200, 300, .triangle, 0.30, 0.002, 14, 0, 0);
+    // polarity whoosh: two crossing sweeps over a D sub
+    g.add(0, 0.12, D3, D5, .triangle, 0.35, 0.002, 14, 0, 0);
+    g.add(0, 0.12, D5, D3, .triangle, 0.30, 0.002, 14, 0, 0);
     g.addNoise(0, 0.10, 0.10, 0.005, 16, 0.8);
+    g.add(0, 0.12, D2, D2, .sine, 0.16, 0.004, 10, 0, 0);
 }
 fn sSeeker(g: *Gen) void {
-    // soft rising chirp with a little vibrato (homing dart launch)
-    g.add(0, 0.10, 700, 1500, .triangle, 0.4, 0.002, 18, 40, 0.05);
+    g.addPwm(0, 0.10, D4, A5, 0.4, 0.002, 18, 0.45, 40, 0.18); // rising chirp
     g.addNoise(0, 0.05, 0.06, 0.003, 24, 0.85);
+    g.add(0, 0.08, D2, D3, .sine, 0.12, 0.003, 16, 0, 0);
 }
 fn sRoto(g: *Gen) void {
-    // continuous-ish beam tick: buzzy mid tone (played ~every 10 frames)
-    g.add(0, 0.10, 420, 380, .saw, 0.4, 0.003, 10, 60, 0.10);
+    // continuous-ish beam tick (played ~every 10 frames): buzzy minor
+    g.addPwm(0, 0.10, A3, F3, 0.4, 0.003, 10, 0.5, 60, 0.15);
     g.addNoise(0, 0.08, 0.10, 0.004, 12, 0.5);
+    g.add(0, 0.08, D2, D2, .sine, 0.12, 0.004, 10, 0, 0);
 }
 fn sSlam(g: *Gen) void {
-    // boss ground impact: deep boom + crack + debris
-    g.add(0, 0.45, 110, 30, .sine, 0.7, 0.004, 7, 0, 0);
-    g.addNoise(0, 0.12, 0.6, 0.001, 20, 0.25);
-    g.addNoise(0, 0.40, 0.2, 0.02, 6, 0.6);
+    // boss ground impact: deep D boom + collapse + debris + cavern echo
+    g.add(0, 0.45, D2, 29, .sine, 0.7, 0.004, 7, 0, 0);
+    g.add(0, 0.20, D2, D1, .saw, 0.25, 0.004, 9, 0, 0);
+    g.addNoise(0, 0.12, 0.55, 0.001, 20, 0.3);
+    g.addNoise(0, 0.40, 0.18, 0.02, 6, 0.6);
+    g.dDrone(0, 0.45, D1, 0.25, 5);
+    g.echo(0, 0.55, 0.07, 0.3);
 }
 fn sPowerup(g: *Gen) void {
-    // weapon get: bright ascending arpeggio + shimmer
-    g.add(0.00, 0.10, 523, 523, .triangle, 0.4, 0.003, 16, 0, 0);
-    g.add(0.07, 0.10, 784, 784, .triangle, 0.4, 0.003, 16, 0, 0);
-    g.add(0.14, 0.10, 1046, 1046, .triangle, 0.4, 0.003, 14, 0, 0);
-    g.add(0.21, 0.22, 1568, 1568, .triangle, 0.45, 0.003, 9, 0, 0);
+    // weapon get: ascending D-minor (D-A-D-A) — dark heroic — over a drone
+    g.add(0.00, 0.10, D5, D5, .triangle, 0.4, 0.003, 16, 0, 0);
+    g.add(0.07, 0.10, A5, A5, .triangle, 0.4, 0.003, 16, 0, 0);
+    g.add(0.14, 0.10, D6, D6, .triangle, 0.4, 0.003, 14, 0, 0);
+    g.add(0.21, 0.22, A6, A6, .triangle, 0.45, 0.003, 9, 0, 0);
     g.addNoise(0.21, 0.20, 0.06, 0.02, 10, 0.92);
+    g.dDrone(0.0, 0.43, D2, 0.16, 5);
+}
+fn sShieldUp(g: *Gen) void {
+    // force field engaging: a slow rising PWM swell + fifth shimmer over a
+    // sustained D sub, with a cavernous tail
+    g.addPwm(0, 0.34, D3, D4, 0.4, 0.04, 5, 0.4, 7, 0.25);
+    g.add(0, 0.34, A3, A4, .triangle, 0.22, 0.05, 5, 6, 0.03); // fifth shimmer
+    g.add(0, 0.36, D2, D2, .sine, 0.3, 0.03, 4, 0, 0); // sustained D sub swell
+    g.add(0.05, 0.28, D5, A5, .sine, 0.12, 0.08, 3, 9, 0.02); // high shimmer
+    g.addNoise(0, 0.34, 0.06, 0.15, 3, 0.9);
+    g.echo(0, 0.40, 0.08, 0.3);
+}
+fn sShieldDown(g: *Gen) void {
+    // field disengaging: a falling power-down counterpart
+    g.addPwm(0, 0.26, D4, D3, 0.38, 0.005, 9, 0.4, 7, 0.25);
+    g.add(0, 0.26, A4, A3, .triangle, 0.2, 0.006, 9, 6, 0.03);
+    g.add(0, 0.24, D2, D1, .sine, 0.26, 0.004, 8, 0, 0); // sub drop
+    g.addNoise(0, 0.10, 0.05, 0.01, 8, 0.7);
+    g.echo(0, 0.30, 0.07, 0.25);
 }
 
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
@@ -275,25 +415,27 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     const rng = prng.random();
 
     try make(allocator, rng, dir, "pulse", 0.10, sPulse);
-    try make(allocator, rng, dir, "bolt", 0.13, sBolt);
-    try make(allocator, rng, dir, "disc", 0.22, sDisc);
-    try make(allocator, rng, dir, "rail", 0.50, sRail);
-    try make(allocator, rng, dir, "explosion", 0.34, sExplosion);
-    try make(allocator, rng, dir, "explosion_big", 0.55, sExplosionBig);
+    try make(allocator, rng, dir, "bolt", 0.14, sBolt);
+    try make(allocator, rng, dir, "disc", 0.24, sDisc);
+    try make(allocator, rng, dir, "rail", 0.58, sRail);
+    try make(allocator, rng, dir, "explosion", 0.44, sExplosion);
+    try make(allocator, rng, dir, "explosion_big", 0.74, sExplosionBig);
     try make(allocator, rng, dir, "jump", 0.14, sJump);
-    try make(allocator, rng, dir, "land", 0.10, sLand);
-    try make(allocator, rng, dir, "stomp", 0.16, sStomp);
-    try make(allocator, rng, dir, "cube", 0.13, sCube);
-    try make(allocator, rng, dir, "cell", 0.32, sCell);
-    try make(allocator, rng, dir, "checkpoint", 0.40, sCheckpoint);
-    try make(allocator, rng, dir, "portal", 0.70, sPortal);
-    try make(allocator, rng, dir, "death", 0.50, sDeath);
+    try make(allocator, rng, dir, "land", 0.12, sLand);
+    try make(allocator, rng, dir, "stomp", 0.18, sStomp);
+    try make(allocator, rng, dir, "cube", 0.14, sCube);
+    try make(allocator, rng, dir, "cell", 0.36, sCell);
+    try make(allocator, rng, dir, "checkpoint", 0.46, sCheckpoint);
+    try make(allocator, rng, dir, "portal", 0.74, sPortal);
+    try make(allocator, rng, dir, "death", 0.80, sDeath);
     try make(allocator, rng, dir, "hit", 0.06, sHit);
-    try make(allocator, rng, dir, "flip", 0.12, sFlip);
+    try make(allocator, rng, dir, "flip", 0.14, sFlip);
     try make(allocator, rng, dir, "seeker", 0.10, sSeeker);
     try make(allocator, rng, dir, "roto", 0.10, sRoto);
-    try make(allocator, rng, dir, "slam", 0.45, sSlam);
-    try make(allocator, rng, dir, "powerup", 0.45, sPowerup);
+    try make(allocator, rng, dir, "slam", 0.56, sSlam);
+    try make(allocator, rng, dir, "powerup", 0.46, sPowerup);
+    try make(allocator, rng, dir, "shield_up", 0.42, sShieldUp);
+    try make(allocator, rng, dir, "shield_down", 0.32, sShieldDown);
 
-    std.debug.print("generated 20 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 22 SFX into {s}/\n", .{dir});
 }

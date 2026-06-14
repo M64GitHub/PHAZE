@@ -3,6 +3,60 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.5.0] — 2026-06-14
+
+### Added
+- **Difficulty levels — EASY / NORMAL / HARD.** Selectable on the title
+  screen (`↑`/`↓`, current one highlighted) and from the command line
+  (`-d easy|normal|hard`, or `--difficulty`). NORMAL is the original tuning
+  left untouched; EASY gives more lives, a longer post-hit mercy-invuln, a
+  softer boss and a bigger ROTO meter; HARD scales enemy & boss HP up,
+  shortens invuln, cuts lives, and starts the boss more aggressive. All
+  scaling is one table — `Difficulty.params()` in `config.zig` — read live
+  from `cfg.active`; the current difficulty shows in the HUD.
+- **SHIELD — picked-up, stackable energy flares.** Collect bright green
+  **2×2** pickups (a new, polarity-stable hue); each is one **10-second**
+  shield and they **stack** (up to 9). Tap **`↓`/`S`** to raise a glowing
+  green aura that blocks ALL damage; the HUD shows the active shield's bar
+  (left) plus a green **`SHIELD ×N`** count that brightens while it's up.
+  When the active shield runs out the next one **auto-continues**; tap down
+  again to drop the flare and bank the current shield's remainder. No passive
+  regen — it's the game's only player-triggered damage mitigation (everything
+  else is one-hit-kill against a lives pool).
+- **Dark / mystic audio pass.** Every SFX retuned to **D minor** and grounded
+  by a shared low-**D** drone (detuned saws + a sub octave), so the whole set
+  broods in one key. The synth engine gained a **PWM** oscillator and a
+  feedback **`echo`** (cavernous space); the harsh proof-of-concept sounds
+  (death, bolt, explosions) were reworked the most. New **shield up / down**
+  cues. 22 SFX total.
+
+### Changed
+- **All command-line parsing moved into `src/cli.zig`**: a `Command` union
+  (run / shot / levelshot / map / bench / …) plus a `GameConfig` (difficulty
+  + flags). `main()` is now just parse → switch, and there's a real
+  `--help`.
+
+### Learned
+22. **Difficulty as a multiplier table over the NORMAL baseline beats
+    forking constants.** Keeping NORMAL byte-identical to the existing
+    `const`s (verified) means EASY/HARD are just scales in one `params()`
+    switch — nothing downstream branches on difficulty, it reads `cfg.active`.
+23. **A toggle action survives terminal autorepeat by gating on the hold
+    timer, not the key event.** The shield's `↓` one-shot reuses the jump
+    pattern (fire only when the hold timer is at 0; the FRESH window covers
+    the OS repeat delay) so *holding* down doesn't rapidly re-toggle it — no
+    key-release events required.
+24. **Terminal-text overlays don't appear in headless PNGs.** The title
+    selector and HUD difficulty label are `tty` text, not framebuffer
+    pixels, so `--shot`/`--title-shot` can't verify them (those are
+    play-tested). Anything pixel-drawn — the green pickup, the player flare,
+    the HUD meter bar — still screenshots fine.
+25. **You can't ear-test in a headless loop — so measure.** The dark-audio
+    pass was steered by objective metrics captured before/after (zero-crossing
+    brightness, low-band energy, a sub-bass autocorrelation pitch): death
+    brightness fell 1024→344 Hz, the explosion noise-burst 5800→1598 Hz, and
+    the low end locked onto D (~37 Hz, D1). Final taste is still the player's.
+
 ## [0.4.1] — 2026-06-13
 
 ### Changed

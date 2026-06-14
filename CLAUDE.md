@@ -12,6 +12,7 @@ sections are the condensed lessons), and `IDEAZ.md` for the design backlog.
 zig build                 # ReleaseFast by default
 zig build run             # play (needs a >=110x38 terminal)
 zig build run -- --start 2  # jump straight into a sector (0=transit 1=firewall 2=boss)
+zig build run -- -d hard    # difficulty: easy|normal|hard (also pickable on title)
 zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
 ```
 
@@ -51,8 +52,10 @@ shot first; the camera centers it (clamped at level edges).
 
 ## Repo map (`src/`)
 
-- `main.zig` — entry, arg parsing, terminal loop, demo bot, headless modes
-- `config.zig` — **all tuning constants** (physics, fx, weapons, boss, phase)
+- `main.zig` — entry, terminal loop, demo bot, headless modes
+- `cli.zig` — command-line parsing → `Command` (mode) + `GameConfig`
+- `config.zig` — **all tuning constants** (physics, fx, weapons, boss, phase,
+  shield) + `Difficulty`/`GameConfig`/`cfg.active` (difficulty scaling)
 - `game.zig` — orchestrator: state machine, collisions, weapons routing, HUD, multi-level
 - **rendering = `movy.Frame`** (the engine now owns it): solid + persistent glow buffers, composite (vignette/scanline/**warmth**/flash/tint), `savePng`. Set `f.warmth = phase_warm` for the polarity swap. (`gfx.zig` was removed — it lived here until it was upstreamed into movy.)
 - `pal.zig` — the palette; all colors live here. The `V3` float-color type + `v3()` are re-exported from `movy.color` (`pal.toRgb`/`fromRgb` are thin wrappers).
@@ -60,7 +63,7 @@ shot first; the camera centers it (clamped at level edges).
 - `leveldata.zig` — ASCII levels + `LEVELS` array (generate edits with a python script for exact widths)
 - `player.zig`, `camera.zig`, `bg.zig`, `weapons.zig`, `enemies.zig`, `boss.zig`, `particles.zig`, `fx.zig`, `title.zig`, `gate.zig`, `input.zig`
 - `audio.zig` + `audio/ma_shim.c/.h` + `vendor/miniaudio` — audio (comptime-gated by `-Daudio`)
-- `sfxgen.zig` — procedural SFX synthesis (`--gen-sfx`)
+- `sfxgen.zig` — procedural SFX synthesis (`--gen-sfx`); dark/mystic, **D-minor** + shared `dDrone` bass, with PWM + `echo` helpers
 - **terminal output = `movy.DiffOutput`** (`.threaded`): dirty-row encoder + non-blocking writer thread. (`termout.zig` was removed — DiffOutput is a superset; F1 perf reads use `dout.lastWriteMs()`/`droppedFrames()`/`rows_emitted`.)
 
 ## Conventions & hard-won gotchas
@@ -99,8 +102,8 @@ shot first; the camera centers it (clamped at level edges).
 ## Controls
 
 move `←→`/`A`,`D` · jump `↑`/`W`/`K` · fire `SPACE`/`J` · weapons `1`–`5`/`TAB`
-· flip polarity `F` · ROTO aims with `←→` while firing (planted) · pause `P`
-· mute `M` · restart `R` · perf `F1` · next-level (debug) `N` · quit `ESC`/`Q`
+· flip polarity `F` · shield `↓`/`S` · ROTO aims with `←→` while firing (planted) · pause `P`
+· music `M` (bg track) · FX `X` · restart `R` · perf `F1` · next-level (debug) `N` · quit `ESC`/`Q`
 
 ## Workflow norms
 

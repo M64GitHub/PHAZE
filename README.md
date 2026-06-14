@@ -49,9 +49,11 @@ input.
 | fire    | `SPACE` / `J`         |
 | weapon  | `1` `2` `3` or `TAB`  |
 | flip    | `F` (polarity, FIREWALL) |
+| shield  | `v` / `S` (raise energy flare) |
 | pause   | `P`                   |
 | restart | `R`                   |
-| mute    | `M`                   |
+| music   | `M` (background track) |
+| sfx     | `X` (sound effects)   |
 | quit    | `ESC` / `Q`           |
 | perf    | `F1` (timing overlay) |
 
@@ -59,6 +61,25 @@ Movement has coyote time and jump buffering. By default keys use
 hold-windows tuned for terminal autorepeat (legacy terminals report no
 key releases); with `--kitty` the game gets exact press/release events
 instead.
+
+## Difficulty
+
+Pick **EASY**, **NORMAL** or **HARD** on the title screen (`^`/`v` to
+choose, `SPACE` to run), or from the command line: `--difficulty hard`
+(`-d hard`). NORMAL is the tuning the game shipped with; EASY adds lives, a
+longer mercy-invuln after a hit, and a gentler boss; HARD tanks up the
+enemies and boss, makes the boss meaner, and leaves you fewer lives. The
+current difficulty is shown in the HUD.
+
+## Shield
+
+A defensive pickup. Grab the bright **green 2×2** blocks — each is a
+**10-second** shield and they **stack** (the HUD shows a green `SHIELD xN`
+count). Tap **`v`/`S`** to raise a green energy flare that **blocks all
+damage** while it's up; a bar (top-left) drains the active shield, and when
+it empties the next stacked shield auto-continues. Tap down again to drop
+the flare and bank the rest. In a game where almost everything is a one-hit
+kill, it's your panic button.
 
 ## Arsenal
 
@@ -139,12 +160,13 @@ to `brew install`** (no SDL2, no FFmpeg, no SID). `M` mutes in-game,
 `--mute` starts silent, and `-Daudio=false` builds with no audio code and
 no frameworks linked at all (back to fully dependency-free).
 
-All the SFX are **procedurally synthesized** (square/saw/noise + sweeps —
-chiptune textures that match the abstract visuals), generated into
+All the SFX are **procedurally synthesized** (square/PWM/saw/noise + sweeps,
+tuned to **D minor** and grounded by a shared low-D drone for a dark, mystic
+chiptune flavor that matches the neon-dark visuals), generated into
 `assets/sounds/` by:
 
 ```sh
-zig-out/bin/smb --gen-sfx            # (re)write the 15 SFX WAVs
+zig-out/bin/smb --gen-sfx            # (re)write the 22 SFX WAVs
 zig-out/bin/smb --audio-test         # init engine, play a few, exit
 ```
 

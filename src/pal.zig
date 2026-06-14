@@ -87,5 +87,9 @@ pub const ROTO_BEAM = v3(1.00, 0.30, 0.72);
 pub const ROTO_BEAM_GLOW = v3(0.55, 0.10, 0.34);
 pub const PORTAL = v3(0.90, 1.00, 1.00);
 pub const SHARD = v3(0.45, 0.95, 1.00); // derez shards (collectible)
+// SHIELD — picked-up energy flare. Green is the unused 4th hue (reads as
+// "shield"), and R~=B keeps it stable across the polarity (R<->B) swap.
+pub const SHIELD = v3(0.35, 1.00, 0.30);
+pub const SHIELD_GLOW = v3(0.12, 0.45, 0.12);
 pub const WHITE = v3(1, 1, 1);
 pub const BLACK = v3(0, 0, 0);

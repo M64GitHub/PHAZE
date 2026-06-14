@@ -39,7 +39,7 @@ pub const LevelDef = struct {
     uses_phase: bool,
 };
 
-pub const PickupKind = enum { cube, cell, seeker, roto };
+pub const PickupKind = enum { cube, cell, seeker, roto, shield };
 
 pub const Pickup = struct {
     x: i32, // px, top-left of 3x3
@@ -163,6 +163,7 @@ pub const Level = struct {
                     'e' => self.addPickup(tx, ty, .cell),
                     'k' => self.addPickup(tx, ty, .seeker),
                     'y' => self.addPickup(tx, ty, .roto),
+                    'h' => self.addPickup(tx, ty, .shield),
                     's' => self.addEnemy(.strider, tx, ty),
                     'd' => self.addEnemy(.drone, tx, ty),
                     't' => self.addEnemy(.turret, tx, ty),
@@ -732,6 +733,14 @@ pub const Level = struct {
                     pal.ROTO_BEAM_GLOW,
                     .roto,
                 ),
+                .shield => {
+                    // shield charge: bright pulsating 2x2 green block
+                    // (R~=B green reads green in both polarity phases)
+                    const puls = 0.6 + 0.4 * @sin(phase * 2.4);
+                    f.grect(sx - 1, sy - 1, 5, 5, pal.SHIELD_GLOW.scale(0.45 + 0.7 * puls));
+                    f.rect(sx, sy, 2, 2, pal.SHIELD.scale(0.8 + 0.4 * puls));
+                    f.gpx(sx, sy, pal.SHIELD.scale(0.35));
+                },
             }
         }
     }

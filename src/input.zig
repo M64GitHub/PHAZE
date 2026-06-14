@@ -27,6 +27,8 @@ pub const Input = struct {
 
     // edges / one-shot
     jump_buf: u8 = 0, // jump press buffer (consumed by player)
+    up_press: bool = false, // fresh Up/W/K press (title menu nav)
+    down_press: bool = false, // fresh Down/S press (title menu nav, shield)
     weapon: ?u8 = null, // 0/1/2 selected this frame
     cycle: bool = false,
     pause: bool = false,
@@ -35,7 +37,8 @@ pub const Input = struct {
     quit: bool = false,
     confirm: bool = false, // space/enter on menus
     perf: bool = false, // F1: toggle perf overlay
-    mute: bool = false, // M: toggle audio
+    music: bool = false, // M: toggle background music
+    sfx: bool = false, // X: toggle sound effects
     flip: bool = false, // F / Shift: flip polarity phase
     next: bool = false, // N: debug skip to next level
 
@@ -47,6 +50,8 @@ pub const Input = struct {
         self.jump_hold -|= 1;
         self.fire -|= 1;
         self.jump_buf -|= 1;
+        self.up_press = false;
+        self.down_press = false;
         self.weapon = null;
         self.cycle = false;
         self.pause = false;
@@ -54,7 +59,8 @@ pub const Input = struct {
         self.god = false;
         self.confirm = false;
         self.perf = false;
-        self.mute = false;
+        self.music = false;
+        self.sfx = false;
         self.flip = false;
         self.next = false;
     }
@@ -80,13 +86,34 @@ pub const Input = struct {
                 self.jump_hold = 0;
                 return;
             }
-            if (press) self.jump_buf = cfg.JUMP_BUFFER_FRAMES;
+            if (press) {
+                self.jump_buf = cfg.JUMP_BUFFER_FRAMES;
+                self.up_press = true;
+            }
             self.jump_hold = KITTY_HOLD;
         } else {
             if (self.jump_hold == 0) {
                 self.jump_buf = cfg.JUMP_BUFFER_FRAMES;
+                self.up_press = true;
             }
             hold(&self.jump_hold);
+        }
+    }
+
+    // Down/S: maintains the held timer AND emits a one-shot on a fresh press
+    // (title-menu navigation + shield activation). Mirrors jumpKey so terminal
+    // autorepeat doesn't double-fire (the FRESH window covers the OS delay).
+    fn downKey(self: *Input, release: bool, press: bool) void {
+        if (self.kitty) {
+            if (release) {
+                self.down = 0;
+                return;
+            }
+            if (press) self.down_press = true;
+            self.down = KITTY_HOLD;
+        } else {
+            if (self.down == 0) self.down_press = true;
+            hold(&self.down);
         }
     }
 
@@ -104,7 +131,7 @@ pub const Input = struct {
                     },
                     .Left => self.holdKey(&self.left, release),
                     .Right => self.holdKey(&self.right, release),
-                    .Down => self.holdKey(&self.down, release),
+                    .Down => self.downKey(release, press),
                     .Up => self.jumpKey(release, press),
                     .Tab => if (press) {
                         self.cycle = true;
@@ -120,7 +147,7 @@ pub const Input = struct {
                         switch (key.sequence[0]) {
                             'a', 'A' => self.holdKey(&self.left, release),
                             'd', 'D' => self.holdKey(&self.right, release),
-                            's', 'S' => self.holdKey(&self.down, release),
+                            's', 'S' => self.downKey(release, press),
                             'w', 'W', 'k', 'K' => self.jumpKey(release, press),
                             ' ' => {
                                 self.holdKey(&self.fire, release);
@@ -152,7 +179,10 @@ pub const Input = struct {
                                 self.god = true;
                             },
                             'm', 'M' => if (press) {
-                                self.mute = true;
+                                self.music = true;
+                            },
+                            'x', 'X' => if (press) {
+                                self.sfx = true;
                             },
                             'f', 'F' => if (press) {
                                 self.flip = true;

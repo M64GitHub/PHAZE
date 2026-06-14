@@ -108,9 +108,125 @@ pub const BOSS_SLAM_EVERY: u32 = 480; // frames between slams (scaled by aggr)
 pub const BOSS_TELEGRAPH: u32 = 38;
 pub const BOSS_GROUNDED: u32 = 150; // exposed window (~2.5s)
 
+// ---------------------------------------------------------------- shield
+// Picked-up energy flare (DOWN toggles it). Blocks ALL damage while up, like
+// a player-triggered invuln. Each pickup = one whole shield; they STACK, and
+// an active shield chains straight into the next when it runs out. No passive
+// regen (that's the difference from the ROTO meter).
+pub const SHIELD_DURATION: i32 = 600; // frames one shield lasts (10s @ 60fps)
+pub const SHIELD_MAX: u8 = 9; // most shields you can stockpile
+pub const SHIELD_DRAIN: i32 = 1; // shield frames spent per active frame
+
 // ---------------------------------------------------------------- game
 pub const START_LIVES: u8 = 30;
 pub const SCORE_STRIDER: u32 = 100;
 pub const SCORE_DRONE: u32 = 150;
 pub const SCORE_TURRET: u32 = 250;
 pub const SCORE_CUBE: u32 = 50;
+
+// ---------------------------------------------------------------- difficulty
+// Runtime game configuration, parsed from the command line (see cli.zig) and
+// optionally chosen on the title screen. NORMAL reproduces the baseline
+// constants above; EASY / HARD scale them. The chosen config is stored once
+// at startup into `active` and read wherever gameplay needs a value that
+// depends on difficulty.
+
+pub const KittyArg = enum { auto, on, off };
+
+pub const Difficulty = enum {
+    easy,
+    normal,
+    hard,
+
+    pub fn label(self: Difficulty) []const u8 {
+        return switch (self) {
+            .easy => "EASY",
+            .normal => "NORMAL",
+            .hard => "HARD",
+        };
+    }
+
+    /// Title-menu navigation (clamped, no wrap).
+    pub fn prev(self: Difficulty) Difficulty {
+        return switch (self) {
+            .easy => .easy,
+            .normal => .easy,
+            .hard => .normal,
+        };
+    }
+    pub fn next(self: Difficulty) Difficulty {
+        return switch (self) {
+            .easy => .normal,
+            .normal => .hard,
+            .hard => .hard,
+        };
+    }
+
+    pub fn params(self: Difficulty) DiffParams {
+        return switch (self) {
+            .easy => .{
+                .start_lives = 45,
+                .invuln_frames = 130,
+                .enemy_hp_mul = 1.0,
+                .boss_hp_mul = 0.75,
+                .boss_aggro_base = 0.85,
+                .boss_aggro_gain = 1.30,
+                .roto_meter_max = 320,
+                .roto_recharge = 3,
+            },
+            .normal => .{
+                .start_lives = START_LIVES,
+                .invuln_frames = INVULN_FRAMES,
+                .enemy_hp_mul = 1.0,
+                .boss_hp_mul = 1.0,
+                .boss_aggro_base = 1.0,
+                .boss_aggro_gain = 1.60,
+                .roto_meter_max = ROTO_METER_MAX,
+                .roto_recharge = ROTO_RECHARGE,
+            },
+            .hard => .{
+                .start_lives = 18,
+                .invuln_frames = 60,
+                .enemy_hp_mul = 1.5,
+                .boss_hp_mul = 1.40,
+                .boss_aggro_base = 1.25,
+                .boss_aggro_gain = 1.90,
+                .roto_meter_max = 200,
+                .roto_recharge = 1,
+            },
+        };
+    }
+};
+
+/// Difficulty-scaled gameplay values. NORMAL == the baseline constants.
+pub const DiffParams = struct {
+    start_lives: u8,
+    invuln_frames: u32,
+    enemy_hp_mul: f32,
+    boss_hp_mul: f32,
+    boss_aggro_base: f32,
+    boss_aggro_gain: f32,
+    roto_meter_max: i32,
+    roto_recharge: i32,
+};
+
+/// Full runtime configuration (difficulty + flags) produced by cli.parse.
+pub const GameConfig = struct {
+    difficulty: Difficulty = .normal,
+    classic: bool = false,
+    kitty: KittyArg = .auto,
+    mute: bool = false,
+    start_level: usize = 0,
+};
+
+/// The live configuration for this run. Set once in main() before the game
+/// starts; read globally (like `player_classic`) so deep modules don't need
+/// it threaded through every call.
+pub var active: GameConfig = .{};
+
+/// Round `base * mul` to an integer >= 1. Used to scale enemy/boss HP by
+/// difficulty (callers @intCast down to i8 where needed).
+pub fn scaleHp(base: i32, mul: f32) i32 {
+    const v: i32 = @intFromFloat(@round(@as(f32, @floatFromInt(base)) * mul));
+    return @max(@as(i32, 1), v);
+}

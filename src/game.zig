@@ -48,6 +48,9 @@ pub const Game = struct {
     roto_y0: i32 = 0,
     roto_x1: i32 = 0,
     roto_y1: i32 = 0,
+    shields: u8 = 0, // stockpiled whole shields (reserve)
+    shield_timer: i32 = 0, // frames left on the current shield (active or banked)
+    shield_active: bool = false,
     god: bool = false,
 
     state: GState = .playing,
@@ -150,14 +153,18 @@ pub const Game = struct {
 
     /// Full new run from level 0.
     fn resetRun(self: *Game) void {
+        const dp = cfg.active.difficulty.params();
         self.score = 0;
-        self.lives = cfg.START_LIVES;
+        self.lives = dp.start_lives;
         self.cells = 1;
         self.shard_charge = 0;
         self.rail_denied = 0;
         self.cur_weapon = .pulse;
         self.unlocked = .{ true, true, true, false, false };
-        self.roto_meter = cfg.ROTO_METER_MAX;
+        self.roto_meter = dp.roto_meter_max;
+        self.shields = 0;
+        self.shield_timer = 0;
+        self.shield_active = false;
         self.beginLevel();
     }
 
@@ -397,8 +404,9 @@ pub const Game = struct {
             self.roto_meter -= 1;
             self.rotoBeam(pcx, pcy - 1);
         } else {
-            if (self.roto_meter < cfg.ROTO_METER_MAX)
-                self.roto_meter += cfg.ROTO_RECHARGE;
+            const dp = cfg.active.difficulty.params();
+            if (self.roto_meter < dp.roto_meter_max)
+                self.roto_meter += dp.roto_recharge;
             // firing (discrete weapons)
             if (in.fireHeld()) {
                 const gy = pcy - 1;
@@ -429,6 +437,39 @@ pub const Game = struct {
                         }
                     },
                     .roto => {}, // not grounded / no meter: nothing
+                }
+            }
+        }
+
+        // SHIELD: DOWN toggles the energy flare. Each shield lasts ~10s and
+        // they STACK — when the active one runs out the next stockpiled shield
+        // auto-continues. Toggling off banks the current shield's remainder.
+        if (in.down_press) {
+            if (self.shield_active) {
+                self.shield_active = false; // pause; keep the current timer
+                self.audio.play(.shield_down);
+            } else if (self.shield_timer > 0) {
+                self.shield_active = true; // resume a banked partial shield
+                self.addFlash(0.10, pal.SHIELD);
+                self.audio.play(.shield_up);
+            } else if (self.shields > 0) {
+                self.shields -= 1; // draw a fresh shield from the stockpile
+                self.shield_timer = cfg.SHIELD_DURATION;
+                self.shield_active = true;
+                self.addFlash(0.10, pal.SHIELD);
+                self.audio.play(.shield_up);
+            }
+        }
+        if (self.shield_active) {
+            self.shield_timer -= cfg.SHIELD_DRAIN;
+            if (self.shield_timer <= 0) {
+                if (self.shields > 0) {
+                    self.shields -= 1; // chain straight into the next shield
+                    self.shield_timer = cfg.SHIELD_DURATION;
+                } else {
+                    self.shield_timer = 0;
+                    self.shield_active = false;
+                    self.audio.play(.shield_down); // stockpile exhausted
                 }
             }
         }
@@ -564,7 +605,7 @@ pub const Game = struct {
                 self.lvl.stampEnergy(e.centerX(), e.pxY() + 4, 0.45, 1);
                 self.audio.play(.stomp);
                 self.damageEnemy(e, 2);
-            } else if (!self.god and self.plr.invuln == 0) {
+            } else if (!self.invulnerable()) {
                 self.killPlayer();
                 return;
             }
@@ -609,7 +650,7 @@ pub const Game = struct {
                     1.2,
                     .spark,
                 );
-                if (!self.god and self.plr.invuln == 0) {
+                if (!self.invulnerable()) {
                     self.killPlayer();
                     return;
                 }
@@ -649,7 +690,7 @@ pub const Game = struct {
                 self.plr.pxY(),
                 cfg.P_W,
                 cfg.P_H,
-            ) and !self.god and self.plr.invuln == 0) {
+            ) and !self.invulnerable()) {
                 self.killPlayer();
                 return;
             }
@@ -689,6 +730,14 @@ pub const Game = struct {
                 },
                 .seeker => self.collectWeapon(.seeker, fx_x, fx_y, pal.SEEKER),
                 .roto => self.collectWeapon(.roto, fx_x, fx_y, pal.ROTO_BEAM),
+                .shield => {
+                    if (self.shields < cfg.SHIELD_MAX) self.shields += 1;
+                    self.parts.burst(fx_x, fx_y, 12, pal.SHIELD, 1.2, .spark);
+                    self.fxs.addRing(fx_x, fx_y, pal.SHIELD.scale(0.85), 1.3, 22);
+                    self.addFlash(0.12, pal.SHIELD);
+                    self.lvl.pulse(pk.x, pk.y, 0.5);
+                    self.audio.playFlat(.cell);
+                },
             }
         }
 
@@ -1030,7 +1079,30 @@ pub const Game = struct {
         self.state_t = 0;
     }
 
+    /// True while the player ignores all damage: god mode, post-respawn
+    /// invuln frames, or an active shield flare.
+    fn invulnerable(self: *const Game) bool {
+        return self.god or self.plr.invuln > 0 or self.shield_active;
+    }
+
+    /// Green energy aura hugging the 4x8 hitbox (drawn into the glow buffer).
+    fn drawShieldFlare(self: *const Game, f: *movy.Frame, t: f32) void {
+        const sx = self.cam.sx(self.plr.pxX());
+        const sy = self.cam.sy(self.plr.pxY());
+        const puls = 0.55 + 0.45 * @sin(t * 7.0);
+        f.grect(sx - 2, sy - 2, cfg.P_W + 4, cfg.P_H + 4, pal.SHIELD_GLOW.scale(0.5 + 0.9 * puls));
+        f.grect(sx - 1, sy - 1, cfg.P_W + 2, cfg.P_H + 2, pal.SHIELD.scale(0.18 + 0.18 * puls));
+        // four bright corner nodes -> reads as a force field, not a fill
+        const c = pal.SHIELD.scale(0.7 + 0.5 * puls);
+        f.px(sx - 1, sy, c);
+        f.px(sx + cfg.P_W, sy, c);
+        f.px(sx - 1, sy + cfg.P_H - 1, c);
+        f.px(sx + cfg.P_W, sy + cfg.P_H - 1, c);
+    }
+
     fn killPlayer(self: *Game) void {
+        self.shield_active = false; // the active shield ends with the body
+        self.shield_timer = 0; // (stockpiled `shields` carry over to respawn)
         self.state = .dying;
         self.state_t = 0;
         self.parts.derezRect(
@@ -1114,7 +1186,7 @@ pub const Game = struct {
             if (self.lives > 0) {
                 self.lives -= 1;
                 self.plr.spawnAt(self.respawn_x, self.respawn_y);
-                self.plr.invuln = cfg.INVULN_FRAMES;
+                self.plr.invuln = cfg.active.difficulty.params().invuln_frames;
                 self.cam.snap(
                     @floatFromInt(self.plr.centerX()),
                     @floatFromInt(self.plr.centerY()),
@@ -1163,6 +1235,7 @@ pub const Game = struct {
         self.parts.draw(f, &self.cam);
         if (self.state == .playing) {
             self.plr.render(f, &self.cam, self.god, t);
+            if (self.shield_active) self.drawShieldFlare(f, t);
         }
         self.wpn.draw(f, &self.cam, self.plr.phase);
         if (self.roto_active and self.state == .playing) self.drawRotoBeam(f);
@@ -1245,7 +1318,7 @@ pub const Game = struct {
         f.hline(0, cfg.HUD_H - 1, cfg.view_w, pal.GRID_LINE);
 
         // lives: cyan blocks, left (display capped at 6 slots)
-        const live_slots: i32 = @min(@as(i32, cfg.START_LIVES), 6);
+        const live_slots: i32 = @min(@as(i32, cfg.active.difficulty.params().start_lives), 6);
         var i: i32 = 0;
         while (i < live_slots) : (i += 1) {
             const on = i < self.lives;
@@ -1256,6 +1329,16 @@ pub const Game = struct {
                 2,
                 if (on) pal.PLAYER_BODY else pal.PLAYER_BODY.scale(0.15),
             );
+        }
+
+        // shield meter: green bar on the left under the lives — the CURRENT
+        // shield's remaining time (the stockpile count is in the HUD text).
+        if (self.shield_timer > 0) {
+            const sw = @divTrunc(self.shield_timer * 30, cfg.SHIELD_DURATION);
+            if (sw > 0) {
+                const scol = if (self.shield_active) pal.SHIELD else pal.SHIELD.scale(0.6);
+                f.hline(2, cfg.HUD_H - 1, sw, scol);
+            }
         }
 
         // weapon pips: center (5 slots; locked = nearly dark)

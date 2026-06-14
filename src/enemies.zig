@@ -72,6 +72,7 @@ pub const Enemies = struct {
     pub fn loadFrom(self: *Enemies, lvl: *const level.Level) void {
         self.pool = [_]Enemy{.{}} ** 32;
         self.count = 0;
+        const dp = cfg.active.difficulty.params();
         for (lvl.enemy_spawns[0..lvl.enemy_spawn_count]) |sp| {
             if (self.count >= self.pool.len) break;
             var e = &self.pool[self.count];
@@ -89,14 +90,14 @@ pub const Enemies = struct {
                     e.y = sp.ty * cfg.TILE * cfg.SUB;
                     e.w = 5;
                     e.h = 5;
-                    e.hp = 2;
+                    e.hp = @intCast(cfg.scaleHp(2, dp.enemy_hp_mul));
                 },
                 .drone => {
                     e.x = sp.tx * cfg.TILE * cfg.SUB;
                     e.y = sp.ty * cfg.TILE * cfg.SUB;
                     e.w = 5;
                     e.h = 5;
-                    e.hp = 2;
+                    e.hp = @intCast(cfg.scaleHp(2, dp.enemy_hp_mul));
                     e.anchor_x = sp.tx * cfg.TILE;
                     e.anchor_y = sp.ty * cfg.TILE;
                 },
@@ -105,7 +106,7 @@ pub const Enemies = struct {
                     e.y = (sp.ty * cfg.TILE + 1) * cfg.SUB;
                     e.w = 5;
                     e.h = 4;
-                    e.hp = 4;
+                    e.hp = @intCast(cfg.scaleHp(4, dp.enemy_hp_mul));
                 },
             }
         }

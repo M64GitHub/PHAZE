@@ -151,15 +151,17 @@ pub const Boss = struct {
         self.active = true;
         self.arena_w = @floatFromInt(arena_px_w);
         self.home_y = @floatFromInt(cy);
+        const dp = cfg.active.difficulty.params();
+        const main_hp = cfg.scaleHp(60, dp.boss_hp_mul);
         self.nodes[0] = .{
             .alive = true,
             .big = true,
             .cx = @floatFromInt(cx),
             .cy = @floatFromInt(cy),
             .phase = .blue,
-            .hp = 60,
+            .hp = main_hp,
         };
-        self.total_max = 60;
+        self.total_max = main_hp;
         self.intro_t = 60;
         // arena floor top sits ~2 tiles from the bottom of a 14-tall level
         self.floor_y = @as(f32, @floatFromInt(cfg.PLAY_H - 2 * cfg.TILE)) - 2;
@@ -179,7 +181,8 @@ pub const Boss = struct {
         }
         const frac = @as(f32, @floatFromInt(hp)) /
             @as(f32, @floatFromInt(self.total_max));
-        self.aggr = 1.0 + (1.0 - frac) * 1.6;
+        const dp = cfg.active.difficulty.params();
+        self.aggr = dp.boss_aggro_base + (1.0 - frac) * dp.boss_aggro_gain;
     }
 
     pub fn update(
@@ -524,6 +527,7 @@ pub const Boss = struct {
             @as(f32, @floatFromInt(self.total_max));
         if (frac > 0.25) return false;
         self.did_split = true;
+        const dp = cfg.active.difficulty.params();
         const cx = self.nodes[0].cx;
         const cy = self.nodes[0].cy;
         self.nodes[0] = .{
@@ -532,7 +536,7 @@ pub const Boss = struct {
             .cx = cx - 18,
             .cy = cy,
             .phase = .blue,
-            .hp = 16,
+            .hp = cfg.scaleHp(16, dp.boss_hp_mul),
         };
         self.nodes[1] = .{
             .alive = true,
@@ -540,7 +544,7 @@ pub const Boss = struct {
             .cx = cx + 18,
             .cy = cy,
             .phase = .red,
-            .hp = 16,
+            .hp = cfg.scaleHp(16, dp.boss_hp_mul),
         };
         self.morphing = false;
         return true;
