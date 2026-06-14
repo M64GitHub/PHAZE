@@ -6,6 +6,11 @@ tying them together: the engine already does the hard parts (parallax,
 palette swap, glow/bloom); the two weak spots — a wallpaper background and a
 one-note Level 2 — share one root cause and are both cheap to fix.
 
+> **STATUS — all three shipped** (2026-06-14): background glow-up (0.6.0),
+> moving platforms + texture tiles (0.7.0), Level-2 polarity-room redesign +
+> MIRROR + laser (0.8.0). Remaining feel/play-test items + the next backlog
+> are in `IDEAZ.md` and the recap.
+
 ★ = do first.
 
 ---

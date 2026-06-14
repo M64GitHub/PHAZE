@@ -12,13 +12,14 @@ where the real work and the memorability live.
 
 ## Level 2 directions (pick one hero mechanic)
 
-### ✅ A. Polarity — "FIREWALL" (BUILT in 0.2.0)
+### ✅ A. Polarity — "FIREWALL" (BUILT 0.2.0; expanded 0.3.0 + 0.8.0)
 Shipped: phase flip + full-screen palette swap, phased gate tiles
 (ghost/solid), phased turret bolts (absorb-on-match charges rail),
-multi-level progression. STILL TODO from this direction: the **polarity
-boss** (see Bosses), a MIRROR enemy, phased *hazards*, and phased thin
-*one-way* platforms (current gates are full blocks). Notes below kept for
-reference.
+multi-level progression; the **polarity boss** (DUALITY-CORE, 0.3.0); and the
+**MIRROR enemy**, **phase-tram**, a timed **laser** hazard + the whole L2
+room-sequence redesign (0.8.0). STILL TODO from this direction: phased *thin
+one-way* platforms (current gates are full blocks) and a truly *phased*
+laser. Notes below kept for reference.
 
 ### A. Polarity — "FIREWALL" (original notes)
 The deferred 2nd design pillar; the most *Tron* idea we have.
@@ -98,7 +99,7 @@ flash + tint).
 ---
 
 ## New enemies
-- **MIRROR** — phase-locked, only hurtable in opposite phase (dir A).
+- ✅ **MIRROR** — phase-locked, only hurtable in the opposite phase. BUILT 0.8.0.
 - **WALKER-HEAVY** — armored strider, needs 2 stomps or rail; sheds blocks.
 - **SEEKER** — slow homing data-wisp, weaves through terrain, low HP.
 - **SPLITTER** — on death, derez shards reassemble into 2 small enemies
@@ -112,11 +113,15 @@ flash + tint).
 - Variable rail width if charged from absorbed bullets (dir A synergy).
 
 ## New hazards / tiles
-- **MOVING PLATFORMS** (ribbon trams running on rails).
-- **CRUMBLE tiles** — ribbon flickers, falls after you stand on it.
-- **CONVEYOR ribbons** — push you along (also the "current" base for DEEP).
-- **LASER GATES** — sweeping beam barriers, telegraphed.
-- **TELEPORT pads** — paired portals within a level.
+- ✅ **MOVING PLATFORMS / trams** — BUILT 0.7.0, including **phase-trams**
+  (solid only in the opposite phase) and vertical elevators.
+- ✅ **CRUMBLE tiles** — BUILT 0.7.0 (shake → drop → respawn).
+- ✅ **CONVEYOR ribbons** — BUILT 0.7.0 (also the "current" base for DEEP).
+- ✅ **LASER GATES** — BUILT 0.8.0 (timed/telegraphed blink). TODO: a *phased*
+  variant, and *staggered* beams (currently one global clock).
+- **TELEPORT pads** — paired portals within a level. (still open)
+- **Vertical shafts** — now cheap: the camera already clamps Y and trams
+  exist, so a CORE-style vertical ascent is mostly level data + camera tuning.
 
 ---
 
