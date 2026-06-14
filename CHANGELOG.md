@@ -3,6 +3,50 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.8.0] — 2026-06-14
+
+Polishing push, **workstream 3: Level 2 is a *world* now.** FIREWALL-02 went
+from one idea repeated six times (flip-to-pass gate columns) to a sequence of
+distinct polarity rooms, and polarity now lives in combat and hazards, not
+just walls.
+
+### Added
+- **FIREWALL-02 redesigned + lengthened** (130 → 200 tiles) as five rooms,
+  each a different read on the one phase rule:
+  1. **Flip-gates** — a calm opener: an `r` wall then a `b` wall force a flip
+     each (same phase = walk through, opposite = solid).
+  2. **Phase-tram chasm** — a death pit crossed only by the new BLUE phase-tram:
+     it's a ghost while you're blue, so you flip RED to make it solid and ride
+     — and must NOT flip back mid-crossing. A checkpoint banks the crossing.
+  3. **Mirror room** — hovering MIRRORs you can only kill in the opposite
+     phase (SEEKER pickup provided to reach them).
+  4. **Laser corridor** — four telegraphed beams; dash through on the OFF window.
+  5. **Finale** — a crumble run + a conveyor toward a last flip-gate and the portal.
+- **MIRROR enemy** — a phase-locked hostile: an intangible, invulnerable ghost
+  while you share its phase, solid and killable only when you're OPPOSITE. It
+  fires aimed phased bolts, so the moment you flip to hurt it is the moment it
+  can hurt you (its bolts absorb-charge your rail when matched). Not stompable.
+  Authored `m` (blue) / `M` (red); vulnerability gated at every hit path
+  (shots pass through a ghost, contact/rail/beam ignore it).
+- **LASER hazard** (`L`) — a telegraphed blinking beam on a global clock
+  (off → warn → on); lethal only during the ON window. A timing challenge to
+  complement the phase puzzles.
+
+### Learned
+31. **A mechanic becomes a *world* when every system reads it.** L2 was a
+    turnstile while polarity only gated walls. Extending the one rule to a
+    moving platform (phase-tram), an enemy (MIRROR), and pairing it with an
+    orthogonal timing hazard (laser) turned the same flip button into
+    traversal, combat, and tension — without a second mechanic to learn.
+32. **Tie the cost to the benefit.** The MIRROR is only hurtable in the phase
+    where its bolts also hurt you; the phase-tram only holds you in the phase
+    you must commit to. Making "the moment you can act" equal "the moment
+    you're exposed" is what makes a single binary toggle feel deep.
+33. **Compose rooms from existing parts before adding code.** Four of the five
+    rooms are pure level data over mechanics already built (gates, phase-tram,
+    hazards, checkpoints); only MIRROR and the laser were new. Cadence —
+    distinct beats in sequence — did more than any new system.
+
 ## [0.7.0] — 2026-06-14
 
 Polishing push, **workstream 2: moving platforms + texture tiles** — the

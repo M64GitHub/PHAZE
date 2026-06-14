@@ -577,6 +577,7 @@ pub const Game = struct {
                     e.w,
                     e.h,
                 )) continue;
+                if (self.mirrorGhost(e)) continue; // shots pass through ghosts
                 switch (p.kind) {
                     .pulse, .seeker => {
                         p.active = false;
@@ -595,6 +596,7 @@ pub const Game = struct {
         // player vs enemies: stomp or die
         for (&self.foes.pool) |*e| {
             if (!e.active) continue;
+            if (self.mirrorGhost(e)) continue; // a same-phase mirror is intangible
             if (!rectsOverlap(
                 self.plr.pxX(),
                 self.plr.pxY(),
@@ -954,6 +956,7 @@ pub const Game = struct {
         }
         for (&self.foes.pool) |*e| {
             if (!e.active) continue;
+            if (self.mirrorGhost(e)) continue; // rail can't touch a ghost mirror
             if (e.centerX() >= x_lo and e.centerX() <= x_hi and
                 gy >= e.pxY() - 1 and gy <= e.pxY() + e.h)
             {
@@ -982,7 +985,14 @@ pub const Game = struct {
         );
     }
 
+    /// A MIRROR is an intangible, invulnerable ghost while you share its phase;
+    /// it only becomes solid/hurtable when you're in the OPPOSITE phase.
+    fn mirrorGhost(self: *const Game, e: *const enemies.Enemy) bool {
+        return e.kind == .mirror and e.phase == self.plr.phase;
+    }
+
     fn damageEnemy(self: *Game, e: *enemies.Enemy, dmg: i8) void {
+        if (self.mirrorGhost(e)) return; // can't hurt a same-phase mirror
         e.hp -= dmg;
         e.hit_flash = 8;
         if (e.hp <= 0) {
@@ -1008,6 +1018,7 @@ pub const Game = struct {
             .strider => cfg.SCORE_STRIDER,
             .drone => cfg.SCORE_DRONE,
             .turret => cfg.SCORE_TURRET,
+            .mirror => cfg.SCORE_DRONE,
         };
         self.parts.derezRect(
             e.pxX(),
@@ -1249,7 +1260,7 @@ pub const Game = struct {
 
         bg.draw(f, self.cam.x, t, self.lvl.theme);
         self.lvl.render(f, &self.cam, t);
-        self.foes.draw(f, &self.cam, t);
+        self.foes.draw(f, &self.cam, self.plr.phase, t);
         self.boss.draw(f, &self.cam, self.plr.phase, t);
         self.parts.draw(f, &self.cam);
         if (self.state == .playing) {

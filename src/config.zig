@@ -51,6 +51,12 @@ pub const CONV_PUSH: i32 = 96; // subpx/frame conveyor shove (~0.38 px)
 pub const CRUMBLE_SHAKE: i16 = 32; // frames a crumble shakes before it drops
 pub const CRUMBLE_RESPAWN: i16 = 150; // frames a fallen crumble stays gone
 
+// LASER gate: a telegraphed blinking beam, lethal only during its ON window.
+// Cycle = OFF .. WARN (telegraph) .. ON (lethal). ON is the tail of the cycle.
+pub const LASER_CYCLE: u32 = 156; // full loop (~2.6s)
+pub const LASER_WARN: u32 = 28; // telegraph window before ON
+pub const LASER_ON: u32 = 46; // lethal window
+
 // ---------------------------------------------------------------- player
 pub const P_W: i32 = 4; // hitbox width px
 pub const P_H: i32 = 8; // hitbox height px

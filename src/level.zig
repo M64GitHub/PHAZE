@@ -22,6 +22,7 @@ pub const Tile = enum(u8) {
     conveyor_l, // solid floor that shoves you left while grounded
     conveyor_r, // solid floor that shoves you right
     crumble, // solid until you stand on it; shakes, drops, respawns
+    laser, // not solid; a telegraphed beam that's lethal during its ON window
 
     /// The phase this tile "belongs" to (gates only).
     pub inline fn gateColor(t: Tile) ?cfg.Phase {
@@ -104,12 +105,13 @@ pub const Pickup = struct {
     // shimmer phase derived from position; no per-pickup state needed
 };
 
-pub const EnemyKind = enum { strider, drone, turret };
+pub const EnemyKind = enum { strider, drone, turret, mirror };
 
 pub const EnemySpawn = struct {
     kind: EnemyKind,
     tx: i32,
     ty: i32,
+    phase: cfg.Phase = .blue, // MIRROR identity (damageable only when OPPOSITE)
 };
 
 const Pulse = struct {
@@ -163,6 +165,8 @@ pub const Level = struct {
     crumb: []i16,
     crumble_idx: [64]usize = undefined,
     crumble_count: usize = 0,
+
+    laser_t: u32 = 0, // global laser blink clock (frames)
 
     pub fn init(
         allocator: std.mem.Allocator,
@@ -235,9 +239,12 @@ pub const Level = struct {
                     'k' => self.addPickup(tx, ty, .seeker),
                     'y' => self.addPickup(tx, ty, .roto),
                     'h' => self.addPickup(tx, ty, .shield),
-                    's' => self.addEnemy(.strider, tx, ty),
-                    'd' => self.addEnemy(.drone, tx, ty),
-                    't' => self.addEnemy(.turret, tx, ty),
+                    's' => self.addEnemy(.strider, tx, ty, .blue),
+                    'd' => self.addEnemy(.drone, tx, ty, .blue),
+                    't' => self.addEnemy(.turret, tx, ty, .blue),
+                    'm' => self.addEnemy(.mirror, tx, ty, .blue),
+                    'M' => self.addEnemy(.mirror, tx, ty, .red),
+                    'L' => self.tiles[i] = .laser,
                     '<' => self.tiles[i] = .conveyor_l,
                     '>' => self.tiles[i] = .conveyor_r,
                     '~' => {
@@ -290,12 +297,13 @@ pub const Level = struct {
         self.pickup_count += 1;
     }
 
-    fn addEnemy(self: *Level, kind: EnemyKind, tx: i32, ty: i32) void {
+    fn addEnemy(self: *Level, kind: EnemyKind, tx: i32, ty: i32, phase: cfg.Phase) void {
         if (self.enemy_spawn_count >= self.enemy_spawns.len) return;
         self.enemy_spawns[self.enemy_spawn_count] = .{
             .kind = kind,
             .tx = tx,
             .ty = ty,
+            .phase = phase,
         };
         self.enemy_spawn_count += 1;
     }
@@ -420,7 +428,18 @@ pub const Level = struct {
         }
     }
 
-    /// Hazard overlap: barbs occupy the bottom 3px of a hazard tile.
+    /// LASER beam state from the global blink clock.
+    pub inline fn laserOn(self: *const Level) bool {
+        return (self.laser_t % cfg.LASER_CYCLE) >= cfg.LASER_CYCLE - cfg.LASER_ON;
+    }
+    pub inline fn laserWarn(self: *const Level) bool {
+        const c = self.laser_t % cfg.LASER_CYCLE;
+        return c >= cfg.LASER_CYCLE - cfg.LASER_ON - cfg.LASER_WARN and
+            c < cfg.LASER_CYCLE - cfg.LASER_ON;
+    }
+
+    /// Hazard overlap: barbs occupy the bottom 3px of a hazard tile; a laser
+    /// tile is lethal across its whole cell while its beam is ON.
     pub fn rectHitsHazard(
         self: *const Level,
         x: i32,
@@ -428,6 +447,7 @@ pub const Level = struct {
         w: i32,
         h: i32,
     ) bool {
+        const laser_live = self.laserOn();
         const tx0 = @divFloor(x, cfg.TILE);
         const ty0 = @divFloor(y, cfg.TILE);
         const tx1 = @divFloor(x + w - 1, cfg.TILE);
@@ -436,9 +456,12 @@ pub const Level = struct {
         while (ty <= ty1) : (ty += 1) {
             var tx = tx0;
             while (tx <= tx1) : (tx += 1) {
-                if (self.tileAt(tx, ty) == .hazard) {
+                const tile = self.tileAt(tx, ty);
+                if (tile == .hazard) {
                     const barb_top = ty * cfg.TILE + 2;
                     if (y + h - 1 >= barb_top) return true;
+                } else if (tile == .laser and laser_live) {
+                    return true;
                 }
             }
         }
@@ -518,6 +541,7 @@ pub const Level = struct {
                 i += 1;
             }
         }
+        self.laser_t +%= 1;
         // crumble tiles: shake (still solid) -> drop (gone) -> respawn
         for (self.crumble_idx[0..self.crumble_count]) |ci| {
             const s = self.crumb[ci];
@@ -607,6 +631,7 @@ pub const Level = struct {
                         e,
                         tf,
                     ),
+                    .laser => self.drawLaser(f, sx, sy),
                     .empty => unreachable,
                 }
             }
@@ -802,6 +827,31 @@ pub const Level = struct {
             cfg.TILE,
             pal.BOLT_GLOW.scale(0.35 * flick),
         );
+    }
+
+    fn drawLaser(self: *const Level, f: *movy.Frame, sx: i32, sy: i32) void {
+        const T = cfg.TILE;
+        const cx = sx + @divFloor(T, 2);
+        if (self.laserOn()) {
+            // lethal: a bright orange beam with a hot core + glow
+            const c = self.laser_t % cfg.LASER_CYCLE;
+            const onf: f32 = @floatFromInt(c - (cfg.LASER_CYCLE - cfg.LASER_ON));
+            const fl = 0.85 + 0.15 * @sin(onf * 1.4);
+            f.vline(cx - 1, sy, T, pal.HAZARD.scale(0.5 * fl));
+            f.vline(cx, sy, T, pal.HAZARD.scale(fl));
+            f.vline(cx + 1, sy, T, pal.HAZARD.scale(0.5 * fl));
+            f.gvline(cx, sy, T, pal.BOLT_GLOW.scale(0.9 * fl));
+            f.px(cx, sy, pal.WHITE.scale(0.8));
+        } else if (self.laserWarn()) {
+            // telegraph: thin flickering line
+            const fl: f32 = if ((self.laser_t / 3) % 2 == 0) 0.5 else 0.2;
+            f.vline(cx, sy, T, pal.HAZARD.scale(fl));
+            f.gvline(cx, sy, T, pal.BOLT_GLOW.scale(0.25 * fl));
+        } else {
+            // off: faint emitter studs so the threat line is readable
+            f.px(cx, sy, pal.HAZARD.scale(0.18));
+            f.px(cx, sy + T - 1, pal.HAZARD.scale(0.18));
+        }
     }
 
     fn drawConveyor(f: *movy.Frame, tile: Tile, sx: i32, sy: i32, e: f32, t: f32) void {

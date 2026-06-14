@@ -50,7 +50,7 @@ pub const Enemy = struct {
     }
 
     pub fn stompable(self: *const Enemy) bool {
-        return self.kind != .drone;
+        return self.kind != .drone and self.kind != .mirror;
     }
 };
 
@@ -108,6 +108,17 @@ pub const Enemies = struct {
                     e.h = 4;
                     e.hp = @intCast(cfg.scaleHp(4, dp.enemy_hp_mul));
                 },
+                .mirror => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 5;
+                    e.h = 5;
+                    e.hp = @intCast(cfg.scaleHp(2, dp.enemy_hp_mul));
+                    e.anchor_x = sp.tx * cfg.TILE;
+                    e.anchor_y = sp.ty * cfg.TILE;
+                    e.phase = sp.phase; // MIRROR identity (override parity)
+                    e.bolts_absorbable = true; // its bolts are always phased
+                },
             }
         }
     }
@@ -137,6 +148,9 @@ pub const Enemies = struct {
                 .strider => updateStrider(e, lvl),
                 .drone => updateDrone(e, plr_cx, plr_cy),
                 .turret => if (updateTurret(e, wpn, plr_cx, plr_cy)) {
+                    volleys +|= 1;
+                },
+                .mirror => if (updateMirror(e, wpn, plr_cx, plr_cy)) {
                     volleys +|= 1;
                 },
             }
@@ -277,10 +291,40 @@ pub const Enemies = struct {
         return fired;
     }
 
+    /// MIRROR — a phase-locked hostile, damageable ONLY when the player is in
+    /// the opposite phase (a ghost when matched). It hovers and fires aimed
+    /// phased bolts (same-phase = safe/absorb, opposite = lethal), so flipping
+    /// to hurt it is exactly when it can hurt you. Returns true if it fired.
+    fn updateMirror(e: *Enemy, wpn: *weapons.Weapons, plr_cx: i32, plr_cy: i32) bool {
+        const tf = @as(f32, @floatFromInt(e.t));
+        const hx = @as(f32, @floatFromInt(e.anchor_x)) + @sin(tf * 0.030) * 4.0;
+        const hy = @as(f32, @floatFromInt(e.anchor_y)) + @sin(tf * 0.050) * 5.0;
+        e.x = @as(i32, @intFromFloat(hx)) * cfg.SUB;
+        e.y = @as(i32, @intFromFloat(hy)) * cfg.SUB;
+        e.dir = if (plr_cx < e.centerX()) -1 else 1;
+        if (e.t % 104 == 64) {
+            const dx = @as(f32, @floatFromInt(plr_cx - e.centerX()));
+            const dy = @as(f32, @floatFromInt(plr_cy - e.centerY()));
+            const d = @max(@sqrt(dx * dx + dy * dy), 0.001);
+            const sp: f32 = @floatFromInt(cfg.BOLT_SPEED);
+            wpn.fireBolt(
+                e.centerX(),
+                e.centerY(),
+                @intFromFloat(dx / d * sp),
+                @intFromFloat(dy / d * sp),
+                e.phase,
+                true,
+            );
+            return true;
+        }
+        return false;
+    }
+
     pub fn draw(
         self: *Enemies,
         f: *movy.Frame,
         cam: *const camera.Camera,
+        plr_phase: cfg.Phase,
         t: f32,
     ) void {
         for (&self.pool) |*e| {
@@ -292,7 +336,45 @@ pub const Enemies = struct {
                 .strider => drawStrider(f, e, sx, sy, flash),
                 .drone => drawDrone(f, e, sx, sy, flash, t),
                 .turret => drawTurret(f, e, sx, sy, flash),
+                .mirror => drawMirror(f, e, sx, sy, flash, t, e.phase == plr_phase),
             }
+        }
+    }
+
+    fn drawMirror(
+        f: *movy.Frame,
+        e: *Enemy,
+        sx: i32,
+        sy: i32,
+        flash: f32,
+        t: f32,
+        ghost: bool,
+    ) void {
+        _ = e;
+        if (ghost) {
+            // same phase as you: intangible & invulnerable — faint hollow ring
+            const a = 0.22 + 0.06 * @sin(t * 3.0);
+            const c = pal.ENEMY_BODY.scale(a);
+            f.px(sx + 2, sy, c);
+            f.px(sx, sy + 2, c);
+            f.px(sx + 4, sy + 2, c);
+            f.px(sx + 2, sy + 4, c);
+            f.px(sx + 1, sy + 1, c.scale(0.6));
+            f.px(sx + 3, sy + 1, c.scale(0.6));
+            f.px(sx + 1, sy + 3, c.scale(0.6));
+            f.px(sx + 3, sy + 3, c.scale(0.6));
+            f.gpx(sx + 2, sy + 2, pal.ENEMY_GLOW.scale(0.18));
+        } else {
+            // opposite phase: live & vulnerable — bright filled diamond, hot core
+            const puls = 0.85 + 0.15 * @sin(t * 8.0);
+            const body = pal.ENEMY_BODY.scale(puls).lerp(pal.WHITE, flash);
+            f.px(sx + 2, sy, body);
+            f.hline(sx + 1, sy + 1, 3, body);
+            f.hline(sx, sy + 2, 5, body);
+            f.hline(sx + 1, sy + 3, 3, body);
+            f.px(sx + 2, sy + 4, body);
+            f.px(sx + 2, sy + 2, pal.ENEMY_CORE.lerp(pal.WHITE, flash));
+            f.grect(sx, sy, 5, 5, pal.ENEMY_GLOW.scale(0.7 + flash * 0.8));
         }
     }
 
