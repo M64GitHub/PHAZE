@@ -3,6 +3,43 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.15.0] — 2026-06-15
+
+**UI polish, part 3 — screens pass + the PHAZE rename.** Every screen is now a
+cohesive glowing-pixel surface, and the game has its real name.
+
+### Added
+- **Renamed S.M.B. → PHAZE** (subtitle **RUN · GUN · FLIP**). In-game only for
+  now: the title logo (P/H/A/Z/E glyphs, brighter, no faux-3D banding), the
+  subtitle, the `--help` banner and the too-small-terminal error. The repo /
+  README / docs keep the old name pending a deliberate later sweep.
+- **Title "power-on boot sequence."** When the logo finishes assembling: a brief
+  screen flash + two expanding shockwave rings; then a **white-hot scanline races
+  left→right trailing a gold "phase flush"** (a nod to the polarity flip) that
+  fades back to cyan behind it; and a glowing rule draws outward under the logo,
+  framing the tagline.
+- **Modal screens as glowing pixel headlines.** PAUSED / GAME OVER / SYSTEM CLEAR
+  are now big breathing pixel-font headlines over a dimming **scrim** (eased in
+  with the state), with restyled stats + blinking prompts beneath
+  (`FINAL SCORE`, `SECTOR REACHED n/5`, `- CHAPTER 1 COMPLETE -`). Driven by a
+  free-running `ui_t` clock so the pause screen animates even though the sim is
+  frozen. New reusable `card.drawText` / `drawCentered` primitives.
+- A live **difficulty descriptor** on the title (real lives + flavour).
+
+### Fixed
+- **Pause only toggled on `P`, never `SPACE`** — the prompt advertised SPACE.
+  Prompt now honestly reads `PRESS P - RESUME`.
+
+### Learned
+44. **A screen = a pixel headline (pre-composite, so it blooms + screenshots)
+    over a `shadeRect` scrim, with tty stats layered after.** Splitting the modal
+    into a frame layer (verifiable, glowing) and a tty layer (crisp text) gets the
+    best of both, and a free-running UI clock keeps the frozen pause screen alive.
+45. **The most thematic juice is the mechanic, rendered.** The title scanline
+    doesn't just shimmer — it flushes each letter gold and back, *performing* the
+    blue↔red phase flip the game is built on. Effects that quote the gameplay read
+    as "designed," not decorative.
+
 ## [0.14.0] — 2026-06-14
 
 **UI polish, part 2 — HUD glow-up + a reward feed.** The top bar is now a

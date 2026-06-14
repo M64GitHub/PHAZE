@@ -29,6 +29,7 @@ const cfg = @import("config.zig");
 const pal = @import("pal.zig");
 const input = @import("input.zig");
 const title = @import("title.zig");
+const card = @import("card.zig");
 const game_mod = @import("game.zig");
 const gate = @import("gate.zig");
 const sfxgen = @import("sfxgen.zig");
@@ -243,6 +244,20 @@ const Tty = struct {
 
 const MUSIC_PATH = "assets/music/music1.mp3";
 
+const HEADLINE_Y: i32 = 12; // screen-y of a modal headline's top row
+
+/// A modal screen overlay drawn into the frame: dim the world to `scrim`, then
+/// a glowing pixel headline that breathes, eased in by `b` (0..1). The stats
+/// and prompt below it are layered on afterwards as tty text.
+fn drawScreen(f: *movy.Frame, headline: []const u8, col: pal.V3, scrim: f32, ui_t: u32, b: f32) void {
+    const m = 1.0 - (1.0 - scrim) * b; // ease the dim in alongside the fade
+    f.shadeRect(0, 0, cfg.view_w, cfg.VIEW_H, m);
+    const t = @as(f32, @floatFromInt(ui_t));
+    const puls = 0.85 + 0.15 * @sin(t * 0.11);
+    const bright = b * puls;
+    _ = card.drawCentered(f, headline, HEADLINE_Y, 3, col.scale(bright), col.scale(0.55 * bright));
+}
+
 fn runTerminal(
     allocator: std.mem.Allocator,
     kitty_arg: cfg.KittyArg,
@@ -255,7 +270,7 @@ fn runTerminal(
     {
         // too small even for the animated resize gate
         std.debug.print(
-            "S.M.B. needs a terminal of at least {d}x{d} cells " ++
+            "PHAZE needs a terminal of at least {d}x{d} cells " ++
                 "(yours is {d}x{d}).\n" ++
                 "Zoom out (cmd/ctrl + minus) or enlarge the window.\n",
             .{
@@ -347,6 +362,7 @@ fn runTerminal(
     var sel_diff: cfg.Difficulty = cfg.active.difficulty; // seeded by --difficulty
     var title_t: u32 = 0;
     var paused = false;
+    var ui_t: u32 = 0; // free-running clock for screen anims (ticks while paused)
     var hud_buf: [96]u8 = undefined;
 
     // perf overlay state (F1)
@@ -366,6 +382,7 @@ fn runTerminal(
 
     while (true) {
         next_deadline += cfg.FRAME_NS;
+        ui_t +%= 1;
         const t_frame0 = std.time.nanoTimestamp();
 
         in.newFrame();
@@ -424,7 +441,20 @@ fn runTerminal(
         frame.beginFrame();
         game.render(frame);
         if (app == .title) title.render(frame, title_t);
-        if (paused) frame.tint = pal.v3(0.45, 0.55, 0.75);
+        // modal screen overlays — a dimming scrim + a glowing pixel headline,
+        // drawn into the frame (so they bloom + screenshot-verify); stats and
+        // prompts are layered on as tty text after compositing.
+        if (app == .playing) {
+            if (paused) {
+                drawScreen(frame, "PAUSED", pal.v3(0.55, 0.78, 1.00), 0.42, ui_t, 1.0);
+            } else if (game.state == .game_over and game.state_t > 22) {
+                const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 22)) / 16.0, 0.0, 1.0);
+                drawScreen(frame, "GAME OVER", pal.v3(1.00, 0.42, 0.36), 0.34, ui_t, b);
+            } else if (game.state == .level_done and game.isLastLevel() and game.state_t > 60) {
+                const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 60)) / 22.0, 0.0, 1.0);
+                drawScreen(frame, "SYSTEM CLEAR", pal.v3(1.00, 0.86, 0.40), 0.30, ui_t, b);
+            }
+        }
         frame.composite();
 
         try screen.renderInit();
@@ -437,7 +467,7 @@ fn runTerminal(
         switch (app) {
             .title => {
                 if (title.assembled(title_t)) {
-                    tty.center("S U P E R   M E G A   B L A S T E R", 19, TXT_BRIGHT);
+                    tty.center("R U N      G U N      F L I P", 19, TXT_GOLD);
 
                     // difficulty selector — up/down to choose, space to run
                     tty.center("-  D I F F I C U L T Y  -", 22, TXT_DIM);
@@ -451,6 +481,17 @@ fn runTerminal(
                             tty.center(d.label(), row, TXT_DIM);
                         }
                     }
+                    // live flavour line for the highlighted difficulty
+                    var dd: [40]u8 = undefined;
+                    const flav: []const u8 = switch (sel_diff) {
+                        .easy => "a gentle warm-up",
+                        .normal => "the intended run",
+                        .hard => "no mercy",
+                    };
+                    const desc = std.fmt.bufPrint(&dd, "{d} LIVES  -  {s}", .{
+                        sel_diff.params().start_lives, flav,
+                    }) catch flav;
+                    tty.center(desc, 27, TXT_DIM);
 
                     if ((title_t / 26) % 2 == 0) {
                         tty.center(">>  PRESS SPACE TO RUN  <<", 29, TXT_GOLD);
@@ -563,37 +604,33 @@ fn runTerminal(
                     );
                 }
 
+                // The PAUSED / GAME OVER / SYSTEM CLEAR headlines are now glowing
+                // pixel text (drawScreen, pre-composite); here we lay the stats
+                // and prompts beneath them. Blinks run off the free clock ui_t.
+                const blink = (ui_t / 26) % 2 == 0;
+                var sbuf2: [48]u8 = undefined;
                 if (paused) {
-                    tty.center("  P A U S E D  ", 17, TXT_BRIGHT);
+                    if (blink) tty.center("PRESS P  -  RESUME", 20, TXT_GOLD);
+                    tty.center("ESC quit    R restart    M music    X fx", 22, TXT_DIM);
                 }
-
-                // (the between-sector "SECTOR CLEARED" banner is now the
-                // pixel title card drawn by game.render — see card.zig)
                 if (game.state == .game_over and game.state_t > 40) {
-                    tty.center("  G A M E   O V E R  ", 15, TXT_BRIGHT);
-                    const s = try std.fmt.bufPrint(
-                        &hud_buf,
-                        "  FINAL SCORE {d}  ",
-                        .{game.score},
-                    );
-                    tty.center(s, 18, TXT_BRIGHT);
-                    if ((game.state_t / 26) % 2 == 0) {
-                        tty.center("  SPACE: BACK TO TITLE  ", 21, TXT_GOLD);
-                    }
+                    const s = try std.fmt.bufPrint(&hud_buf, "FINAL SCORE {d}", .{game.score});
+                    tty.center(s, 19, TXT_BRIGHT);
+                    const s2 = std.fmt.bufPrint(&sbuf2, "SECTOR REACHED {d} / {d}", .{
+                        game.levelNumber(), game.levelCount(),
+                    }) catch "";
+                    tty.center(s2, 20, TXT_DIM);
+                    if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
                 }
                 if (game.state == .level_done and game.isLastLevel() and
                     game.state_t > 90)
                 {
-                    tty.center("  S Y S T E M   C L E A R  ", 14, TXT_BRIGHT);
-                    const s = try std.fmt.bufPrint(
-                        &hud_buf,
-                        "  SCORE {d}   LIVES {d}  ",
-                        .{ game.score, game.lives },
-                    );
-                    tty.center(s, 17, TXT_BRIGHT);
-                    if ((game.state_t / 26) % 2 == 0) {
-                        tty.center("  SPACE: BACK TO TITLE  ", 20, TXT_GOLD);
-                    }
+                    tty.center("- CHAPTER 1 COMPLETE -", 19, TXT_BRIGHT);
+                    const s = try std.fmt.bufPrint(&hud_buf, "FINAL SCORE {d}    LIVES {d}", .{
+                        game.score, game.lives,
+                    });
+                    tty.center(s, 20, TXT_BRIGHT);
+                    if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
                 }
             },
         }

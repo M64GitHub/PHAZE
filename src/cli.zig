@@ -32,7 +32,7 @@ pub const Result = struct {
 };
 
 pub const USAGE =
-    \\S.M.B. — SUPER MEGA BLASTER
+    \\PHAZE — RUN · GUN · FLIP
     \\
     \\Usage: smb [options]                 play (needs a >= 110x38 terminal)
     \\

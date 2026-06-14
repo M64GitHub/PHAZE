@@ -99,6 +99,60 @@ inline fn smooth(t: f32) f32 {
     return c * c * (3.0 - 2.0 * c);
 }
 
+/// Width in px of `text` rendered at the given cell size.
+pub fn textWidth(len: usize, cell: i32) i32 {
+    if (len == 0) return 0;
+    return (@as(i32, @intCast(len)) * ADV - 1) * cell;
+}
+
+/// Static 5x7 block-font text, top-left at (x0,y0), `cell` px per font-pixel,
+/// hard-edged in `col` with an additive `glow`. The reusable headline/label
+/// primitive — callers animate by varying col/glow/position each frame.
+pub fn drawText(
+    f: *movy.Frame,
+    text: []const u8,
+    x0: i32,
+    y0: i32,
+    cell: i32,
+    col: pal.V3,
+    glow: pal.V3,
+) void {
+    var gi: usize = 0;
+    while (gi < text.len) : (gi += 1) {
+        const g = glyph(text[gi]);
+        var r: i32 = 0;
+        while (r < GLYPH_H) : (r += 1) {
+            const bits = g[@intCast(r)];
+            var c: i32 = 0;
+            while (c < GLYPH_W) : (c += 1) {
+                const shift: u3 = @intCast(GLYPH_W - 1 - c);
+                if (((bits >> shift) & 1) == 0) continue;
+                const px = x0 + (@as(i32, @intCast(gi)) * ADV + c) * cell;
+                const py = y0 + r * cell;
+                f.rect(px, py, cell, cell, col);
+                f.grect(px, py, cell, cell, glow);
+            }
+        }
+    }
+}
+
+/// Draw `text` centred horizontally at the largest cell size (≤ max_cell) that
+/// fits the viewport, top at screen-y `y`. Returns the bottom y (for stacking).
+pub fn drawCentered(
+    f: *movy.Frame,
+    text: []const u8,
+    y: i32,
+    max_cell: i32,
+    col: pal.V3,
+    glow: pal.V3,
+) i32 {
+    var cell: i32 = max_cell;
+    while (cell > 1 and textWidth(text.len, cell) > cfg.view_w - 8) : (cell -= 1) {}
+    const x0 = @divTrunc(cfg.view_w - textWidth(text.len, cell), 2);
+    drawText(f, text, x0, y, cell, col, glow);
+    return y + GLYPH_H * cell;
+}
+
 /// Largest glyph-cell size whose banner still fits the viewport with margins.
 fn pickCell(len: usize) i32 {
     const cols = @as(i32, @intCast(len)) * ADV - 1;
