@@ -258,6 +258,14 @@ fn drawScreen(f: *movy.Frame, headline: []const u8, col: pal.V3, scrim: f32, ui_
     _ = card.drawCentered(f, headline, HEADLINE_Y, 3, col.scale(bright), col.scale(0.55 * bright));
 }
 
+/// One-line run debrief for the end screens: enemies, cubes, shards, time.
+fn runStats(buf: []u8, game: *game_mod.Game) []const u8 {
+    const secs = game.run_frames / 60;
+    return std.fmt.bufPrint(buf, "ENEMIES {d}   CUBES {d}   SHARDS {d}   TIME {d}:{d:0>2}", .{
+        game.stat_kills, game.stat_cubes, game.stat_shards, secs / 60, secs % 60,
+    }) catch "";
+}
+
 fn runTerminal(
     allocator: std.mem.Allocator,
     kitty_arg: cfg.KittyArg,
@@ -609,6 +617,7 @@ fn runTerminal(
                 // and prompts beneath them. Blinks run off the free clock ui_t.
                 const blink = (ui_t / 26) % 2 == 0;
                 var sbuf2: [48]u8 = undefined;
+                var stbuf: [64]u8 = undefined;
                 if (paused) {
                     if (blink) tty.center("PRESS P  -  RESUME", 20, TXT_GOLD);
                     tty.center("ESC quit    R restart    M music    X fx", 22, TXT_DIM);
@@ -620,6 +629,7 @@ fn runTerminal(
                         game.levelNumber(), game.levelCount(),
                     }) catch "";
                     tty.center(s2, 20, TXT_DIM);
+                    tty.center(runStats(&stbuf, game), 21, TXT_DIM);
                     if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
                 }
                 if (game.state == .level_done and game.isLastLevel() and
@@ -630,6 +640,7 @@ fn runTerminal(
                         game.score, game.lives,
                     });
                     tty.center(s, 20, TXT_BRIGHT);
+                    tty.center(runStats(&stbuf, game), 21, TXT_DIM);
                     if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
                 }
             },

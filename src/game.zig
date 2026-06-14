@@ -37,6 +37,12 @@ pub const Game = struct {
     level_index: usize = 0,
     score: u32 = 0,
     next_milestone: u32 = cfg.SCORE_MILESTONE, // next score that fires a pop
+    // per-run tally (for the end-of-run debrief; reset in resetRun)
+    stat_kills: u32 = 0,
+    stat_cubes: u32 = 0,
+    stat_shards: u32 = 0,
+    stat_deaths: u32 = 0,
+    run_frames: u32 = 0,
     lives: u8 = cfg.START_LIVES,
     cells: u8 = 1,
     shard_charge: u32 = 0, // collected shards toward the next rail cell
@@ -220,6 +226,11 @@ pub const Game = struct {
         const dp = cfg.active.difficulty.params();
         self.score = 0;
         self.next_milestone = cfg.SCORE_MILESTONE;
+        self.stat_kills = 0;
+        self.stat_cubes = 0;
+        self.stat_shards = 0;
+        self.stat_deaths = 0;
+        self.run_frames = 0;
         self.lives = dp.start_lives;
         self.cells = 1;
         self.shard_charge = 0;
@@ -419,6 +430,7 @@ pub const Game = struct {
     }
 
     fn updatePlaying(self: *Game, in: *input.Input) void {
+        self.run_frames += 1; // active-play time, for the debrief
         const pcx = self.plr.centerX();
         const pcy = self.plr.centerY();
 
@@ -801,6 +813,7 @@ pub const Game = struct {
             const fx_y: f32 = @floatFromInt(pk.y + 1);
             switch (pk.kind) {
                 .cube => {
+                    self.stat_cubes += 1;
                     self.award(cfg.SCORE_CUBE, pal.CUBE);
                     self.pickupPop(pk.x + 1, pk.y + 1, pal.CUBE, 0.5);
                     self.audio.play(.cube);
@@ -895,6 +908,7 @@ pub const Game = struct {
         if (collected > 0) {
             self.score += collected * 5;
             self.shard_charge += collected;
+            self.stat_shards += collected;
             self.lvl.stampEnergy(pcx, pcy, 0.10, 1);
         }
         while (self.shard_charge >= cfg.SHARDS_PER_CELL and
@@ -935,6 +949,7 @@ pub const Game = struct {
             const gold = pal.v3(1.0, 0.85, 0.40);
             self.pickupPop(pcx, pcy, gold, 1.2);
             self.cam.addTrauma(0.16);
+            self.audio.playFlat(.bonus); // the D-minor arp/bass flourish
             var mb: [16]u8 = undefined;
             self.notify(std.fmt.bufPrint(&mb, "{d}!", .{m}) catch "MILESTONE", gold);
         }
@@ -1100,6 +1115,7 @@ pub const Game = struct {
     fn killEnemy(self: *Game, e: *enemies.Enemy) void {
         const was_turret = e.kind == .turret;
         e.active = false;
+        self.stat_kills += 1;
         self.award(switch (e.kind) {
             .strider => cfg.SCORE_STRIDER,
             .drone => cfg.SCORE_DRONE,
@@ -1219,6 +1235,7 @@ pub const Game = struct {
     }
 
     fn killPlayer(self: *Game) void {
+        self.stat_deaths += 1;
         self.shield_active = false; // the active shield ends with the body
         self.shield_timer = 0; // (stockpiled `shields` carry over to respawn)
         self.state = .dying;

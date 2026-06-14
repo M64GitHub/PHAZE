@@ -409,6 +409,19 @@ fn sShieldDown(g: *Gen) void {
     g.echo(0, 0.30, 0.07, 0.25);
 }
 
+fn sBonus(g: *Gen) void {
+    // results / milestone flourish: a bright D-minor arpeggio (D-F-A-D) ringing
+    // out over a deep, prominent D bass + sub, with a cavernous sparkle tail.
+    g.add(0.00, 0.10, D5, D5, .triangle, 0.40, 0.002, 16, 0, 0); // D
+    g.add(0.07, 0.10, F5, F5, .triangle, 0.40, 0.002, 16, 0, 0); // F
+    g.add(0.14, 0.10, A5, A5, .triangle, 0.42, 0.002, 14, 0, 0); // A
+    g.add(0.21, 0.22, D6, D6, .triangle, 0.46, 0.002, 9, 0, 0); // D (octave)
+    g.addPwm(0.21, 0.18, A5, A5, 0.16, 0.004, 9, 0.5, 9, 0.12); // warm top shimmer
+    g.add(0.0, 0.42, D2, D2, .saw, 0.30, 0.004, 4, 0, 0); // prominent D bass
+    g.add(0.0, 0.42, D1, D1, .sine, 0.34, 0.004, 3.5, 0, 0); // deep sub
+    g.echo(0.0, 0.48, 0.085, 0.30); // cavern sparkle
+}
+
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     std.fs.cwd().makePath(dir) catch {};
     var prng = std.Random.DefaultPrng.init(0xA11CE);
@@ -436,6 +449,7 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     try make(allocator, rng, dir, "powerup", 0.46, sPowerup);
     try make(allocator, rng, dir, "shield_up", 0.42, sShieldUp);
     try make(allocator, rng, dir, "shield_down", 0.32, sShieldDown);
+    try make(allocator, rng, dir, "bonus", 0.48, sBonus);
 
-    std.debug.print("generated 22 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 23 SFX into {s}/\n", .{dir});
 }

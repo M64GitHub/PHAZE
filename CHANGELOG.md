@@ -3,6 +3,29 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.17.0] — 2026-06-15
+
+**A D-minor flourish + run-stat debrief.** Milestones now sing, and the run
+keeps a tally.
+
+### Added
+- **`bonus` SFX** — a bright D-minor arpeggio (D–F–A–D) ringing out over a deep,
+  prominent D bass + sub, with a cavern tail. The procedural set's first
+  results/flourish voice. **Plays on every score milestone**, so each `2500!`
+  lands with an arp.
+- **Run-stat tracking** — enemies derez'd · cubes · shards vacuumed · deaths ·
+  active-play time, reset per run. Surfaced as a debrief line on the victory and
+  game-over screens (`ENEMIES n   CUBES n   SHARDS n   TIME m:ss`) — the
+  foundation for the animated count-up debrief next.
+
+### Learned
+47. **Verify unhearable SFX by structure, not by ear.** Headless can't play
+    audio, so a new voice is checked by measuring peak / RMS / spectral
+    brightness / energy envelope against reference sounds — e.g. `bonus` reading
+    brighter than bassy `cell` but darker than `powerup`, with a sustained tail,
+    confirms "arp over bass" without hearing it. (And appending a *noise-free*
+    SFX last leaves the shared-RNG set byte-identical, for a clean one-file diff.)
+
 ## [0.16.0] — 2026-06-15
 
 **Juice — pickup pops + score milestones.** Every reward now *feels* like one.

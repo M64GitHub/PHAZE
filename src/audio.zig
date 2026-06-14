@@ -40,6 +40,7 @@ pub const Sound = enum {
     powerup,
     shield_up,
     shield_down,
+    bonus,
 
     fn file(self: Sound) [:0]const u8 {
         return switch (self) {
@@ -65,6 +66,7 @@ pub const Sound = enum {
             .powerup => "assets/sounds/powerup.wav",
             .shield_up => "assets/sounds/shield_up.wav",
             .shield_down => "assets/sounds/shield_down.wav",
+            .bonus => "assets/sounds/bonus.wav",
         };
     }
 
@@ -92,6 +94,7 @@ pub const Sound = enum {
             .death => 0.85,
             .portal => 0.9,
             .rail => 0.9,
+            .bonus => 0.75,
         };
     }
 };
