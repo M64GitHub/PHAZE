@@ -1306,27 +1306,20 @@ pub const Game = struct {
         }
         f.flash *= cfg.FLASH_DECAY;
 
-        // ease the phase-flip clock (drives the FIREWALL warmth swap OR the
-        // CORE pink tint lerp)
+        // ease the phase-flip clock (drives the FIREWALL warmth swap)
         const target: f32 = if (self.plr.phase == .red) 1.0 else 0.0;
         self.phase_warm += (target - self.phase_warm) * cfg.FLIP_EASE;
 
-        // CORE = magenta optic. A phase CORE (pink FIREWALL) lerps the whole
-        // screen cool<->hot pink on the flip; a no-phase CORE is static magenta.
-        // Death grades still override.
-        const base_tint = switch (self.lvl.theme) {
-            .core => if (self.lvl.uses_phase)
-                pal.CORE_TINT_BLUE.lerp(pal.CORE_TINT_RED, self.phase_warm)
-            else
-                pal.CORE_TINT,
-            else => pal.WHITE,
-        };
+        // CORE = a static magenta optic. It's a NO-PHASE theme on purpose:
+        // magenta is invariant under the R<->B swap, so the phase flip wouldn't
+        // read on it — phase levels stay on the cyan/gold FIREWALL theme.
+        const base_tint = if (self.lvl.theme == .core) pal.CORE_TINT else pal.WHITE;
         f.tint = switch (self.state) {
             .dying => pal.v3(1.0, 0.62, 0.55),
             .game_over => pal.v3(0.80, 0.52, 0.50),
             else => base_tint,
         };
-        // the R<->B warmth swap is the FIREWALL (gold) flip; CORE uses the tint
+        // the R<->B warmth swap is the FIREWALL (gold) phase flip
         f.warmth = if (self.lvl.theme == .firewall) self.phase_warm else 0;
     }
 

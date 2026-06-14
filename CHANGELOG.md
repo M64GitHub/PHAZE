@@ -5,22 +5,14 @@ sections are the point: findings worth more than the code.
 
 ## [0.11.0] — 2026-06-14
 
-### Added
-- **Vertical movement woven into L2 & L3.** The accidental star of L4 (up/down
-  traversal) now seasons the horizontal levels too, kept "essentially as they
-  are": **solid humps** to jump up and over, and **crumble "dissolving-step"
-  arches** to hop up (and a cube reward at the peak) — slipped into empty
-  runway gaps between rooms so nothing existing moved. L1 is left untouched on
-  purpose; L4 remains the full vertical expression.
-
 ### Changed
-- **Every 2nd level is pink.** L2 (FIREWALL) now uses the CORE magenta optic
-  like L4. Because magenta is invariant under the R↔B warmth swap, a *phase*
-  CORE level grades its flip as a whole-screen **cool-pink ↔ hot-pink tint
-  lerp** instead — so the polarity flip stays a dramatic full-screen event,
-  just in pink. (The gold R↔B swap remains the FIREWALL-theme flip; L3 keeps it.)
-- **Boss moved to the chapter finale.** Order is now `TRANSIT · FIREWALL(pink)
-  · QUEST · CORE-ascent · DUALITY-CORE` — you climb, *then* fight the boss.
+- **Boss moved to the chapter finale.** Order is now `TRANSIT · FIREWALL ·
+  QUEST · CORE-ascent · DUALITY-CORE` — you climb, *then* fight the boss.
+- **CORE/magenta is a no-phase theme (rule).** A brief experiment tinted the
+  phase level L2 pink; reverted — the polarity flip needs the cyan↔gold swap to
+  read, and magenta is invariant under it. Magenta is now reserved for no-phase
+  sectors (L4); phase levels stay gold. The hop-on "humps" added to L2/L3 were
+  also reverted (they weren't true vertical scrolling — see next entry).
 
 ## [0.10.0] — 2026-06-14
 
