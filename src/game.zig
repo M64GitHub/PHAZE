@@ -98,6 +98,10 @@ pub const Game = struct {
         return leveldata.LEVELS[self.level_index].name;
     }
 
+    pub fn currentMusic(self: *const Game) [:0]const u8 {
+        return leveldata.LEVELS[self.level_index].music;
+    }
+
     pub fn isLastLevel(self: *const Game) bool {
         return self.level_index + 1 >= leveldata.LEVELS.len;
     }
@@ -123,6 +127,7 @@ pub const Game = struct {
         self.fxs = .{};
         self.parts = particles.Particles.init(0xbada55);
         self.wpn = .{};
+        self.audio.playMusic(def.music); // switch to this level's track
         self.beginLevel();
     }
 
@@ -191,6 +196,7 @@ pub const Game = struct {
             self.fxs = .{};
             self.parts = particles.Particles.init(0xbada55);
             self.wpn = .{};
+            self.audio.playMusic(def.music);
         }
         self.resetRun();
     }
@@ -1274,7 +1280,7 @@ pub const Game = struct {
     pub fn render(self: *Game, f: *movy.Frame) void {
         const t = @as(f32, @floatFromInt(self.time_f)) / 60.0;
 
-        bg.draw(f, self.cam.x, t, self.lvl.theme);
+        bg.draw(f, self.cam.x, self.cam.y, t, self.lvl.theme);
         self.lvl.render(f, &self.cam, t);
         self.foes.draw(f, &self.cam, self.plr.phase, t);
         self.boss.draw(f, &self.cam, self.plr.phase, t);
@@ -1299,10 +1305,13 @@ pub const Game = struct {
             self.pending_flash = 0;
         }
         f.flash *= cfg.FLASH_DECAY;
+        // the CORE sector reads in a magenta optic (cut green a touch); death
+        // grades still override it.
+        const base_tint = if (self.lvl.theme == .core) pal.v3(1.0, 0.74, 1.0) else pal.WHITE;
         f.tint = switch (self.state) {
             .dying => pal.v3(1.0, 0.62, 0.55),
             .game_over => pal.v3(0.80, 0.52, 0.50),
-            else => pal.WHITE,
+            else => base_tint,
         };
 
         // ease the palette toward the current phase's warmth

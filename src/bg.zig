@@ -38,7 +38,11 @@ inline fn fi(x: f32) i32 {
 
 // ============================================================ back pass
 
-pub fn draw(f: *movy.Frame, cam_x: f32, t: f32, theme: level.Theme) void {
+pub fn draw(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32, theme: level.Theme) void {
+    if (theme == .core) {
+        drawCoreBg(f, cam_x, cam_y, t);
+        return;
+    }
     const firewall = theme == .firewall;
 
     // ---- sky gradient (covers whole frame; everything draws over it)
@@ -277,6 +281,74 @@ fn drawFloor(f: *movy.Frame, cam_x: f32, t: f32) void {
         f.px(ix, yrow, pal.PACKET.scale(b * 0.5));
         f.gpx(ix, yrow, pal.PACKET.scale(b * 0.25));
         f.px(ix - 1, yrow, pal.PACKET.scale(b * 0.22));
+    }
+}
+
+// ============================================================ CORE (vertical)
+// The upward sector's background: a magenta reactor shaft. Glow above (the
+// goal), dark below; far data columns + near rails scroll with cam_y so the
+// ascent reads as vertical motion; energy motes rise. Parallaxes in Y, unlike
+// the horizon worlds.
+fn drawCoreBg(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32) void {
+    // vertical gradient — brighter at the top (ascend toward the light)
+    var y: i32 = 0;
+    while (y < f.h) : (y += 1) {
+        const ty = ff(y) / ff(f.h - 1);
+        f.hline(0, y, f.w, pal.CORE_TOP.lerp(pal.CORE_BOT, ty * ty));
+    }
+
+    // far data columns (parallax 0.3) with pulsing nodes scrolling vertically
+    const cpx = cam_x * 0.3;
+    const cpy = cam_y * 0.3;
+    const period: f32 = 44.0;
+    const tn = @floor(t * 3.0) / 3.0;
+    var k = fi(@floor((cpx - period) / period));
+    const k1 = fi(@floor((cpx + ff(f.w) + period) / period));
+    while (k <= k1) : (k += 1) {
+        const seed = @as(u32, @bitCast(k)) +% 555;
+        const sx = fi(ff(k) * period - cpx + ff(@as(i32, @intCast(hash(seed) % 22))));
+        f.vline(sx, 0, f.h, pal.CORE_COLUMN);
+        var ny = @mod(-cpy, 6.0) - 6.0;
+        var idx: u32 = 0;
+        while (ny < ff(f.h)) : (ny += 6.0) {
+            const b = 0.25 + 0.55 * @max(@sin(tn * 1.4 + ff(@intCast(seed % 7)) + ff(@intCast(idx)) * 0.6), 0.0);
+            f.px(sx, fi(ny), pal.CORE_COLUMN_HOT.scale(b * 0.35));
+            f.gpx(sx, fi(ny), pal.CORE_COLUMN_HOT.scale(b * 0.5));
+            idx += 1;
+        }
+    }
+
+    // rising energy motes (move UP over time + cam_y parallax)
+    var i: u32 = 0;
+    while (i < 40) : (i += 1) {
+        const spanv = ff(f.h) + 20.0;
+        const speed = 8.0 + hashf(i * 7 + 1) * 16.0;
+        var my = hashf(i * 3) * spanv - t * speed - cam_y * 0.5;
+        my = @mod(my, spanv) - 10.0;
+        const mx = @mod(hashf(i * 5 + 2) * ff(f.w) - cam_x * 0.4, ff(f.w));
+        const b = 0.3 + 0.6 * hashf(i * 11 + 3);
+        f.gpx(fi(mx), fi(my), pal.CORE_MOTE.scale(b * 0.18));
+    }
+
+    // near vertical rails (parallax 0.7) with a bright pulse rising up each
+    const rp = cam_x * 0.7;
+    const rper: f32 = 72.0;
+    const tp = @floor(t * 10.0) / 10.0;
+    var rk = fi(@floor((rp - rper) / rper));
+    const rk1 = fi(@floor((rp + ff(f.w) + rper) / rper));
+    while (rk <= rk1) : (rk += 1) {
+        const sx = fi(ff(rk) * rper - rp + ff(@as(i32, @intCast(hash(@as(u32, @bitCast(rk)) +% 9) % 44))));
+        f.vline(sx, 0, f.h, pal.CORE_RAIL.scale(0.10));
+        const pp = @mod(-tp * 30.0 - cam_y + ff(@as(i32, @intCast(hash(@as(u32, @bitCast(rk))) % 50))), ff(f.h));
+        f.px(sx, fi(pp), pal.CORE_RAIL.scale(0.8));
+        f.gpx(sx, fi(pp), pal.CORE_RAIL.scale(0.6));
+    }
+
+    // ascension haze glowing at the top of the view
+    var dy: i32 = 0;
+    while (dy < 14) : (dy += 1) {
+        const b = 1.0 - ff(dy) / 14.0;
+        f.ghline(0, dy, f.w, pal.CORE_HAZE.scale(b * 0.16));
     }
 }
 

@@ -3,6 +3,40 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.10.0] — 2026-06-14
+
+**L4 — the upward ascent + per-level music.** Chapter 1 gets its finale and
+the whole game gets its soundtrack wired.
+
+### Added
+- **CORE-04 — the upward ascent.** A tall (130×30) **vertical** level, the
+  no-phase chapter-transition: climb bottom-left → top-right past elevators, a
+  horizontal tram, a laser pair, crumble steps and enemies to a portal at the
+  summit. The camera scrolls up as you climb.
+- **CORE theme — a magenta/pink optic.** A new `bg` variant: a vertical reactor
+  shaft (glow above, dark below, far data-columns + near rails that scroll with
+  `cam_y`, rising energy motes) plus a gentle global magenta grade — distinct
+  from the cyan TRANSIT and gold FIREWALL worlds while keeping friend/foe hues
+  readable. (Magenta is R≈B, so it's stable under the phase swap — which is why
+  it lives on the no-phase sector, exactly as planned.)
+- **Per-level + boss music.** `music1-4` map to TRANSIT / FIREWALL / QUEST /
+  CORE and `musicB` to DUALITY-CORE, as a `music` field on each `LevelDef`;
+  `audio.playMusic` swaps the looping track on level load / restart, and the
+  title starts on L1's track.
+- **Tall-level map support.** `--map` now renders the *full* height of a level
+  (the render window derives from the frame, not a fixed constant), so vertical
+  levels can be screenshot-verified whole.
+
+### Learned
+36. **A "magenta world" is a tint + a themed bg, not a re-paletted tileset.** A
+    mild global green-cut grade plus a dedicated vertical background gave the
+    whole CORE sector its pink identity for almost no code, and kept the cyan
+    player / orange enemies readable (they only shift hue, they don't merge).
+37. **Design a vertical level so the demo bot can still climb it.** An
+    up-and-to-the-right staircase means the existing "run right + jump" bot
+    ascends it, so `--levelshot` follows the climb and the headless dev loop
+    keeps working on a level that scrolls in a new axis.
+
 ## [0.9.0] — 2026-06-14
 
 The **L3 "quest" sidestep** (plan in `IDEAZ3.md`): L3 becomes the centerpiece —

@@ -186,8 +186,9 @@ fn renderMap(
     defer game.deinit();
     if (level_index != 0) try game.devGoto(level_index);
 
-    cfg.view_w = game.lvl.w * cfg.TILE; // see everything
-    const frame = try movy.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
+    cfg.view_w = game.lvl.w * cfg.TILE; // see everything (full width)
+    const fh = @max(cfg.VIEW_H, game.lvl.h * cfg.TILE + cfg.HUD_H); // full height too
+    const frame = try movy.Frame.init(allocator, cfg.view_w, fh);
     defer frame.deinit();
 
     var in = input.Input{};
@@ -195,6 +196,10 @@ fn renderMap(
     while (i < 90) : (i += 1) {
         in.newFrame();
         try game.update(&in);
+        game.cam.x = 0; // pin to top-left so the whole level is in frame
+        game.cam.y = 0;
+        game.cam.shake_x = 0;
+        game.cam.shake_y = 0;
         frame.beginFrame();
         game.render(frame);
         frame.composite();
@@ -234,7 +239,7 @@ const Tty = struct {
     }
 };
 
-const MUSIC_PATH = "assets/music/music.mp3";
+const MUSIC_PATH = "assets/music/music1.mp3";
 
 fn runTerminal(
     allocator: std.mem.Allocator,
@@ -321,7 +326,7 @@ fn runTerminal(
 
     // audio: opens the device + starts looping music (no-op if built with
     // -Daudio=false). --mute starts silent; M toggles at runtime.
-    game.audio.start(MUSIC_PATH);
+    game.audio.start(game.currentMusic());
     if (mute) game.audio.toggleMute();
 
     // dirty-row encoder + non-blocking writer thread (movy engine)

@@ -40,6 +40,15 @@ pub const FG_EDGE = v3(0.07, 0.30, 0.38); // rim light on foreground cables
 pub const FW_BAR = v3(0.040, 0.135, 0.200);
 pub const FW_BAR_HOT = v3(0.16, 0.46, 0.62);
 
+// CORE — the upward ascent sector: a vertical magenta/pink reactor shaft.
+pub const CORE_TOP = v3(0.075, 0.012, 0.090); // brighter glow above (the goal)
+pub const CORE_BOT = v3(0.012, 0.004, 0.022); // dark below
+pub const CORE_COLUMN = v3(0.060, 0.014, 0.085); // far data columns
+pub const CORE_COLUMN_HOT = v3(0.55, 0.16, 0.62); // column node glow
+pub const CORE_RAIL = v3(0.85, 0.30, 0.80); // near vertical rails
+pub const CORE_MOTE = v3(0.90, 0.45, 0.95); // rising energy sparks
+pub const CORE_HAZE = v3(0.45, 0.10, 0.40); // ascension glow band
+
 // ------------------------------------------------------------ world tiles
 pub const TILE_BODY = v3(0.014, 0.105, 0.135);
 pub const TILE_BODY_DARK = v3(0.008, 0.062, 0.082);

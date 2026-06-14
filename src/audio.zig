@@ -122,6 +122,14 @@ pub const Manager = struct {
         self.live = false;
     }
 
+    /// Switch the looping background track (per level / boss). No-op if audio
+    /// is disabled; respects the music on/off toggle so a swap stays muted.
+    pub fn playMusic(self: *Manager, path: [:0]const u8) void {
+        if (!enabled) return;
+        if (!self.live) return;
+        _ = c.smb_audio_music_play(path, if (self.music_on) MUSIC_VOL else 0.0);
+    }
+
     pub fn play(self: *Manager, s: Sound) void {
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;

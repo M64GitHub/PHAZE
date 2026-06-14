@@ -58,7 +58,7 @@ pub const Tile = enum(u8) {
     }
 };
 
-pub const Theme = enum { transit, firewall };
+pub const Theme = enum { transit, firewall, core };
 
 /// A moving platform / tram / elevator, authored per-level in tile units.
 /// It ping-pongs (constant speed) between its start and start+(dx,dy) tiles.
@@ -109,6 +109,7 @@ pub const LevelDef = struct {
     theme: Theme,
     uses_phase: bool,
     movers: []const MoverSpec = &.{},
+    music: [:0]const u8 = "assets/music/music1.mp3", // looping track for this level
 };
 
 /// Quest key/door colours. Extensible; indexed into `keys_held` by ordinal.
@@ -663,8 +664,10 @@ pub const Level = struct {
             @divFloor(@as(i32, @intFromFloat(cam.y)), cfg.TILE) - 1,
             0,
         );
+        // visible rows derived from the frame (normally == PLAY_H; a tall
+        // full-level map frame renders everything)
         const ty1 = @min(
-            ty0 + @divFloor(cfg.PLAY_H, cfg.TILE) + 3,
+            ty0 + @divFloor(f.h, cfg.TILE) + 3,
             self.h,
         );
 
