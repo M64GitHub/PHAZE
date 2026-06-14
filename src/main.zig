@@ -465,67 +465,84 @@ fn runTerminal(
                 }
             },
             .playing => {
-                var wbuf: [12]u8 = undefined;
-                const wlabel: []const u8 = if (game.cur_weapon == .rail)
-                    std.fmt.bufPrint(
-                        &wbuf,
-                        "RAIL x{d}",
-                        .{game.cells},
-                    ) catch "RAIL"
-                else
-                    game.cur_weapon.name();
-                const hud = try std.fmt.bufPrint(
+                // HUD text lane (top terminal row); the glowing widget lane
+                // below it is drawn into the frame by game.renderHud. Columns
+                // are laid out so the labels never overlap down to a 110-wide
+                // terminal: SCORE left, PHASE left-centre, WEAPON centred over
+                // its pips, SHIELD + difficulty anchored to the right.
+                const w_u: usize = @intCast(cfg.view_w);
+
+                // SCORE — left
+                const score_s = std.fmt.bufPrint(
                     &hud_buf,
-                    " SCORE {d:0>6}   {s}   {s}{s}",
-                    .{
-                        game.score,
-                        wlabel,
-                        cfg.active.difficulty.label(),
-                        if (game.god) "   [GOD]" else "",
-                    },
-                );
+                    "SCORE {d:0>6}",
+                    .{game.score},
+                ) catch "SCORE";
                 _ = screen.output_surface.putStrXYTransparent(
-                    hud,
-                    tty.col0 + 18,
+                    score_s,
+                    tty.col0 + 1,
                     tty.row0,
                     TXT_BRIGHT,
                     TXT_BG,
                 );
 
-                // shield indicator: green "SHIELD xN" (stockpile count; bright
-                // when the flare is up), tucked left of the rail-cell pixels.
+                // WEAPON name — centred over the pip row
+                var wbuf: [12]u8 = undefined;
+                const wlabel: []const u8 = if (game.cur_weapon == .rail)
+                    std.fmt.bufPrint(&wbuf, "RAIL x{d}", .{game.cells}) catch "RAIL"
+                else
+                    game.cur_weapon.name();
+                _ = screen.output_surface.putStrXYTransparent(
+                    wlabel,
+                    tty.col0 + (w_u -| wlabel.len) / 2,
+                    tty.row0,
+                    TXT_BRIGHT,
+                    TXT_BG,
+                );
+
+                // DIFFICULTY (+ GOD) — far-right corner, dim
+                var dbuf: [20]u8 = undefined;
+                const dlabel = std.fmt.bufPrint(&dbuf, "{s}{s}", .{
+                    cfg.active.difficulty.label(),
+                    if (game.god) " [GOD]" else "",
+                }) catch cfg.active.difficulty.label();
+                const dx: usize = w_u -| (dlabel.len + 1);
+                _ = screen.output_surface.putStrXYTransparent(
+                    dlabel,
+                    tty.col0 + dx,
+                    tty.row0,
+                    TXT_DIM,
+                    TXT_BG,
+                );
+
+                // SHIELD count — green "SHIELD xN", sitting directly over its
+                // bar (both anchored at W - HUD_SHIELD_RX; see game.renderHud)
                 const sh_total: u8 = game.shields +
                     @as(u8, if (game.shield_timer > 0) 1 else 0);
                 if (sh_total > 0) {
                     var sbuf: [16]u8 = undefined;
-                    const sstr = std.fmt.bufPrint(
-                        &sbuf,
-                        "SHIELD x{d}",
-                        .{sh_total},
-                    ) catch "SHIELD";
-                    const svw: usize = @intCast(cfg.view_w);
-                    const scol = (svw -| 22) -| sstr.len;
+                    const sstr = std.fmt.bufPrint(&sbuf, "SHIELD x{d}", .{sh_total}) catch "SHIELD";
+                    const sx: usize = @intCast(cfg.view_w - cfg.HUD_SHIELD_RX);
                     _ = screen.output_surface.putStrXYTransparent(
                         sstr,
-                        tty.col0 + scol,
+                        tty.col0 + sx,
                         tty.row0,
                         if (game.shield_active) TXT_GREEN else TXT_GREEN_DIM,
                         TXT_BG,
                     );
                 }
 
-                // phase indicator (FIREWALL): stable colored label
+                // PHASE — left-centre, colour-coded (FIREWALL sectors only)
                 if (game.lvl.uses_phase) {
                     const red = game.plr.phase == .red;
-                    const lbl = if (red) " PHASE:RED " else " PHASE:BLUE";
+                    const lbl = if (red) "PHASE:RED" else "PHASE:BLUE";
                     const col = if (red)
                         movy.core.types.Rgb{ .r = 0xff, .g = 0x9a, .b = 0x3a }
                     else
                         movy.core.types.Rgb{ .r = 0x5a, .g = 0xd8, .b = 0xff };
-                    const w: usize = @intCast(cfg.view_w);
                     _ = screen.output_surface.putStrXYTransparent(
                         lbl,
-                        w / 2 - 6,
+                        tty.col0 + 15,
                         tty.row0,
                         col,
                         TXT_BG,

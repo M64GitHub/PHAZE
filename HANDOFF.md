@@ -21,11 +21,18 @@ detail lives in `CHANGELOG.md` (per-version, with **Learned** notes), the
    live in `card.zig` (assemble/hold/fade timing, `MAX_CELL` size) +
    `cfg.LEVEL_DONE_DWELL`. Phase-level cards ride the warmth swap (gold↔cyan on
    flip) by design — pin R==B if that ever needs to be hue-stable.
-2. **HUD glow-up** ← **start here.** The top bar (`game.zig renderHud`) has grown busy: lives,
-   5 weapon pips, key pips, shield bar, rail cells + shard charge, score, phase
-   text. Refine layout/spacing/glow/grouping/readability.
-3. **Screens pass** — title, difficulty select, pause, game-over, and a proper
-   end-of-run **victory** screen — cohesive styling + transitions.
+2. ~~**HUD glow-up**~~ ✅ **DONE (v0.14.0).** `renderHud` is now a two-tier deck
+   (tty text top row / glowing pixel widgets bottom row — they can't collide).
+   Distinct hard-edged weapon hues (`pal.HUD_*`), active pip pulses to white +
+   inactive dimmed/desaturated, neon baseline, `SHIELD` label over its bar
+   (`cfg.HUD_SHIELD_RX`). Rail-cells widget removed. Plus a **reward/info toast
+   feed** (`card.Toast`): transient pixel lines ("+100", "RAIL +1", "SHIELD +1",
+   "KEY!", "CHECKPOINT", …) that flash → white → fade, latest-cancels. Triggered
+   from `game.zig` via `notify()` / `award()`. User verified & loved it.
+3. **Screens pass** ← **start here.** title, difficulty select, pause, game-over,
+   and a proper end-of-run **victory** screen — cohesive styling + transitions.
+   (The tty GAME OVER / SYSTEM CLEAR banners in `main.zig` are still the old
+   plain `tty.center` text — prime candidates for the `card.zig` pixel treatment.)
 4. **Combo / style meter** — chained kills → score multiplier + an on-screen
    readout that brightens as it builds.
 

@@ -103,6 +103,15 @@ pub const ENEMY_GLOW = v3(0.30, 0.12, 0.01);
 pub const BOLT = v3(1.00, 0.45, 0.05);
 pub const BOLT_GLOW = v3(0.45, 0.15, 0.01);
 
+// HUD weapon-slot identity hues — distinct/saturated so the five slots (and
+// their reward toasts) read apart at a glance. Separate from the projectile
+// colours below, which keep their tuned in-world looks.
+pub const HUD_PULSE = v3(0.25, 0.85, 1.00); // cyan
+pub const HUD_DISC = v3(1.00, 0.86, 0.22); // yellow
+pub const HUD_RAIL = v3(0.74, 0.45, 1.00); // violet
+pub const HUD_SEEKER = v3(0.30, 1.00, 0.52); // green
+pub const HUD_ROTO = v3(1.00, 0.34, 0.78); // magenta
+
 // ------------------------------------------------------------ weapons fx
 pub const PULSE = v3(0.55, 1.00, 1.00);
 pub const PULSE_GLOW = v3(0.07, 0.38, 0.45);

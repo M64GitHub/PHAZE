@@ -14,6 +14,10 @@ pub const MAX_VIEW_W: i32 = 160;
 pub const VIEW_H: i32 = 74; // logical pixel rows (37 terminal lines)
 pub const HUD_H: i32 = 4; // top HUD strip, in pixels
 pub const PLAY_H: i32 = VIEW_H - HUD_H; // 70 px = 14 tiles
+// HUD shield zone: x-offset from the right edge for the shield bar and its
+// "SHIELD xN" label. Shared by game.renderHud (the bar) and main's text lane
+// (the label) so the word sits directly over its bar.
+pub const HUD_SHIELD_RX: i32 = 36;
 
 pub const MIN_TERM_COLS: usize = @intCast(MIN_VIEW_W);
 pub const MIN_TERM_ROWS: usize = 38;

@@ -3,6 +3,52 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.14.0] — 2026-06-14
+
+**UI polish, part 2 — HUD glow-up + a reward feed.** The top bar is now a
+designed deck, and points/pickups announce themselves.
+
+### Added
+- **Two-tier HUD deck.** The 4px strip is split clean: the **top terminal row**
+  is the tty text lane (score / phase / weapon / shield / difficulty, grouped
+  into non-overlapping lanes that hold down to a 110-wide terminal), the
+  **bottom row** is a glowing pixel-widget lane (lives · keys · weapon pips ·
+  shield bar) sitting on a neon baseline. Text and widgets can no longer collide.
+- **Distinct weapon slots.** Each pip has its own saturated hue — cyan PULSE /
+  yellow DISC / violet RAIL / green SEEKER / magenta ROTO — drawn as **hard-edged
+  blocks** (no bloom). The **active** slot pulses its colour → white → back; the
+  inactive slots are **dimmed and desaturated** so the current weapon pops. ROTO's
+  block still doubles as its charge meter.
+- **Reward / info toast feed.** A short pixel line ("+100", "RAIL +1",
+  "SHIELD +1", "KEY!", "SEEKER!", "CHECKPOINT", "RAIL EMPTY!") pops up under the
+  HUD on the matching event, **flashes → shifts to white → fades**, in the event's
+  colour. A new event **cancels** the in-flight one (latest-only, never a queue),
+  so it stays responsive under rapid fire. Reuses the sector-card font (+ new
+  `+` / `!` glyphs).
+
+### Changed
+- **Removed the persistent rail-cells widget** — the count lives on the `RAIL xN`
+  weapon label, and gains are announced by the toast feed.
+- The **"SHIELD xN" label now sits directly over its bar** (both anchored to
+  `cfg.HUD_SHIELD_RX`). Per-weapon HUD hues live in `pal.HUD_*`.
+
+### Learned
+41. **In a two-row HUD, put text on the top terminal row and pixel widgets on
+    the bottom — then they can't collide, whatever the columns.** The old layout
+    straddled widgets across pixel-row 1 (shared with the tty text cell) and they
+    fought; dropping every widget to the bottom row freed the top row for text and
+    dissolved every overlap by construction — and made the widget lane fully
+    screenshot-verifiable.
+42. **Tiny HUD glyphs read better as hard-edged pulsing blocks than glowing
+    blobs.** The bloom that makes big sprites sing rounds 4px pips into mush;
+    crisp filled rects + a colour→white pulse on the active one give identity and
+    life without the smear — and distinct per-slot hues beat shape alone for
+    at-a-glance weapon ID.
+43. **A reward feed reads best as one transient line the newest event
+    overwrites.** Latest-cancels (not a queue) stays responsive under rapid kills,
+    and a colour→white→fade arc makes each pop feel like a discrete reward.
+    Reusing the title-card pixel font kept it consistent and PNG-verifiable.
+
 ## [0.13.0] — 2026-06-14
 
 **UI polish, part 1 — sector title cards.** Every sector now announces itself.

@@ -32,6 +32,7 @@ pub const Game = struct {
     boss: boss_mod.Boss = .{},
     audio: audio.Manager = .{},
     card: card_mod.Card = .{},
+    toast: card_mod.Toast = .{},
 
     level_index: usize = 0,
     score: u32 = 0,
@@ -173,6 +174,18 @@ pub const Game = struct {
             .firewall => pal.v3(1.0, 0.80, 0.38),
             .core => pal.CORE_MOTE,
         };
+    }
+
+    /// Pop a reward/info line into the toast feed (cancels any in-flight one).
+    fn notify(self: *Game, text: []const u8, col: pal.V3) void {
+        self.toast.show(text, col);
+    }
+
+    /// Award points AND flash a "+N" bonus toast in `col`.
+    fn award(self: *Game, pts: u32, col: pal.V3) void {
+        self.score += pts;
+        var buf: [12]u8 = undefined;
+        self.notify(std.fmt.bufPrint(&buf, "+{d}", .{pts}) catch "+", col);
     }
 
     /// Full new run from level 0.
@@ -365,6 +378,7 @@ pub const Game = struct {
     pub fn update(self: *Game, in: *input.Input) !void {
         self.time_f += 1;
         self.card.update();
+        self.toast.update();
         if (in.god) self.god = !self.god;
         if (in.restart) try self.restartLevel();
 
@@ -759,7 +773,7 @@ pub const Game = struct {
             const fx_y: f32 = @floatFromInt(pk.y + 1);
             switch (pk.kind) {
                 .cube => {
-                    self.score += cfg.SCORE_CUBE;
+                    self.award(cfg.SCORE_CUBE, pal.CUBE);
                     self.parts.burst(fx_x, fx_y, 6, pal.CUBE, 0.9, .spark);
                     self.fxs.addRing(fx_x, fx_y, pal.RIBBON_GLOW, 0.9, 12);
                     self.lvl.stampEnergy(pk.x, pk.y, 0.35, 1);
@@ -767,16 +781,18 @@ pub const Game = struct {
                 },
                 .cell => {
                     if (self.cells < cfg.RAIL_CELLS_MAX) self.cells += 1;
+                    self.notify("RAIL +1", pal.HUD_RAIL);
                     self.parts.burst(fx_x, fx_y, 12, pal.CELL, 1.3, .spark);
                     self.fxs.addRing(fx_x, fx_y, pal.CELL.scale(0.8), 1.4, 22);
                     self.addFlash(0.12, pal.CELL);
                     self.lvl.pulse(pk.x, pk.y, 0.5);
                     self.audio.playFlat(.cell);
                 },
-                .seeker => self.collectWeapon(.seeker, fx_x, fx_y, pal.SEEKER),
-                .roto => self.collectWeapon(.roto, fx_x, fx_y, pal.ROTO_BEAM),
+                .seeker => self.collectWeapon(.seeker, fx_x, fx_y, pal.HUD_SEEKER),
+                .roto => self.collectWeapon(.roto, fx_x, fx_y, pal.HUD_ROTO),
                 .shield => {
                     if (self.shields < cfg.SHIELD_MAX) self.shields += 1;
+                    self.notify("SHIELD +1", pal.SHIELD);
                     self.parts.burst(fx_x, fx_y, 12, pal.SHIELD, 1.2, .spark);
                     self.fxs.addRing(fx_x, fx_y, pal.SHIELD.scale(0.85), 1.3, 22);
                     self.addFlash(0.12, pal.SHIELD);
@@ -787,6 +803,7 @@ pub const Game = struct {
                     const kc = level.keyColorPal(pk.key_color);
                     self.keys[@intFromEnum(pk.key_color)] = true;
                     self.lvl.keys_held = self.keys; // doors unlock immediately
+                    self.notify("KEY!", kc);
                     self.parts.burst(fx_x, fx_y, 14, kc, 1.3, .spark);
                     self.fxs.addRing(fx_x, fx_y, kc.scale(0.9), 1.5, 26);
                     self.addFlash(0.14, kc);
@@ -815,6 +832,7 @@ pub const Game = struct {
                 self.lvl.pulse(cx, cy, 0.8);
                 self.addFlash(0.15, pal.PLAYER_CORE);
                 self.lvl.stampEnergy(cx, cy, 1.0, 3);
+                self.notify("CHECKPOINT", pal.RIBBON);
                 self.audio.playFlat(.checkpoint);
             }
         }
@@ -867,6 +885,7 @@ pub const Game = struct {
         {
             self.shard_charge -= cfg.SHARDS_PER_CELL;
             self.cells += 1;
+            self.notify("RAIL +1", pal.HUD_RAIL);
             self.parts.burst(
                 @floatFromInt(pcx),
                 @floatFromInt(pcy),
@@ -946,9 +965,10 @@ pub const Game = struct {
     fn fireRail(self: *Game) void {
         if (self.wpn.rail_cd > 0) return;
         if (self.cells == 0) {
-            // out of cells: blink the cell slots so the player learns
+            // out of cells: flash a warning toast (gated so it doesn't spam)
             if (self.rail_denied == 0) {
                 self.rail_denied = 20;
+                self.notify("RAIL EMPTY!", pal.HAZARD);
                 self.audio.play(.hit);
             }
             return;
@@ -1051,12 +1071,12 @@ pub const Game = struct {
     fn killEnemy(self: *Game, e: *enemies.Enemy) void {
         const was_turret = e.kind == .turret;
         e.active = false;
-        self.score += switch (e.kind) {
+        self.award(switch (e.kind) {
             .strider => cfg.SCORE_STRIDER,
             .drone => cfg.SCORE_DRONE,
             .turret => cfg.SCORE_TURRET,
             .mirror => cfg.SCORE_DRONE,
-        };
+        }, pal.ENEMY_CORE);
         self.parts.derezRect(
             e.pxX(),
             e.pxY(),
@@ -1091,6 +1111,8 @@ pub const Game = struct {
         self.unlocked[@intFromEnum(w)] = true;
         self.cur_weapon = w; // auto-equip the new toy
         self.score += 250;
+        var nb: [12]u8 = undefined;
+        self.notify(std.fmt.bufPrint(&nb, "{s}!", .{w.name()}) catch w.name(), col);
         self.parts.burst(fx_x, fx_y, 18, col, 1.6, .spark);
         self.fxs.addRing(fx_x, fx_y, col, 1.8, 28);
         self.fxs.addRing(fx_x, fx_y, pal.WHITE, 1.2, 18);
@@ -1114,7 +1136,7 @@ pub const Game = struct {
     }
 
     fn onBossNodeKilled(self: *Game) void {
-        self.score += 500;
+        self.award(500, pal.BOSS_CORE);
         self.cam.addTrauma(0.4);
         self.fxs.stop(cfg.HITSTOP_KILL);
         self.addFlash(0.4, pal.WHITE);
@@ -1312,6 +1334,7 @@ pub const Game = struct {
         bg.drawFg(f, self.cam.x, t, self.lvl.theme);
         self.renderHud(f);
         self.card.render(f);
+        self.toast.render(f);
 
         // grading
         if (self.pending_flash > 0) {
@@ -1389,107 +1412,109 @@ pub const Game = struct {
         f.grect(mx - 2, my - 2, 5, 5, pal.ROTO_BEAM_GLOW.scale(1.4));
     }
 
+    /// The HUD is a two-tier deck inside a 4px (2 terminal-row) strip: the TOP
+    /// row is the tty text layer (score / weapon / phase / shield — drawn in
+    /// main.zig), the BOTTOM row (px 2-3) is this glowing widget layer. Keeping
+    /// every widget on the bottom row means text and pixels never collide.
     fn renderHud(self: *Game, f: *movy.Frame) void {
-        f.rect(0, 0, cfg.view_w, cfg.HUD_H, pal.v3(0.008, 0.018, 0.038));
-        f.hline(0, cfg.HUD_H - 1, cfg.view_w, pal.GRID_LINE);
+        const W = cfg.view_w;
+        const yw: i32 = cfg.HUD_H - 2; // widget row: pixels 2..3
+        const accent = pal.v3(0.10, 0.42, 0.52); // cyan HUD chrome
 
-        // lives: cyan blocks, left (display capped at 6 slots)
+        // a slow "breathe" clock for the active weapon: solid colour -> white
+        // -> back. Stepped so static widgets stay byte-identical between frames.
+        const tf = @as(f32, @floatFromInt(self.time_f));
+        const pq = @floor(tf / 4.0) * 4.0; // quantise to 4-frame steps
+        const pulse = 0.5 + 0.5 * @sin(pq * 0.09); // 0..1, ~1.2s period
+
+        // panel: dark bar, faint top inset highlight, glowing neon baseline
+        f.rect(0, 0, W, cfg.HUD_H, pal.v3(0.008, 0.018, 0.038));
+        f.hline(0, 0, W, pal.v3(0.020, 0.052, 0.090));
+        f.hline(0, cfg.HUD_H - 1, W, accent.scale(0.40)); // baseline (gaps show it)
+        f.ghline(0, cfg.HUD_H - 1, W, accent.scale(0.55)); // baseline bloom
+
+        // Distinct, saturated per-weapon hues so the slots read apart at a
+        // glance (cyan / yellow / violet / green / magenta). The rail cells
+        // reuse the rail hue. Hard-edged blocks, no per-widget bloom.
+        const pip_col = [_]pal.V3{
+            pal.HUD_PULSE, pal.HUD_DISC, pal.HUD_RAIL, pal.HUD_SEEKER, pal.HUD_ROTO,
+        };
+
+        // ---- lives: crisp cyan blocks, left (display capped at 6) ----
         const live_slots: i32 = @min(@as(i32, cfg.active.difficulty.params().start_lives), 6);
         var i: i32 = 0;
         while (i < live_slots) : (i += 1) {
-            const on = i < self.lives;
-            f.rect(
-                2 + i * 5,
-                1,
-                3,
-                2,
-                if (on) pal.PLAYER_BODY else pal.PLAYER_BODY.scale(0.15),
-            );
-        }
-
-        // shield meter: green bar on the left under the lives — the CURRENT
-        // shield's remaining time (the stockpile count is in the HUD text).
-        if (self.shield_timer > 0) {
-            const sw = @divTrunc(self.shield_timer * 30, cfg.SHIELD_DURATION);
-            if (sw > 0) {
-                const scol = if (self.shield_active) pal.SHIELD else pal.SHIELD.scale(0.6);
-                f.hline(2, cfg.HUD_H - 1, sw, scol);
+            const x = 3 + i * 5;
+            if (i < self.lives) {
+                f.rect(x, yw, 3, 2, pal.PLAYER_BODY);
+                f.px(x + 1, yw, pal.PLAYER_CORE); // hot core
+            } else {
+                f.rect(x, yw, 3, 2, pal.PLAYER_BODY.scale(0.12));
             }
         }
 
-        // quest keys held: small colored key glyphs, just right of the lives
+        // ---- quest keys held: crisp key blocks, right of the lives ----
         {
             var ki: usize = 0;
             while (ki < level.KEY_COLORS) : (ki += 1) {
                 if (!self.keys[ki]) continue;
-                const kx = 36 + @as(i32, @intCast(ki)) * 6;
+                const kx = 5 + live_slots * 5 + @as(i32, @intCast(ki)) * 5;
                 const kc = level.keyColorPal(@enumFromInt(ki));
-                f.px(kx, 1, kc); // bow
-                f.px(kx + 1, 1, kc);
-                f.px(kx, 2, kc);
-                f.px(kx + 1, 2, kc); // shaft + tooth
-                f.px(kx + 2, 2, kc);
-                f.grect(kx, 1, 3, 2, kc.scale(0.3));
+                f.rect(kx, yw, 3, 2, kc);
+                f.px(kx + 1, yw, pal.WHITE.scale(0.8)); // glint
             }
         }
 
-        // weapon pips: center (5 slots; locked = nearly dark)
+        // ---- weapon pips: centred row of 5 hard-edged blocks. The active one
+        //      pulses its colour toward white; locked slots are near-dark. ----
         const n_w = weapons.WeaponKind.COUNT;
-        const pip_x0 = @divTrunc(cfg.view_w, 2) - (@as(i32, n_w) * 6) / 2;
+        const pitch: i32 = 5; // 4px block + 1px gap
+        const pip_x0 = @divTrunc(W, 2) - (@as(i32, n_w) * pitch - 1) / 2;
+        const roto_idx = @intFromEnum(weapons.WeaponKind.roto);
         i = 0;
         while (i < n_w) : (i += 1) {
+            const x = pip_x0 + i * pitch;
             const active = @intFromEnum(self.cur_weapon) == i;
-            const col = switch (@as(weapons.WeaponKind, @enumFromInt(i))) {
-                .pulse => pal.PULSE,
-                .disc => pal.DISC,
-                .rail => pal.CELL,
-                .seeker => pal.SEEKER,
-                .roto => pal.ROTO_BEAM,
-            };
-            const lit = if (!self.unlocked[@intCast(i)])
-                col.scale(0.06)
-            else if (active)
-                col
-            else
-                col.scale(0.18);
-            f.rect(pip_x0 + i * 6, 1, 4, 2, lit);
-            if (active) f.grect(pip_x0 + i * 6, 1, 4, 2, col.scale(0.25));
-        }
-
-        // roto meter: thin bar under the weapon pips when roto is equipped
-        if (self.unlocked[@intFromEnum(weapons.WeaponKind.roto)]) {
-            const full = @divTrunc(@as(i32, n_w) * 6 - 2, 1);
-            const filled = @divTrunc(
-                self.roto_meter * full,
-                cfg.ROTO_METER_MAX,
-            );
-            if (filled > 0) {
-                f.hline(pip_x0, cfg.HUD_H - 1, filled, pal.ROTO_BEAM.scale(0.8));
+            const col = pip_col[@intCast(i)];
+            if (!self.unlocked[@intCast(i)]) {
+                f.rect(x, yw, 4, 2, col.scale(0.08)); // ghost slot
+                continue;
+            }
+            // active = saturated, breathing toward white; inactive = dimmed AND
+            // desaturated, so the current weapon's colour clearly stands apart.
+            const lit = if (active) col.lerp(pal.WHITE, 0.8 * pulse) else desat(col, 0.5).scale(0.42);
+            // ROTO's block doubles as its charge meter: a left-to-right fill.
+            if (i == roto_idx) {
+                const maxm = cfg.active.difficulty.params().roto_meter_max;
+                const fillw = @divTrunc(self.roto_meter * 4, maxm);
+                f.rect(x, yw, 4, 2, col.scale(0.12));
+                if (fillw > 0) f.rect(x, yw, fillw, 2, lit);
+            } else {
+                f.rect(x, yw, 4, 2, lit);
             }
         }
 
-        // rail cells: right (+ shard-charge progress underneath)
-        const cell_x0 = cfg.view_w - 20;
-        const denied_blink = self.rail_denied > 0 and
-            (self.rail_denied / 3) % 2 == 0;
-        i = 0;
-        while (i < cfg.RAIL_CELLS_MAX) : (i += 1) {
-            const on = i < self.cells;
-            const col = if (on)
-                pal.CELL
-            else if (denied_blink)
-                pal.HAZARD.scale(0.55)
-            else
-                pal.CELL.scale(0.15);
-            f.rect(cell_x0 + i * 6, 1, 4, 2, col);
-        }
-        const charge: u32 = @min(self.shard_charge, cfg.SHARDS_PER_CELL);
-        const fill: i32 = @intCast(charge * 16 / cfg.SHARDS_PER_CELL);
-        if (fill > 0) {
-            f.hline(cell_x0, cfg.HUD_H - 1, fill, pal.CELL.scale(0.75));
+        // (the rail-ammo count lives on the weapon label "RAIL xN"; gains are
+        // announced by the toast feed — no persistent cell widget.)
+
+        // ---- shield: green remaining-time bar; left-anchored under its
+        //      "SHIELD xN" label (both at W - HUD_SHIELD_RX), drains rightward. ----
+        if (self.shield_timer > 0) {
+            const sw = @divTrunc(self.shield_timer * 14, cfg.SHIELD_DURATION);
+            if (sw > 0) {
+                const sx = W - cfg.HUD_SHIELD_RX;
+                const scol = if (self.shield_active) pal.SHIELD else pal.SHIELD.scale(0.5);
+                f.rect(sx, yw, sw, 2, scol);
+            }
         }
     }
 };
+
+/// Pull a colour toward neutral grey by `amt` (0 = unchanged, 1 = grey).
+fn desat(c: pal.V3, amt: f32) pal.V3 {
+    const g = (c.r + c.g + c.b) / 3.0;
+    return c.lerp(pal.v3(g, g, g), amt);
+}
 
 pub fn rectsOverlap(
     ax: i32,

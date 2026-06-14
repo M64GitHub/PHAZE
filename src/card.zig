@@ -27,6 +27,8 @@ const MAX_CELL: i32 = 3; // biggest a glyph cell can scale to
 // 5x7 block font. Each row is the low 5 bits, bit 4 = leftmost pixel.
 const SPACE = [7]u8{ 0, 0, 0, 0, 0, 0, 0 };
 const DASH = [7]u8{ 0, 0, 0, 0b11111, 0, 0, 0 };
+const PLUS = [7]u8{ 0, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0 };
+const BANG = [7]u8{ 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0, 0b00100 };
 
 const LETTERS = [26][7]u8{
     .{ 0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001 }, // A
@@ -76,6 +78,8 @@ fn glyph(ch: u8) [7]u8 {
         'a'...'z' => LETTERS[ch - 'a'],
         '0'...'9' => DIGITS[ch - '0'],
         '-' => DASH,
+        '+' => PLUS,
+        '!' => BANG,
         else => SPACE,
     };
 }
@@ -213,6 +217,79 @@ pub const Card = struct {
             const b = (base + hot * 0.5) * alpha;
             f.rect(tx, ty, cell, cell, self.col.scale(b));
             f.grect(tx, ty, cell, cell, glow.scale((0.14 + hot * 0.55) * alpha));
+        }
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Reward / info toast — a short ASCII line ("RAIL +1", "+100", "SHIELD +1")
+// that pops up just under the HUD, flashes a few times, shifts to white, then
+// fades out. A new one cancels any in-flight one, so it always reads the most
+// recent event and never queues up.
+
+const TOAST_Y: i32 = 6; // screen row just below the HUD strip
+const TOAST_CELL: i32 = 1; // small: feedback, not a headline
+const TOAST_WHITE: f32 = 22.0; // frames to shift fully toward white
+const TOAST_FADE: u32 = 30; // begin fading out here
+const TOAST_LIFE: u32 = 46; // total active frames
+
+pub const Toast = struct {
+    active: bool = false,
+    t: u32 = 0,
+    len: usize = 0,
+    buf: [18]u8 = undefined,
+    col: pal.V3 = pal.WHITE,
+
+    /// Show `text` in `col`, replacing whatever was on screen.
+    pub fn show(self: *Toast, text: []const u8, col: pal.V3) void {
+        const n = @min(text.len, self.buf.len);
+        @memcpy(self.buf[0..n], text[0..n]);
+        self.len = n;
+        self.col = col;
+        self.t = 0;
+        self.active = n > 0;
+    }
+
+    pub fn update(self: *Toast) void {
+        if (!self.active) return;
+        self.t += 1;
+        if (self.t >= TOAST_LIFE) self.active = false;
+    }
+
+    pub fn render(self: *const Toast, f: *movy.Frame) void {
+        if (!self.active) return;
+        const cols = @as(i32, @intCast(self.len)) * ADV - 1;
+        const x0 = @divTrunc(cfg.view_w - cols * TOAST_CELL, 2);
+        const tf: f32 = @floatFromInt(self.t);
+
+        const blink = 0.55 + 0.45 * @abs(@sin(tf * 0.4)); // a few quick pulses
+        const whiteness = std.math.clamp(tf / TOAST_WHITE, 0.0, 1.0);
+        var alpha: f32 = 1.0;
+        if (self.t > TOAST_FADE) {
+            alpha = 1.0 - @as(f32, @floatFromInt(self.t - TOAST_FADE)) /
+                @as(f32, @floatFromInt(TOAST_LIFE - TOAST_FADE));
+            if (alpha <= 0.0) return;
+        }
+        const col = self.col.lerp(pal.WHITE, whiteness * 0.85);
+        const b = blink * alpha;
+        const glow = col.scale(0.5);
+
+        var gi: usize = 0;
+        while (gi < self.len) : (gi += 1) {
+            const g = glyph(self.buf[gi]);
+            var r: i32 = 0;
+            while (r < GLYPH_H) : (r += 1) {
+                const bits = g[@intCast(r)];
+                var c: i32 = 0;
+                while (c < GLYPH_W) : (c += 1) {
+                    const shift: u3 = @intCast(GLYPH_W - 1 - c);
+                    if (((bits >> shift) & 1) == 0) continue;
+                    const px = x0 + (@as(i32, @intCast(gi)) * ADV + c) * TOAST_CELL;
+                    const py = TOAST_Y + r * TOAST_CELL;
+                    f.rect(px, py, TOAST_CELL, TOAST_CELL, col.scale(b));
+                    f.gpx(px, py, glow.scale(0.6 * b));
+                }
+            }
         }
     }
 };
