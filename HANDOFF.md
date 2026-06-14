@@ -1,0 +1,116 @@
+# HANDOFF — read me first, then delete me
+
+A bridge for a fresh session (the previous one ran out of context mid-flow).
+Everything below is current as of commit `5cc055f` (2026-06-14). Authoritative
+detail lives in `CHANGELOG.md` (per-version, with **Learned** notes), the
+`IDEAZ*.md` design docs, and the code. This file is the *map*.
+
+> Auto-loaded each session: `CLAUDE.md` + the memory index (`MEMORY.md`).
+> Two memories matter most: **smb-preserve-level-content** (never re-author
+> levels — transpose/insert, keep all content) and **smb-phaze-rename-direction**
+> (the PHAZE rename, not yet applied — see bottom).
+
+---
+
+## ▶ IMMEDIATE NEXT TASK: UI polish (user chose all four; do in this order)
+
+1. **Sector title cards** ← start here. When each level begins, reveal its
+   name (TRANSIT-01 / FIREWALL-02 / QUEST-03 / CORE-04 / DUALITY-CORE) with a
+   Tron flourish — particles assembling like the title logo (`title.zig` has
+   the convergence effect to borrow). Plus a clean "SECTOR CLEARED" on the
+   portal. NOTE: title text drawn via `tty`/`putStrXY` is **invisible in
+   headless PNGs** — the particle/pixel parts screenshot fine, the text needs a
+   real terminal to verify.
+2. **HUD glow-up** — the top bar (`game.zig renderHud`) has grown busy: lives,
+   5 weapon pips, key pips, shield bar, rail cells + shard charge, score, phase
+   text. Refine layout/spacing/glow/grouping/readability.
+3. **Screens pass** — title, difficulty select, pause, game-over, and a proper
+   end-of-run **victory** screen — cohesive styling + transitions.
+4. **Combo / style meter** — chained kills → score multiplier + an on-screen
+   readout that brightens as it builds.
+
+(These come from the "Juice / make it real" set in `NEXT-STEPS-QUESTIONS.md`.)
+
+---
+
+## Where the game is now
+
+**Title:** still "S.M.B. — SUPER MEGA BLASTER" in the tree, but the user
+decided to rename it **PHAZE** (subtitle **RUN · GUN · FLIP**) and open-source
+it as a **movy 0.3.0** showcase — see the PHAZE memory + the recipe at the
+bottom. Not applied yet.
+
+**Progression — 5 levels (Chapter 1).** `leveldata.LEVELS`, indices:
+- 0 **TRANSIT-01** — cyan, no phase, music1. Intro. Now has a **vertical leg**
+  (mid-section transposed up, `=` ladders).
+- 1 **FIREWALL-02** — gold, **phase**, music2. Polarity rooms. Flat (stays as-is).
+- 2 **QUEST-03** — gold, **phase**, music3. The 400-wide quest (keys/doors,
+  collapse bridges, mirrors, lasers). Now has a **vertical leg** too.
+- 3 **CORE-04** — **magenta**, no phase, music4. The dedicated **vertical
+  ascent** sector (tall level, camera scrolls up).
+- 4 **DUALITY-CORE** — gold, phase, musicB. The boss (moved to the finale).
+
+`zig build run -- --start N` jumps to level idx N (0–4). `--levelshot N F out.png`,
+`--map out.png N` (now renders **full height** for tall levels).
+
+**Shipped this session** (see CHANGELOG 0.6.0 → 0.12.0): parallax bg glow-up
+(megastructure/beams/haze/fg-cables/per-theme skylines); moving platforms
+(trams/elevators/**phase-trams**) + conveyor/crumble/**collapse** tiles;
+**keys & colored doors** + **multi-checkpoint**; MIRROR enemy + timed laser;
+the QUEST-03 redesign; the CORE magenta theme + vertical L4; **per-level +
+boss music** (`LevelDef.music`); the two embedded-geometry crash fixes; and the
+**true vertical legs** in L1 & L3 (transpose, content preserved).
+
+## Hard rules / decisions to honor
+
+- **Magenta = NO-PHASE theme, always.** Tinting a phase level pink kills the
+  flip (magenta is invariant under the R↔B warmth swap). Phase levels = gold
+  FIREWALL theme. (We tried pink-L2 and reverted it.)
+- **Never re-author a level.** Preserve ALL existing content; transpose/insert
+  only. The user edits `leveldata.zig` himself — keep tuning as data.
+- **Communicate phase/danger by brightness, not hue** (the swap scrambles hue).
+- **Stepped animation clocks** (`@floor(t*N)/N`) so static rows stay byte-identical
+  (dirty-row output). **Commit code only — leave the user's `assets/music/` alone.**
+
+## Roadmap beyond UI polish (from IDEAZ/IDEAZ2/IDEAZ3)
+
+- **Chapter model:** 3 levels → boss → an upward transition → next chapter.
+  Chapter 2 = three fresh levels + the (recurring, oft-seen, softened) boss +
+  another ascent.
+- **PHAZE rename + open-source** as a movy 0.3.0 showcase (see recipe below).
+- Deeper backlog (`IDEAZ.md`): DEEP / UNDERNET sectors, more enemies
+  (WALKER-HEAVY, SPLITTER, WALL-CRAWLER), weapons (MINE, CHARGE-PULSE),
+  beat-reactive grid, damage vignette, teleport pads, staggered/phased lasers.
+
+## The design docs (what each is)
+
+- `IDEAZ.md` — the original open backlog (built items checked off).
+- `IDEAZ2.md` — the "polishing push" plan (background → trams → L2), all shipped.
+- `IDEAZ3.md` — the L3 "quest" sidestep + the chapter model + key/door system.
+- `NEXT-STEPS-QUESTIONS.md` — the agreed 1–4 roadmap (Juice → CORE → Combat →
+  finish-L2); UI polish is the "Juice" item, now in progress.
+
+## Dev-loop reminders
+
+- `zig build` (ReleaseFast). Screenshot-verify everything; never assume.
+- `--shot`/`--levelshot`/`--map`/`--title-shot` write PNGs you can Read. Wide or
+  tall maps exceed the image reader — downscale with `sips --resampleWidth 1400`.
+- The **demo bot runs right + jumps; it can't climb vertical `=` ladders or beat
+  bosses** — verify those via `--map` (full structure) + a long soak (no crash).
+- Soak (`--shot 2500+`) before committing; watch for crashes/GPA leaks.
+- Audio is unhearable headless — the per-level music mix is the user's ear.
+
+---
+
+## PHAZE rename recipe (apply on a branch when the user is ready)
+
+From memory `smb-phaze-rename-direction` — tested + approved in a deleted
+worktree, lives nowhere in git. In `src/title.zig` logo render unless noted:
+1. Swap S/M/B 5×7 glyph bitmaps → P/H/A/Z/E; `letters = { &P,&H,&A,&Z,&E }`;
+   drop the period-dot logic; `TOTAL_W = LETTER_W*5 + GAP*4`.
+2. Remove the per-cell darker bottom-row `f.hline(... b*0.72)` (faux-3D banding
+   the user disliked).
+3. Brighter base: `0.55→0.80`; shimmer `±0.07→±0.08`; sweep `*0.45→*0.40`; idle
+   glow `0.10→0.16`. Keep the shimmer + sweep motion.
+4. Subtitle (`main.zig`, title state ~row 19): `tty.center` →
+   `"R U N      G U N      F L I P"`.

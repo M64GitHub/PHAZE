@@ -99,10 +99,20 @@ My take on order: build the **keys/doors system + collapsing bridge first**
 magenta naturally follows as the climax. This is a **major workstream** — it
 reprioritizes `NEXT-STEPS-QUESTIONS.md` (Juice → CORE → Combat → Finish L2).
 
-## Open decisions
-1. **Boss slot** — its own phase level right after L3 (recommended, given the
-   boss needs phase) vs re-theming it to cap the upward level?
-2. **Magenta** — L5 only (recommended) vs add a cyan↔magenta grade so L3 can be
-   pink too?
-3. **Now vs roadmap** — pivot to the L3 quest next (start with keys/doors), or
-   finish the **Juice** pass first, then quest?
+## Decisions (resolved 2026-06-14)
+1. **Boss = a recurring CHAPTER-END.** Not a one-off finale: a boss caps **every
+   3rd level**, marks a "chapter end," and is **tuned easier than now** — the
+   morph/split fight is very satisfying and we want players to hit it more
+   often. After each boss, an **upward level** transitions to the next chapter.
+   It stays phase-locked, so it lives in the phase block (its own arena after
+   L3). → near-term order: `L1 · L2 · L3 quest · L4 boss (easier) · L5 upward`.
+2. **Magenta → the upward level** (no phase there; L3 stays cyan↔gold so the
+   flip keeps its spectacle). The cyan↔magenta engine grade is shelved.
+3. **Building the L3 quest now** — keys/doors system + collapsing bridge first,
+   then author L3, then reorder + ease the boss. (The upward/magenta level and
+   the Juice pass follow.)
+
+## Chapter model (the bigger frame)
+The game becomes **chapters of 3 levels**, each: *3 themed levels → a
+(recurring, satisfying, not-too-hard) boss → an upward transition level → next
+chapter*. Chapter 1 = TRANSIT · FIREWALL · QUEST → DUALITY-CORE → CORE-ascent.

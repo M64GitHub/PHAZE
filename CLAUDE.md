@@ -4,14 +4,20 @@ A neon, blocky run'n'gun for the terminal, built on the **movy** engine
 (Zig 0.15.2). Tron aesthetic: cyan = friendly, orange = hostile, deep teal
 world; everything is glowing rectangles. Read `README.md` for the player-
 facing pitch, `CHANGELOG.md` for the full feature history (its **Learned**
-sections are the condensed lessons), and `IDEAZ.md` for the design backlog.
+sections are the condensed lessons), and `IDEAZ.md` / `IDEAZ2.md` / `IDEAZ3.md`
+for the design backlog & plans.
+
+**If `HANDOFF.md` exists, read it first** — it's the current cross-session
+state + the immediate next task. (Game is now 5 levels: TRANSIT · FIREWALL ·
+QUEST · CORE-ascent · DUALITY-CORE boss. A rename to **PHAZE** is pending — see
+the `smb-phaze-rename-direction` memory. **Rule: magenta = no-phase theme.**)
 
 ## Build / run
 
 ```sh
 zig build                 # ReleaseFast by default
 zig build run             # play (needs a >=110x38 terminal)
-zig build run -- --start 2  # jump straight into a sector (0=transit 1=firewall 2=boss)
+zig build run -- --start 4  # jump to a sector (0=transit 1=firewall 2=quest 3=core 4=boss)
 zig build run -- -d hard    # difficulty: easy|normal|hard (also pickable on title)
 zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
 ```
