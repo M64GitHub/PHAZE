@@ -298,6 +298,23 @@ pub const Weapons = struct {
         }
     }
 
+    /// A short neon glow-trail behind a projectile, extrapolated backward along
+    /// its velocity (no per-shot history needed). Cheap: ~4 glow pixels.
+    fn drawTrail(f: *movy.Frame, sx: i32, sy: i32, vx: i32, vy: i32, col: pal.V3) void {
+        const fvx: f32 = @floatFromInt(vx);
+        const fvy: f32 = @floatFromInt(vy);
+        const m = @max(@sqrt(fvx * fvx + fvy * fvy), 1.0);
+        const ux = fvx / m;
+        const uy = fvy / m;
+        var k: i32 = 1;
+        while (k <= 4) : (k += 1) {
+            const fk: f32 = @floatFromInt(k);
+            const bx = sx - @as(i32, @intFromFloat(ux * fk * 1.7));
+            const by = sy - @as(i32, @intFromFloat(uy * fk * 1.7));
+            f.gpx(bx, by, col.scale(0.55 / fk));
+        }
+    }
+
     pub fn draw(
         self: *Weapons,
         f: *movy.Frame,
@@ -310,12 +327,14 @@ pub const Weapons = struct {
             const sy = cam.sy(p.pxY());
             switch (p.kind) {
                 .pulse => {
+                    drawTrail(f, sx, sy, p.vx, p.vy, pal.PULSE_GLOW.scale(1.5));
                     const dir: i32 = if (p.vx > 0) 1 else -1;
                     f.px(sx, sy, pal.WHITE);
                     f.px(sx - dir, sy, pal.PULSE.scale(0.85));
                     f.gpx(sx, sy, pal.PULSE_GLOW.scale(1.3));
                 },
                 .disc => {
+                    drawTrail(f, sx, sy, p.vx, p.vy, pal.DISC_GLOW.scale(1.2));
                     const spin = @mod(p.life / 3, 2);
                     if (spin == 0) {
                         // diamond
@@ -334,6 +353,7 @@ pub const Weapons = struct {
                     f.grect(sx - 1, sy - 1, 3, 3, pal.DISC_GLOW.scale(0.55));
                 },
                 .seeker => {
+                    drawTrail(f, sx, sy, p.vx, p.vy, pal.SEEKER_GLOW.scale(1.4));
                     f.px(sx, sy, pal.WHITE);
                     f.px(sx - 1, sy, pal.SEEKER.scale(0.7));
                     f.px(sx, sy - 1, pal.SEEKER.scale(0.5));
@@ -349,6 +369,7 @@ pub const Weapons = struct {
                         f.gpx(sx, sy, pal.PULSE_GLOW.scale(0.25));
                     } else {
                         // opposite phase (or neutral): dangerous, bright
+                        drawTrail(f, sx, sy, p.vx, p.vy, pal.BOLT_GLOW.scale(1.1));
                         f.rect(sx, sy, 2, 2, pal.BOLT);
                         f.px(sx, sy, pal.ENEMY_CORE);
                         f.grect(sx - 1, sy - 1, 4, 4, pal.BOLT_GLOW.scale(0.4));

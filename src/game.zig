@@ -88,6 +88,7 @@ pub const Game = struct {
     // red screen-edge "you got hit" pulse; dir = side the hit came from (-1 L / +1 R)
     damage_vig: f32 = 0,
     damage_vig_dir: i32 = 0,
+    chroma: f32 = 0, // brief R/B channel split on big hits / phase flips
 
     pub fn init(allocator: std.mem.Allocator) !*Game {
         const self = try allocator.create(Game);
@@ -460,6 +461,11 @@ pub const Game = struct {
 
     pub fn update(self: *Game, in: *input.Input) !void {
         self.time_f += 1;
+        // optional beat throb (--beat): a cheap tempo pulse for the Living Grid.
+        if (cfg.active.beat) {
+            if (self.time_f % 28 == 0) cfg.beat_pulse = 1.0; // ~128 bpm @ 60fps
+            cfg.beat_pulse *= 0.86;
+        } else cfg.beat_pulse = 0;
         self.card.update();
         self.toast.update();
         if (in.god) self.god = !self.god;
@@ -512,6 +518,7 @@ pub const Game = struct {
             self.addFlash(0.30, pal.WHITE);
             self.cam.addTrauma(0.10);
             self.lvl.pulse(pcx, pcy, 0.5);
+            self.chroma = 0.6; // phase flip: a synthwave channel-split crunch
             self.audio.play(.flip);
         }
         self.lvl.active_phase = self.plr.phase;
@@ -1210,7 +1217,10 @@ pub const Game = struct {
         self.lvl.stampEnergy(e.centerX(), e.centerY(), 0.8, 2);
         self.cam.addTrauma(0.18);
         self.fxs.stop(cfg.HITSTOP_KILL);
-        self.addFlash(0.07, pal.ENEMY_CORE);
+        // juicy death: a white-hot pop + a second shockwave + spinning shrapnel
+        self.addFlash(0.13, pal.WHITE);
+        self.fxs.addRing(@floatFromInt(e.centerX()), @floatFromInt(e.centerY()), pal.WHITE, 2.6, 14);
+        self.parts.ringBurst(@floatFromInt(e.centerX()), @floatFromInt(e.centerY()), 9, pal.ENEMY_BODY, 2.5, 1.5);
         self.audio.play(if (was_turret) .explosion_big else .explosion);
         // SPLITTER: a full one breaks into two minis on death (minis, state == 1,
         // never re-split). TODO: let fast shard-collection cancel the split.
@@ -1330,6 +1340,7 @@ pub const Game = struct {
         const cy = self.plr.centerY();
         self.damage_vig = 1.0;
         self.damage_vig_dir = if (src_x < cx) @as(i32, -1) else 1;
+        self.chroma = 0.7;
         self.addFlash(0.16, pal.v3(1.0, 0.26, 0.22));
         self.cam.addTrauma(0.40);
         self.fxs.stop(cfg.HITSTOP_HURT);
@@ -1371,6 +1382,7 @@ pub const Game = struct {
         self.lvl.pulse(self.plr.centerX(), self.plr.centerY(), 1.1);
         self.addFlash(0.5, pal.v3(1.0, 0.5, 0.35));
         self.cam.addTrauma(0.8);
+        self.chroma = 0.85;
         self.fxs.stop(cfg.HITSTOP_DEATH);
         self.audio.play(.death);
         // kill any out discs
@@ -1551,6 +1563,39 @@ pub const Game = struct {
         };
         // the R<->B warmth swap is the FIREWALL (gold) phase flip
         f.warmth = if (self.lvl.theme == .firewall) self.phase_warm else 0;
+        self.applyChroma(f);
+    }
+
+    /// Chromatic aberration: shift the solid layer's R channel one way and B the
+    /// other (G stays) for a few frames after a big hit / phase flip. Done here
+    /// (before composite()) on the public solid buffer; a per-row scratch keeps
+    /// it allocation-free and cheap (one pass while the effect decays).
+    fn applyChroma(self: *Game, f: *movy.Frame) void {
+        if (self.chroma <= 0.06 or f.w > cfg.MAX_VIEW_W) {
+            self.chroma = 0; // (wide --map frames never trigger chroma anyway)
+            return;
+        }
+        const off: i32 = 1 + @as(i32, @intFromFloat(self.chroma * 1.5)); // 1..2 px
+        const w = f.w;
+        var rowr: [cfg.MAX_VIEW_W]f32 = undefined;
+        var rowb: [cfg.MAX_VIEW_W]f32 = undefined;
+        var y: i32 = 0;
+        while (y < f.h) : (y += 1) {
+            var x: i32 = 0;
+            while (x < w) : (x += 1) {
+                const c = f.solid[f.idx(x, y)];
+                rowr[@intCast(x)] = c.r;
+                rowb[@intCast(x)] = c.b;
+            }
+            x = 0;
+            while (x < w) : (x += 1) {
+                const rx: usize = @intCast(std.math.clamp(x + off, 0, w - 1));
+                const bx: usize = @intCast(std.math.clamp(x - off, 0, w - 1));
+                f.solid[f.idx(x, y)].r = rowr[rx];
+                f.solid[f.idx(x, y)].b = rowb[bx];
+            }
+        }
+        self.chroma *= 0.80;
     }
 
     fn drawRotoBeam(self: *Game, f: *movy.Frame) void {

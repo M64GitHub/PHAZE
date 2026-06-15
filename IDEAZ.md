@@ -126,6 +126,9 @@ flash + tint).
 ---
 
 ## Juice / polish (engine already supports most)
+- **Phase-flip afterimage** ★ — ghost echoes trailing the player, but ONLY while
+  phase-flipped (red / "yellow"), so it reads as a *reward for flipping* rather
+  than constant motion noise. (m64's idea; deferred from the 0.27 eye-candy batch.)
 - **Variable jump height** — now that kitty gives real key-release, cut
   ascent on early release (true Mario feel). ~5 lines in `player.zig`,
   kitty-only path. (Deferred so as not to change legacy-input feel.)

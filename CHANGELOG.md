@@ -3,6 +3,32 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.27.0] — 2026-06-15
+
+**Eye-candy batch.** More of the invisible-layer juice that makes it "just feel fun."
+
+### Added
+- **Projectile glow-trails** — pulse / disc / seeker / enemy-bolt each leave a short
+  neon streak (extrapolated from velocity; ~4 glow px, no per-shot history).
+- **Juicier enemy deaths** — a white-hot flash + a second white shockwave ring +
+  **spinning shrapnel** (reuses the pickup `ringBurst`) on every kill.
+- **Chromatic split** (`game.applyChroma`) — a brief R/B channel offset on big hits
+  & phase flips, decaying over ~12 frames.
+- **Beat-reactive grid** (`--beat`, opt-in, off by default) — a cheap **tempo throb**
+  (~128 bpm) pulses the Living Grid (UNDERNET lattice + transit/firewall floor).
+  NOTE: tempo-synced, *not* amplitude-analyzed — true audio-reactivity needs a
+  miniaudio output tap (a follow-up).
+
+### Learned
+56. **You can add a post-fx the engine lacks without forking it.** movy v0.3.0 has
+    no chroma field and is a *fetched, read-only* package — but its `solid` layer is
+    a `pub []V3`, so the game shifts R/B channels itself, in a per-row scratch,
+    right before `composite()` runs. Check for buffer access before forking a dep.
+    (Wide `--map` frames exceed the row-scratch width, but chroma is 0 there — still
+    guarded explicitly.)
+
+(Deferred: a **phase-flip-only afterimage trail** — m64's idea, logged in IDEAZ.)
+
 ## [0.26.0] — 2026-06-15
 
 **Pickup spin.** Leaning into the ROTO-pickup love — every special pickup now

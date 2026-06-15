@@ -256,12 +256,17 @@ pub const GameConfig = struct {
     kitty: KittyArg = .auto,
     mute: bool = false,
     start_level: usize = 0,
+    beat: bool = false, // --beat: tempo-throb the Living Grid
 };
 
 /// The live configuration for this run. Set once in main() before the game
 /// starts; read globally (like `player_classic`) so deep modules don't need
 /// it threaded through every call.
 pub var active: GameConfig = .{};
+
+/// Current beat-throb level (0..1), set each frame by game.update when `--beat`
+/// is on; read by bg.zig to pulse the grid. Global so deep draw code can sip it.
+pub var beat_pulse: f32 = 0;
 
 /// Round `base * mul` to an integer >= 1. Used to scale enemy/boss HP by
 /// difficulty (callers @intCast down to i8 where needed).
