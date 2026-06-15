@@ -1,5 +1,8 @@
 # HANDOFF — read me first (PHAZE)
 
+> ## ⚡🌀 PHAZE on. 🌀⚡
+> *— m64 & Claude's motto. RUN · GUN · FLIP. Bring the energy.*
+
 A bridge for a fresh session that starts with **zero prior context**. Current as
 of commit **`7b79cf6`** (2026-06-15). Authoritative detail lives in `CLAUDE.md`
 (auto-loaded project notes), `CHANGELOG.md` (per-version, with **Learned**
