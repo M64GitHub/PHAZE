@@ -261,7 +261,13 @@ PHAZE ships with its own neon **WYSIWYG level editor**, `phaze-edit` — built o
 the same engine, so the map you draw is rendered by the *actual game renderer*:
 what you place is exactly what you play.
 
-![editor](shots/editor.png)
+<img width="1311" height="614" alt="Screenshot 2026-06-15 at 22 36 55" src="https://github.com/user-attachments/assets/d5e40c42-e04f-4804-b0d8-2fe5dc96fa2a" />  
+
+
+
+<img width="1363" height="618" alt="Screenshot 2026-06-15 at 22 36 33" src="https://github.com/user-attachments/assets/ee52c9cf-bae4-4a2e-aad2-c09263bf3dfc" />  
+
+
 
 ```sh
 zig build edit                      # open the editor on ./custom-levels
