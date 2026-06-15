@@ -59,6 +59,8 @@ zig-out/bin/phaze --gate-shot out.png        # resize gate
 zig-out/bin/phaze --bench 600                # timing only (HEADLESS FPS LIES — see below)
 zig-out/bin/phaze --gen-sfx                  # regenerate assets/sounds/*.wav
 zig-out/bin/phaze --audio-test               # init audio, play a few, exit
+zig-out/bin/phaze --export-levels DIR        # dump built-in LEVELS -> editable level-N.txt pack
+zig-out/bin/phaze --levels DIR               # play a custom pack (level-N.txt)
 python3 tools/reach.py LEVEL_5 [--map]       # is a level beatable? (no rebuild needed)
 python3 tools/reach.py --all                 # check every level
 ```

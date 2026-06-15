@@ -81,7 +81,28 @@ pub fn main() !void {
         .gen_sfx => |g| try sfxgen.generateAll(allocator, g.dir),
         .audio_test => try runAudioTest(),
         .bench => |b| try runHeadless(allocator, b.frames, null, true, null, false, 0),
+        .export_levels => |e| try exportLevels(allocator, e.dir),
     }
+}
+
+/// `--export-levels <dir>`: dump the built-in LEVELS to the editor's pack
+/// format (level-1.txt ...). Edit them in phaze-edit, then play with
+/// `phaze --levels <dir>` — or hand a level back for re-integration.
+fn exportLevels(allocator: std.mem.Allocator, dir: []const u8) !void {
+    for (leveldata.LEVELS, 0..) |def, i| {
+        const path = try std.fmt.allocPrint(allocator, "{s}/level-{d}.txt", .{ dir, i + 1 });
+        defer allocator.free(path);
+        try levelfile.saveFile(allocator, path, .{
+            .name = def.name,
+            .theme = def.theme,
+            .uses_phase = def.uses_phase,
+            .music = def.music,
+            .rows = def.data,
+            .movers = def.movers,
+        });
+        std.debug.print("  exported {s}  ->  {s}\n", .{ def.name, path });
+    }
+    std.debug.print("done: {d} levels -> {s}/  (edit, then `phaze --levels {s}`)\n", .{ leveldata.LEVELS.len, dir, dir });
 }
 
 fn runGateShot(allocator: std.mem.Allocator, path: [:0]const u8) !void {

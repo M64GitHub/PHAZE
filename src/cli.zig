@@ -16,6 +16,7 @@ pub const Command = union(enum) {
     gate_shot: GateShot,
     gen_sfx: GenSfx,
     bench: Bench,
+    export_levels: ExportLevels,
 
     pub const Shot = struct { frames: u32, path: [:0]const u8, spawn_x: ?i32 };
     pub const TitleShot = struct { frames: u32, path: [:0]const u8 };
@@ -24,6 +25,7 @@ pub const Command = union(enum) {
     pub const GateShot = struct { path: [:0]const u8 };
     pub const GenSfx = struct { dir: [:0]const u8 };
     pub const Bench = struct { frames: u32 };
+    pub const ExportLevels = struct { dir: [:0]const u8 };
 };
 
 pub const Result = struct {
@@ -34,7 +36,7 @@ pub const Result = struct {
 pub const USAGE =
     \\PHAZE — RUN · GUN · FLIP
     \\
-    \\Usage: smb [options]                 play (needs a >= 110x38 terminal)
+    \\Usage: phaze [options]               play (needs a >= 110x38 terminal)
     \\
     \\Options (apply to play and headless modes):
     \\  --difficulty <easy|normal|hard>    set difficulty (default: normal)
@@ -52,6 +54,7 @@ pub const USAGE =
     \\  --title-shot <frames> <out.png>    title screen at frame N -> PNG
     \\  --levelshot <idx> <frames> <out>   demo-bot on a sector -> PNG
     \\  --map <out.png> [levelIndex]       whole level in one wide PNG
+    \\  --export-levels <dir>              dump the built-in levels -> editable pack
     \\  --gate-shot <out.png>              resize-gate animation -> PNG
     \\  --gen-sfx [dir]                    regenerate assets/sounds/*.wav
     \\  --audio-test                       init audio, play SFX, exit
@@ -107,35 +110,39 @@ fn parseCommand(args: [][:0]u8) Error!Command {
     if (eql(a, "-h") or eql(a, "--help")) return .help;
 
     if (eql(a, "--shot")) {
-        if (args.len < 4) return usageErr("smb --shot <frames> <out.png> [x]");
+        if (args.len < 4) return usageErr("phaze --shot <frames> <out.png> [x]");
         const frames = parseInt(u32, args[2]) orelse
-            return usageErr("smb --shot <frames> <out.png> [x]");
+            return usageErr("phaze --shot <frames> <out.png> [x]");
         // optional spawn x; tolerate a trailing flag (e.g. --classic) here
         const spawn_x: ?i32 = if (args.len >= 5) parseInt(i32, args[4]) else null;
         return .{ .shot = .{ .frames = frames, .path = args[3], .spawn_x = spawn_x } };
     }
     if (eql(a, "--title-shot")) {
-        if (args.len < 4) return usageErr("smb --title-shot <frames> <out.png>");
+        if (args.len < 4) return usageErr("phaze --title-shot <frames> <out.png>");
         const frames = parseInt(u32, args[2]) orelse
-            return usageErr("smb --title-shot <frames> <out.png>");
+            return usageErr("phaze --title-shot <frames> <out.png>");
         return .{ .title_shot = .{ .frames = frames, .path = args[3] } };
     }
     if (eql(a, "--levelshot")) {
-        if (args.len < 5) return usageErr("smb --levelshot <idx> <frames> <out.png>");
+        if (args.len < 5) return usageErr("phaze --levelshot <idx> <frames> <out.png>");
         const idx = parseInt(usize, args[2]) orelse
-            return usageErr("smb --levelshot <idx> <frames> <out.png>");
+            return usageErr("phaze --levelshot <idx> <frames> <out.png>");
         const frames = parseInt(u32, args[3]) orelse
-            return usageErr("smb --levelshot <idx> <frames> <out.png>");
+            return usageErr("phaze --levelshot <idx> <frames> <out.png>");
         return .{ .level_shot = .{ .idx = idx, .frames = frames, .path = args[4] } };
     }
     if (eql(a, "--map")) {
-        if (args.len < 3) return usageErr("smb --map <out.png> [levelIndex]");
+        if (args.len < 3) return usageErr("phaze --map <out.png> [levelIndex]");
         const idx: usize = if (args.len >= 4) (parseInt(usize, args[3]) orelse 0) else 0;
         return .{ .map = .{ .path = args[2], .idx = idx } };
     }
     if (eql(a, "--gate-shot")) {
-        if (args.len < 3) return usageErr("smb --gate-shot <out.png>");
+        if (args.len < 3) return usageErr("phaze --gate-shot <out.png>");
         return .{ .gate_shot = .{ .path = args[2] } };
+    }
+    if (eql(a, "--export-levels")) {
+        if (args.len < 3) return usageErr("phaze --export-levels <dir>");
+        return .{ .export_levels = .{ .dir = args[2] } };
     }
     if (eql(a, "--gen-sfx")) {
         const dir: [:0]const u8 = if (args.len >= 3) args[2] else "assets/sounds";
