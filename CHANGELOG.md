@@ -3,6 +3,57 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.30.0] — 2026-06-15
+
+**The level editor comes home — `phaze-edit` adopted into the game tree, the
+edit → play loop closed.** A standalone WYSIWYG editor built on a separate
+branch is now a second executable in this repo, caught up to the current
+content, and wired both ways: the game plays custom packs and the editor
+launches the game on the level you're editing.
+
+### Added
+- **`phaze-edit`** — the WYSIWYG level editor, brought in checkout-not-merge
+  (its three sources + EDITOR.md are all new files; build.zig gains one additive
+  block, no audio). It reuses `level.Level.init`/`render`, so the map you edit
+  IS the game renderer. `zig build edit -- <args>` / `zig-out/bin/phaze-edit`.
+- **`phaze --levels <dir>`** — play a custom pack (a directory of `level-N.txt`
+  in the editor's on-disk format) instead of the baked-in LEVELS, no rebuild.
+  Parsed via `levelfile.loadPack` into a run-lifetime arena; composes with
+  `--start <N>`.
+- **In-editor playtest (`T`)** — saves, hands the terminal to a spawned
+  `phaze --levels <thisPack> --start <thisLevel>`, and returns on exit. The
+  edit → play → edit loop, closed.
+
+### Changed
+- **Editor caught up to current content** — palette / legend / colours now cover
+  the ROTO gate (`Y` node / `G` gate), the three newer enemies (`w` crawler /
+  `W` heavy / `z` splitter), and the `undernet` theme (green grade in-editor +
+  metadata cycle + parser + `music5`). It had forked at `a5d9b80`, before all of
+  these landed.
+- **`leveldata.active`** — game progression (names, music, count, last-level,
+  load) now reads this pointer, not `LEVELS`, so a custom pack is a drop-in set.
+  `game.loadLevel` clamps the index against the active set's length.
+
+### Learned
+59. **A clean fork adopts by checkout, not merge — and the scary part (API
+    drift) often isn't.** Three brand-new files + one additive build.zig block
+    meant zero auto-merge into the evolved game source; the editor just
+    recompiled against today's `level.zig`. The only breakage was two
+    non-exhaustive `switch`es (a new enum variant the compiler points straight
+    at) — the load/render *signatures* the editor actually calls hadn't moved at
+    all. Check the call sites before bracing for a rewrite.
+60. **Runtime data needs an arena with a run-long lifetime + an indirection the
+    consumers already flow through.** Custom levels parse into owned memory that
+    must outlive the whole game loop: one `ArenaAllocator` freed at exit beats
+    per-object frees (and dodges GPA leak reports). And swapping
+    `leveldata.LEVELS` → a `pub var active` slice made the cutover ~7 one-line
+    edits, not a thread-it-through-every-call refactor.
+61. **A TUI that shells out to another TUI must fully release the terminal
+    first.** Leave the alternate screen + raw mode (let the child own the tty),
+    spawn with inherited stdio and wait, then re-acquire in the SAME order the
+    editor starts in, drain buffered input, and force a full repaint — terminal
+    modes are global process state, so the handoff has to be symmetric.
+
 ## [0.29.0] — 2026-06-15
 
 **UNDERNET-05 soft-lock fix + reach.py round-trip hardening.** A playtest caught

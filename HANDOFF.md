@@ -4,7 +4,8 @@
 > *— m64 & Claude's motto. RUN · GUN · FLIP. Bring the energy.*
 
 A bridge for a fresh session that starts with **zero prior context**. Current as
-of the **soundtrack** + **UNDERNET-05 soft-lock fix** (2026-06-15, tip **`9f97acd`**).
+of the **level editor adoption** — phaze-edit in-tree, custom-pack play, and the
+closed edit→play loop (2026-06-15, branch **`editor-into-game`**).
 Authoritative detail lives in `CLAUDE.md`
 (auto-loaded project notes), `CHANGELOG.md` (per-version, with **Learned**
 sections — the condensed lessons), `README.md` (player pitch), and
@@ -19,12 +20,41 @@ sections — the condensed lessons), `README.md` (player pitch), and
 
 ---
 
-> ## 🚀 NEXT SESSION — a HUGE task is incoming
-> m64 has a **big task** queued and wants to kick it off **fresh in a new session**
-> — he'll lay out the details there, so start by listening for it. Everything below
-> is buttoned up: code is clean, verified, and committed (tip `9f97acd`); the
-> soundtrack is wired and the L5 soft-lock is fixed. Nothing is mid-surgery.
-> Bring max energy. ⚡🌀
+> ## ✅ DONE — the MEGA TASK: level editor adopted into the game
+> The **phaze-edit** WYSIWYG editor is now in-tree, caught up to current content,
+> and the **edit → play loop is closed**: `phaze --levels <dir>` plays a custom
+> pack and the editor's **`T`** key playtests the level you're on. On branch
+> **`editor-into-game`** — 5 verified commits (`e4124df` → tip). Full detail in
+> **EDITOR.md** + CHANGELOG **`0.30.0`**.
+>
+> **Two things for you:** (1) the one bit headless can't check — **press `T` in a
+> real terminal** to feel the editor→game→editor handoff; (2) it's on its branch,
+> ready for your review / **merge to `main`** when you're happy. Bring max energy. ⚡🌀
+
+## 🛠️ The level editor — how it's wired (this session's work)
+
+`phaze-edit` was built on the separate **`level-editor`** branch and **adopted**
+here checkout-not-merge (3 new sources + EDITOR.md; one additive `build.zig`
+block — the game source was never auto-merged). What landed, in 5 commits:
+
+1. **Adopt** (`e4124df`) — editor compiles in-tree + `--selftest` PASS; fixed the
+   only API drift since its `a5d9b80` fork (two non-exhaustive switches).
+2. **Catch up** (`b3b065e`) — palette/legend/colours now cover the ROTO gate
+   (`Y`/`G`), the 3 newer enemies (`w`/`W`/`z`), and the `undernet` theme.
+3. **`--levels <dir>`** (`ae3f4dd`) — the game plays a runtime pack of
+   `level-N.txt` (`levelfile.loadPack` → arena → `leveldata.active`).
+4. **Playtest `T`** (`3582b32`) — the editor saves + spawns the game on the
+   current level + returns.
+5. **Docs** — EDITOR.md, CHANGELOG `0.30.0`, this file, CLAUDE.md.
+
+- **Verified headless:** both binaries build; editor selftest + render; custom
+  packs load & play in-game (theme/ROTO/enemies/music correct); OOB clamp; soak
+  clean; baked game + `reach.py --all` unchanged. **Not headless-checkable:** the
+  live `T` handoff (needs a tty) — your call to feel.
+- `custom-levels/` ships two sample packs: `level-1.txt` (TRANSIT-01) and
+  `level-2.txt` (SHOWCASE — an undernet demo of `Y/G/w/W/z`).
+- A throwaway **`level-editor` branch + the `../phaze-edit` worktree** can be
+  retired once this merges.
 
 ## ⚙️ Practical state — READ THIS FIRST
 

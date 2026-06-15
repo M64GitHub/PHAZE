@@ -229,6 +229,22 @@ The `F1` overlay shows it live: `upd` (simulation), `gfx`
 duration — emulator-controlled), `dr` (terminal frames dropped), `rows`
 (rows emitted last frame).
 
+## Make your own levels
+
+PHAZE ships with **`phaze-edit`**, a neon WYSIWYG level editor built on the same
+engine — the map you draw is rendered by the *actual game renderer*, so what you
+place is exactly what you play.
+
+```sh
+zig build edit                      # open the editor on ./custom-levels
+zig-out/bin/phaze --levels mypack   # play a folder of level-N.txt files
+```
+
+Paint tiles, hazards, phase/ROTO gates, pickups, enemies, teleport pads and
+moving platforms from a palette; set each level's theme / polarity / music; then
+press **`T`** to playtest right there — it launches the game on the level you're
+editing and drops you back when you're done. Full guide: **EDITOR.md**.
+
 ## Roadmap
 
 - more transits, a boss made of destructible blocks

@@ -20,6 +20,9 @@ zig build run             # play (needs a >=110x38 terminal)
 zig build run -- --start 5  # jump to a sector (0=transit 1=firewall 2=quest 3=core 4=undernet 5=boss)
 zig build run -- -d hard    # difficulty: easy|normal|hard (also pickable on title)
 zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
+zig build edit            # build + run the WYSIWYG level editor (phaze-edit; see EDITOR.md)
+zig build run -- --levels custom-levels       # play a custom level pack (level-N.txt)
+zig build run -- --levels custom-levels --start 1  # ...starting at a sector
 ```
 
 The movy engine is now a **pinned fetched package**: `build.zig.zon` references
@@ -88,7 +91,9 @@ shot first; the camera centers it (clamped at level edges).
 - **rendering = `movy.Frame`** (the engine now owns it): solid + persistent glow buffers, composite (vignette/scanline/**warmth**/flash/tint), `savePng`. Set `f.warmth = phase_warm` for the polarity swap. (`gfx.zig` was removed — it lived here until it was upstreamed into movy.)
 - `pal.zig` — the palette; all colors live here. The `V3` float-color type + `v3()` are re-exported from `movy.color` (`pal.toRgb`/`fromRgb` are thin wrappers).
 - `level.zig` — tiles, Living Grid energy, phased gates, pickups, render; `LevelDef`
-- `leveldata.zig` — ASCII levels + `LEVELS` array (generate edits with a python script for exact widths)
+- `leveldata.zig` — ASCII levels + baked `LEVELS`; `pub var active` is the level set the game actually plays (repointed by `--levels`)
+- `levelfile.zig` — the `level-N.txt` pack format (parse/serialize) + `loadPack` for `--levels` and the editor; single source of truth for the on-disk format
+- `editor.zig` + `editor_main.zig` — the **phaze-edit** WYSIWYG level editor (2nd exe, no audio): reuses `Level.init`/`render`, overlays cursor/markers/mover envelopes; `T` playtests via a spawned game. See `EDITOR.md`.
 - `card.zig` — the pixel block-font system (5×7 glyphs): sector title **cards**
   (converge→sweep→fade), the reward/info **toast** feed, and `drawText`/
   `drawCentered`/`textWidth` (reused by the modal screen headlines + the victory
