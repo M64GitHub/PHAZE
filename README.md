@@ -290,4 +290,8 @@ commit, until it *felt* right. PHAZE is what came out of that loop.
 
 ## License
 
-[MIT](LICENSE) © 2026 m64 — built with [movy](https://github.com/M64GitHub/movy).
+[MIT](LICENSE) © 2026 m64
+
+---
+
+Built with 💜 and [movy](https://github.com/M64GitHub/movy) and [Zig](https://ziglang.org).
