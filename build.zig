@@ -60,4 +60,27 @@ pub fn build(b: *std.Build) void {
     run_cmd.step.dependOn(b.getInstallStep());
     if (b.args) |args| run_cmd.addArgs(args);
     b.step("run", "Run PHAZE").dependOn(&run_cmd.step);
+
+    // ---- level editor (phaze-edit) ---------------------------------------
+    // A second executable that REUSES the level/render modules (level, camera,
+    // card, pal, config, leveldata) plus the new levelfile parser. No audio, so
+    // there are no frameworks to link — it stays lean.
+    const edit_mod = b.createModule(.{
+        .root_source_file = b.path("src/editor_main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    edit_mod.addImport("movy", mod_movy);
+
+    const edit_exe = b.addExecutable(.{
+        .name = "phaze-edit",
+        .root_module = edit_mod,
+    });
+    edit_exe.linkLibC();
+    b.installArtifact(edit_exe);
+
+    const edit_run = b.addRunArtifact(edit_exe);
+    edit_run.step.dependOn(b.getInstallStep());
+    if (b.args) |args| edit_run.addArgs(args);
+    b.step("edit", "Run the PHAZE level editor").dependOn(&edit_run.step);
 }
