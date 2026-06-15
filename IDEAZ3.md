@@ -1,4 +1,4 @@
-# S.M.B. — IDEAZ 3: the L3 "quest" sidestep
+# PHAZE — IDEAZ 3: the L3 "quest" sidestep
 
 An intermediate brainstorm (2026-06-14), captured mid-polish. The big idea:
 **L3 stops being a short boss-arena and becomes the game's centerpiece — the

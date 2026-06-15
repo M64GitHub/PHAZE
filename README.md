@@ -1,9 +1,9 @@
-# S.M.B. — SUPER MEGA BLASTER
+# PHAZE — RUN · GUN · FLIP
 
 A neon block run'n'gun for the terminal, built on the
 [movy](../../../m64/space_64/movy) engine.
 
-**Mario's bones, Turrican's arms, Tron's skin.** Everything — the world,
+**Mario's bones, Turrican's arms, Tron's skin** — *run, gun, flip.* Everything — the world,
 the runner, the enemies, the bullets, the explosions — is made of glowing
 rectangles, because in a terminal, pixels *are* rectangles. The game leans
 into it.
@@ -166,8 +166,8 @@ chiptune flavor that matches the neon-dark visuals), generated into
 `assets/sounds/` by:
 
 ```sh
-zig-out/bin/smb --gen-sfx            # (re)write the 22 SFX WAVs
-zig-out/bin/smb --audio-test         # init engine, play a few, exit
+zig-out/bin/phaze --gen-sfx            # (re)write the 22 SFX WAVs
+zig-out/bin/phaze --audio-test         # init engine, play a few, exit
 ```
 
 Music lives in `assets/music/`. To use your own track, drop in an MP3 and
@@ -178,13 +178,13 @@ point `MUSIC_PATH` in `src/main.zig` at it.
 The game runs headless for development — no tty needed:
 
 ```sh
-zig-out/bin/smb --bench 1200              # timing (0.08 ms/frame ReleaseFast)
-zig-out/bin/smb --shot 300 out.png        # demo bot plays 300 frames, screenshot
-zig-out/bin/smb --shot 120 out.png 330    # same, spawn at x=330 px
-zig-out/bin/smb --title-shot 220 out.png  # title screen
-zig-out/bin/smb --map out.png 1           # whole level in one image (index)
-zig-out/bin/smb --levelshot 2 250 out.png # bot plays level 2, frame 250
-zig-out/bin/smb --gen-sfx                 # regenerate sound effects
+zig-out/bin/phaze --bench 1200              # timing (0.08 ms/frame ReleaseFast)
+zig-out/bin/phaze --shot 300 out.png        # demo bot plays 300 frames, screenshot
+zig-out/bin/phaze --shot 120 out.png 330    # same, spawn at x=330 px
+zig-out/bin/phaze --title-shot 220 out.png  # title screen
+zig-out/bin/phaze --map out.png 1           # whole level in one image (index)
+zig-out/bin/phaze --levelshot 2 250 out.png # bot plays level 2, frame 250
+zig-out/bin/phaze --gen-sfx                 # regenerate sound effects
 ```
 
 Playtest shortcuts: `zig build run -- --start 2` drops you straight into

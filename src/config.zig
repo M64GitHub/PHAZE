@@ -1,4 +1,4 @@
-//! S.M.B. — SUPER MEGA BLASTER
+//! PHAZE — RUN · GUN · FLIP
 //! All tuning constants in one place. Tweak freely.
 
 const std = @import("std");

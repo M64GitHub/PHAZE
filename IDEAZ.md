@@ -1,4 +1,4 @@
-# S.M.B. — IDEAZ
+# PHAZE — IDEAZ
 
 A backlog of design ideas to pull from later. Nothing here is committed
 to; it's a menu. The engine constant is **blocky neon**; the variable per

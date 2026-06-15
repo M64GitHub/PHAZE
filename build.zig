@@ -30,7 +30,7 @@ pub fn build(b: *std.Build) void {
     exe_mod.addOptions("build_options", opts);
 
     const exe = b.addExecutable(.{
-        .name = "smb",
+        .name = "phaze",
         .root_module = exe_mod,
     });
     exe.linkLibC();
@@ -59,5 +59,5 @@ pub fn build(b: *std.Build) void {
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
     if (b.args) |args| run_cmd.addArgs(args);
-    b.step("run", "Run SUPER MEGA BLASTER").dependOn(&run_cmd.step);
+    b.step("run", "Run PHAZE").dependOn(&run_cmd.step);
 }

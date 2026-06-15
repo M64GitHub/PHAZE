@@ -1,4 +1,4 @@
-//! S.M.B. — SUPER MEGA BLASTER
+//! PHAZE — RUN · GUN · FLIP
 //! A neon block run'n'gun for the terminal, built on movy.
 //!
 //! Usage:

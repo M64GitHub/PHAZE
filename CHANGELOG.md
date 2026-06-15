@@ -3,6 +3,16 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.19.0] — 2026-06-15
+
+**Finished the S.M.B. → PHAZE rename.** The in-game rename (v0.15.0) now extends
+to everything else: README, CLAUDE.md, the IDEAZ*/NEXT-STEPS doc titles, all
+`//!` code headers, and the build — the executable is now **`zig-out/bin/phaze`**
+(`build.zig` exe + `build.zig.zon` package, with a fresh compiler-suggested
+fingerprint). Only the repo *directory* stays `smb`. (CHANGELOG history keeps the
+old name on purpose.) Also rewrote `HANDOFF.md` as a full standalone bridge for a
+fresh session.
+
 ## [0.18.0] — 2026-06-15
 
 **End-of-run debrief, level wrap-up, and real stakes.**

@@ -1,4 +1,4 @@
-# S.M.B. — IDEAZ 2: the polishing push
+# PHAZE — IDEAZ 2: the polishing push
 
 A focused, **committed** plan (unlike `IDEAZ.md`'s open menu). Three
 workstreams, in order: **background → trams → Level 2 redesign.** The thesis

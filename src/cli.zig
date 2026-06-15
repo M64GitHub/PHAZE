@@ -1,4 +1,4 @@
-//! Command-line parsing for S.M.B. Turns argv into a `Command` (which mode to
+//! Command-line parsing for PHAZE. Turns argv into a `Command` (which mode to
 //! run) plus a `GameConfig` (difficulty + flags that apply to every mode), so
 //! main() stays a simple parse -> switch.
 

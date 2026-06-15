@@ -1,4 +1,4 @@
-# S.M.B. — NEXT STEPS (agreed roadmap)
+# PHAZE — NEXT STEPS (agreed roadmap)
 
 After the polishing push (background → trams → Level-2 redesign, shipped as
 0.6.0–0.8.0; see `IDEAZ2.md` / `CHANGELOG.md`), we agreed to tackle the

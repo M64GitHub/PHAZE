@@ -1,4 +1,4 @@
-# S.M.B. — SUPER MEGA BLASTER — working notes for Claude
+# PHAZE — RUN · GUN · FLIP — working notes for Claude
 
 A neon, blocky run'n'gun for the terminal, built on the **movy** engine
 (Zig 0.15.2). Tron aesthetic: cyan = friendly, orange = hostile, deep teal
@@ -8,9 +8,9 @@ sections are the condensed lessons), and `IDEAZ.md` / `IDEAZ2.md` / `IDEAZ3.md`
 for the design backlog & plans.
 
 **If `HANDOFF.md` exists, read it first** — it's the current cross-session
-state + the immediate next task. (Game is now 5 levels: TRANSIT · FIREWALL ·
-QUEST · CORE-ascent · DUALITY-CORE boss. A rename to **PHAZE** is pending — see
-the `smb-phaze-rename-direction` memory. **Rule: magenta = no-phase theme.**)
+state + the immediate next task. (Game is named **PHAZE** (subtitle RUN · GUN ·
+FLIP), 5 levels: TRANSIT · FIREWALL · QUEST · CORE-ascent · DUALITY-CORE boss.
+**Rule: magenta = no-phase theme.**)
 
 ## Build / run
 
@@ -27,7 +27,7 @@ The movy engine is a **path dependency** at `../../../m64/space_64/movy`
 local, possibly-uncommitted additions, several upstreamed FROM this game:
 `movy.Frame` (the glow framebuffer + composite/`warmth`/`savePng`),
 `movy.color.V3` (linear float color), `movy.DiffOutput` (dirty-row output +
-writer thread), and `movy.input.detectKittyKeyboard`. S.M.B. now consumes all
+writer thread), and `movy.input.detectKittyKeyboard`. PHAZE now consumes all
 of these instead of bundling its own. If a movy build breaks, check there.
 
 ## The dev loop — you can SEE the game (use this constantly)
@@ -45,14 +45,14 @@ zero-crossing brightness / low-band energy) — but the mix and feel are the
 user's ear.
 
 ```sh
-zig-out/bin/smb --shot 300 out.png [x]     # demo-bot plays N frames -> PNG (opt spawn x px)
-zig-out/bin/smb --levelshot 2 250 out.png  # demo-bot on level idx, frame N -> PNG
-zig-out/bin/smb --map out.png 1            # whole level idx in one wide PNG
-zig-out/bin/smb --title-shot 220 out.png   # title screen
-zig-out/bin/smb --gate-shot out.png        # resize gate
-zig-out/bin/smb --bench 600                # timing only (HEADLESS FPS LIES — see below)
-zig-out/bin/smb --gen-sfx                  # regenerate assets/sounds/*.wav
-zig-out/bin/smb --audio-test               # init audio, play a few, exit
+zig-out/bin/phaze --shot 300 out.png [x]     # demo-bot plays N frames -> PNG (opt spawn x px)
+zig-out/bin/phaze --levelshot 2 250 out.png  # demo-bot on level idx, frame N -> PNG
+zig-out/bin/phaze --map out.png 1            # whole level idx in one wide PNG
+zig-out/bin/phaze --title-shot 220 out.png   # title screen
+zig-out/bin/phaze --gate-shot out.png        # resize gate
+zig-out/bin/phaze --bench 600                # timing only (HEADLESS FPS LIES — see below)
+zig-out/bin/phaze --gen-sfx                  # regenerate assets/sounds/*.wav
+zig-out/bin/phaze --audio-test               # init audio, play a few, exit
 ```
 
 The demo bot (in `main.zig botInput`) runs right / jumps / fires; it can't
@@ -75,6 +75,10 @@ shot first; the camera centers it (clamped at level edges).
 - `pal.zig` — the palette; all colors live here. The `V3` float-color type + `v3()` are re-exported from `movy.color` (`pal.toRgb`/`fromRgb` are thin wrappers).
 - `level.zig` — tiles, Living Grid energy, phased gates, pickups, render; `LevelDef`
 - `leveldata.zig` — ASCII levels + `LEVELS` array (generate edits with a python script for exact widths)
+- `card.zig` — the pixel block-font system (5×7 glyphs): sector title **cards**
+  (converge→sweep→fade), the reward/info **toast** feed, and `drawText`/
+  `drawCentered`/`textWidth` (reused by the modal screen headlines + the victory
+  debrief's rolling FINAL SCORE). Anything that draws glowing pixel text routes here.
 - `player.zig`, `camera.zig`, `bg.zig`, `weapons.zig`, `enemies.zig`, `boss.zig`, `particles.zig`, `fx.zig`, `title.zig`, `gate.zig`, `input.zig`
 - `audio.zig` + `audio/ma_shim.c/.h` + `vendor/miniaudio` — audio (comptime-gated by `-Daudio`)
 - `sfxgen.zig` — procedural SFX synthesis (`--gen-sfx`); dark/mystic, **D-minor** + shared `dDrone` bass, with PWM + `echo` helpers
