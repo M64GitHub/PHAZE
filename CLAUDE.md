@@ -22,13 +22,16 @@ zig build run -- -d hard    # difficulty: easy|normal|hard (also pickable on tit
 zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
 ```
 
-The movy engine is a **path dependency** at `../../../m64/space_64/movy`
-(note: a *different* directory tree than this repo's parent). movy has
-local, possibly-uncommitted additions, several upstreamed FROM this game:
-`movy.Frame` (the glow framebuffer + composite/`warmth`/`savePng`),
-`movy.color.V3` (linear float color), `movy.DiffOutput` (dirty-row output +
-writer thread), and `movy.input.detectKittyKeyboard`. PHAZE now consumes all
-of these instead of bundling its own. If a movy build breaks, check there.
+The movy engine is now a **pinned fetched package**: `build.zig.zon` references
+`github.com/M64GitHub/movy` **v0.3.0** by url+hash, so the build uses a *read-only*
+copy in the zig cache (`~/.cache/zig/p/movy-0.3.0-…/`) — **you can't edit movy
+in-repo.** It provides what PHAZE builds on: `movy.Frame` (glow framebuffer +
+composite `vignette→scanline→warmth→flash`, with **public `solid`/`glow` `[]V3`
+buffers**), `movy.color.V3`, `movy.DiffOutput` (dirty-row output + writer thread),
+`movy.input.detectKittyKeyboard`. To CHANGE movy: edit the user's local movy repo,
+cut a new tag, bump the url+hash here. Often you can instead work around a missing
+movy effect **in-game** by touching the public framebuffer before `composite()` —
+e.g. the chromatic split shifts `f.solid`'s R/B channels itself (movy has no chroma).
 
 ## The dev loop — you can SEE the game (use this constantly)
 

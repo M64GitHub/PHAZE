@@ -1,7 +1,7 @@
 # HANDOFF — read me first (PHAZE)
 
 A bridge for a fresh session that starts with **zero prior context**. Current as
-of commit **`0289c2e`** (2026-06-15). Authoritative detail lives in `CLAUDE.md`
+of commit **`7b79cf6`** (2026-06-15). Authoritative detail lives in `CLAUDE.md`
 (auto-loaded project notes), `CHANGELOG.md` (per-version, with **Learned**
 sections — the condensed lessons), `README.md` (player pitch), and
 `IDEAZ*.md` / `NEXT-STEPS-QUESTIONS.md` (design backlog). This file is the *map*
