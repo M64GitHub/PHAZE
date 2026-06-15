@@ -1134,7 +1134,7 @@ pub const Editor = struct {
                 "P  /  E    place player  /  exit",
                 "TAB        focus palette   (UP/DOWN select)",
                 "V          preview <-> edit",
-                "T          playtest — spawn the game on this level",
+                "T          playtest (spawn the game on this level)",
                 "S          save        R   resize the level",
                 "M          edit metadata (name/theme/phase/music)",
                 "?          toggle this help",
@@ -1206,7 +1206,7 @@ pub const Editor = struct {
         const hint = if (self.mode == .edit)
             "ARROWS move  SPACE place/edit  G pick  X erase  V preview  T play  S save  ? help  ESC back"
         else
-            "PREVIEW — ARROWS scroll   V edit   ESC edit   Q quit";
+            "PREVIEW - ARROWS scroll   V edit   ESC edit   Q quit";
         _ = screen.output_surface.putStrXY(hint, 1, rows - 1, TXT_DIM, TXT_BG);
     }
 };

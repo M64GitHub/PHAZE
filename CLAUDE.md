@@ -113,6 +113,11 @@ shot first; the camera centers it (clamped at level edges).
 - **Animations must use stepped time clocks** (`@floor(t*N)/N`) so visually
   static rows stay byte-identical between frames — otherwise the dirty-row
   diff re-sends everything.
+- **tty text (`putStrXY`) is byte-based — keep it ASCII-only.** A multi-byte
+  UTF-8 char (em-dash `—`, etc.) desyncs the terminal's column count for the rest
+  of that row: garbled glyph (`—`→`â`) + a dropped border cell. The pixel
+  card-font handles UTF-8 fine; the raw tty stream does NOT. (Bit the editor's
+  help/preview hints; headless PNGs can't catch it — it's live-stream-only.)
 - **Polarity palette swap is a symmetric R↔B channel mix** (`movy.Frame.warmth`,
   graded *before* the flash). Communicate phase/danger state by
   **brightness** (filled/bright = interacting now), never hue — the swap
