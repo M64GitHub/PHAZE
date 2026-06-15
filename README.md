@@ -23,6 +23,9 @@ geometry — the grid literally lights up under your feet and around your
 fights. Enemies and destructible blocks **derez** into their own pixels;
 part of every kill rains down as data shards that home back to you.
 
+<img width="1363" height="611" alt="Screenshot 2026-06-15 at 22 06 27" src="https://github.com/user-attachments/assets/fbb15cd0-b75f-4f12-9278-e4bd7b49891b" />
+
+
 ![railgun](shots/railgun.png)
 
 ## Run it
@@ -112,7 +115,7 @@ auto-equips). `1`–`5` select, `TAB` cycles unlocked weapons.
 Plus the classics: **stomp** orange enemies (not the spiky drones),
 collect data gems, light the mid-level checkpoint, reach the portal.
 
-![skybridge](shots/skybridge.png)
+<img width="1366" height="623" alt="Screenshot 2026-06-15 at 22 11 22" src="https://github.com/user-attachments/assets/ce0c74b4-1125-4ad3-b858-5104ebda7998" />
 
 ## Sectors
 
