@@ -3,6 +3,38 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.25.0] — 2026-06-15
+
+**UNDERNET-05 redesigned — tall, vertical, dense — + a reachability verifier.**
+Playtest feedback on the first pass (too flat & sparse; a spike-wall actually
+blocked the climb) → went bigger and *up*, and built a tool so "is it beatable?"
+is no longer a guess.
+
+### Added
+- **`tools/reach.py`** — a headless level reachability verifier. Parses
+  `leveldata.zig`, models the jump envelope + the gated chain (ROTO → keys →
+  teleport), and asserts the exit **portal is reachable**. Calibrated so the
+  shipped L1–L4 + boss all pass; it caught the L5 spike-wall instantly. Run it
+  after any level edit (documented in CLAUDE.md).
+- **`tools/gen_undernet.py`** — the (reproducible) generator for UNDERNET-05.
+
+### Changed
+- **UNDERNET-05 is now 600×120** (was 660×32) — a tall vertical labyrinth: a
+  central climbable **spine** (spawn in the middle) with four **walled** quadrants,
+  each joined by exactly ONE gated opening (airtight — no bypass). L4-style
+  **switchback stair-climbs** + a density pass fill every quadrant, so there's far
+  more going on. **Verified beatable by `reach.py`** (ROTO → violet key → teleport
+  vault → amber key → exit, in order). *Feel/balance (enemy density, difficulty)
+  is the playtest.*
+
+### Learned
+54. **A reachability verifier turns blind level-authoring into a loop.** Without
+    play, the first L5 shipped an unjumpable 11-wide spike wall; the verifier
+    flags exactly that class (item/portal unreachable). The structure that's
+    *airtight to verify*: a central spine with **one gated chokepoint per walled
+    chamber** — strays (a return-climb that bypassed the gating) surface as "key
+    reached out of order / portal reachable too early."
+
 ## [0.24.0] — 2026-06-15
 
 **UNDERNET-05 — the giant finale (first pass).** A new no-phase sector with its
