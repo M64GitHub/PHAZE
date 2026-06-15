@@ -145,7 +145,7 @@ shot first; the camera centers it (clamped at level edges).
 
 move `←→`/`A`,`D` · jump `↑`/`W`/`K` · fire `SPACE`/`J` · weapons `1`–`5`/`TAB`
 · flip polarity `F` · shield `↓`/`S` · ROTO aims with `←→` while firing (planted) · pause `P`
-· music `M` (bg track) · FX `X` · restart `R` · perf `F1` · next-level (debug) `N` · quit `ESC`/`Q`
+· music `M` (bg track) · FX `X` · restart `R` · perf `F1` · next-level (debug) `N` · freeze for screenshots (undocumented: grave/backtick — halts the sim, no PAUSED overlay) · quit `ESC`/`Q`
 
 ## Workflow norms
 

@@ -41,6 +41,7 @@ pub const Input = struct {
     sfx: bool = false, // X: toggle sound effects
     flip: bool = false, // F / Shift: flip polarity phase
     next: bool = false, // N: debug skip to next level
+    freeze: bool = false, // undocumented (backtick): halt sim for clean screenshots, no overlay
 
     /// Call once per frame BEFORE feeding events.
     pub fn newFrame(self: *Input) void {
@@ -63,6 +64,7 @@ pub const Input = struct {
         self.sfx = false;
         self.flip = false;
         self.next = false;
+        self.freeze = false;
     }
 
     fn hold(timer: *u8) void {
@@ -189,6 +191,9 @@ pub const Input = struct {
                             },
                             'n', 'N' => if (press) {
                                 self.next = true;
+                            },
+                            '`' => if (press) {
+                                self.freeze = true; // undocumented: clean-screenshot freeze
                             },
                             'q', 'Q' => if (press) {
                                 self.quit = true;

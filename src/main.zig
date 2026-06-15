@@ -399,6 +399,7 @@ fn runTerminal(
     var sel_diff: cfg.Difficulty = cfg.active.difficulty; // seeded by --difficulty
     var title_t: u32 = 0;
     var paused = false;
+    var freeze = false; // undocumented backtick key: halt the sim w/o the PAUSED overlay (screenshots)
     var ui_t: u32 = 0; // free-running clock for screen anims (ticks while paused)
     var hud_buf: [96]u8 = undefined;
 
@@ -454,10 +455,11 @@ fn runTerminal(
             },
             .playing => {
                 if (in.pause) paused = !paused;
+                if (in.freeze) freeze = !freeze; // undocumented: stealth-pause for clean shots
                 if (in.next and !game.isLastLevel()) {
                     try game.devGoto(game.level_index + 1);
                 }
-                if (!paused) try game.update(&in);
+                if (!paused and !freeze) try game.update(&in);
 
                 const finished = (game.state == .game_over and
                     game.state_t > 40) or
