@@ -190,7 +190,7 @@ fn drawHelp(f: *movy.Frame) void {
     f.rect(bx, by, bw, bh, pal.v3(0.02, 0.05, 0.10));
     f.rectOutline(bx, by, bw, bh, pal.v3(0.40, 0.85, 1.0));
     _ = card.drawCentered(f, "PHAZE EDITOR KEYS", by + 2, 1, pal.v3(0.6, 0.95, 1.0), pal.v3(0.1, 0.3, 0.4));
-    _ = card.drawCentered(f, "PRESS ANY KEY", cfg.VIEW_H - 9, 1, pal.v3(0.5, 0.66, 0.76), pal.v3(0.1, 0.2, 0.25));
+    _ = card.drawCentered(f, "PRESS ANY KEY", cfg.VIEW_H - 11, 1, pal.v3(0.5, 0.66, 0.76), pal.v3(0.1, 0.2, 0.25));
 }
 
 // ----------------------------------------------------------------- editor
