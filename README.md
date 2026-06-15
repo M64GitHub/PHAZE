@@ -114,8 +114,6 @@ collect data gems, light the mid-level checkpoint, reach the portal.
 
 <img width="1366" height="623" alt="Screenshot 2026-06-15 at 22 11 22" src="https://github.com/user-attachments/assets/ce0c74b4-1125-4ad3-b858-5104ebda7998" />
 
-![railgun](shots/railgun.png)
-
 ## Sectors
 
 The game runs as a sequence of sectors; clearing a portal advances to the
