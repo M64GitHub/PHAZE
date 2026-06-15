@@ -440,6 +440,19 @@ fn sHurt(g: *Gen) void {
     g.add(0, 0.07, Ab4, D3, .triangle, 0.12, 0.004, 18, 0, 0); // faint tritone unease
 }
 
+fn sTeleport(g: *Gen) void {
+    // warp: a descending shimmer collapsing into the sub, then a rising
+    // re-materialize tail — D-minor, mystic, with a cavern echo.
+    g.add(0.00, 0.16, D6, D3, .triangle, 0.34, 0.003, 7, 14, 0.05); // descend in
+    g.add(0.00, 0.16, A5, A3, .triangle, 0.24, 0.003, 7, 12, 0.05); // fifth under
+    g.add(0.04, 0.10, D2, D1, .sine, 0.34, 0.004, 10, 0, 0); // collapse to sub
+    g.addNoise(0.02, 0.10, 0.10, 0.02, 8, 0.85); // shimmer wash
+    g.add(0.16, 0.22, D4, A5, .triangle, 0.30, 0.02, 5, 10, 0.04); // rising re-form
+    g.add(0.16, 0.22, A4, D6, .sine, 0.18, 0.04, 5, 9, 0.03); // shimmer up
+    g.dDrone(0.0, 0.30, D2, 0.16, 5); // grounded drone
+    g.echo(0.0, 0.42, 0.085, 0.32); // cavern tail
+}
+
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     std.fs.cwd().makePath(dir) catch {};
     var prng = std.Random.DefaultPrng.init(0xA11CE);
@@ -472,6 +485,7 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     // appended LAST so it doesn't shift the shared RNG for the noise-using
     // sounds above (each addNoise draws from the same prng in call order).
     try make(allocator, rng, dir, "hurt", 0.13, sHurt);
+    try make(allocator, rng, dir, "teleport", 0.44, sTeleport);
 
-    std.debug.print("generated 25 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 26 SFX into {s}/\n", .{dir});
 }

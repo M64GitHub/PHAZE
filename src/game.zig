@@ -70,6 +70,7 @@ pub const Game = struct {
     shield_active: bool = false,
     keys: [level.KEY_COLORS]bool = .{ false, false }, // quest keys held (per level)
     god: bool = false,
+    teleport_armed: bool = true, // re-trigger guard for teleport pads
 
     state: GState = .playing,
     state_t: u32 = 0,
@@ -179,6 +180,7 @@ pub const Game = struct {
         self.flip_cd = 0;
         self.keys = .{ false, false }; // keys are per-level
         self.lvl.keys_held = self.keys;
+        self.teleport_armed = true;
         self.respawn_x = self.lvl.spawn_x;
         self.respawn_y = self.lvl.spawn_y;
         self.hp = cfg.active.difficulty.params().hp_max; // arrive at full health
@@ -861,6 +863,18 @@ pub const Game = struct {
             }
         }
 
+        // teleport pads: stepping onto a pad warps to its linked partner. The
+        // armed guard disarms on warp and re-arms once you've left every pad,
+        // so you don't ping-pong while standing on the destination.
+        if (self.lvl.padIndexAt(self.plr.pxX(), self.plr.pxY(), cfg.P_W, cfg.P_H)) |pi| {
+            if (self.teleport_armed) {
+                if (self.lvl.padPartner(pi)) |dest| self.doTeleport(dest);
+                self.teleport_armed = false;
+            }
+        } else {
+            self.teleport_armed = true;
+        }
+
         // checkpoints (multiple; touching a fresh one banks respawn there)
         for (self.lvl.checkpoints[0..self.lvl.checkpoint_count]) |*cp| {
             if (cp.active) continue;
@@ -1349,6 +1363,38 @@ pub const Game = struct {
         self.score += 1000;
         self.card.show("SECTOR CLEARED", pal.RIBBON);
         self.audio.playFlat(.portal);
+    }
+
+    /// Warp the player to a linked teleport pad: depart FX, relocate (preserve
+    /// phase/facing, drop momentum), hard camera cut, arrive FX + warp SFX.
+    fn doTeleport(self: *Game, dest: level.Pad) void {
+        const ox = self.plr.centerX();
+        const oy = self.plr.centerY();
+        self.fxs.addRing(@floatFromInt(ox), @floatFromInt(oy), pal.PORTAL, 1.5, 20);
+        self.parts.burst(@floatFromInt(ox), @floatFromInt(oy), 12, pal.PORTAL, 1.3, .spark);
+        self.lvl.pulse(ox, oy, 0.8);
+
+        self.plr.x = (dest.tx * cfg.TILE) * cfg.SUB;
+        self.plr.y = ((dest.ty + 1) * cfg.TILE - cfg.P_H) * cfg.SUB;
+        self.plr.vx = 0;
+        self.plr.vy = 0;
+        self.plr.on_ground = false;
+
+        const nx = self.plr.centerX();
+        const ny = self.plr.centerY();
+        self.cam.snap(
+            @floatFromInt(nx),
+            @floatFromInt(ny),
+            self.lvl.w * cfg.TILE,
+            self.lvl.h * cfg.TILE,
+        );
+        self.fxs.addRing(@floatFromInt(nx), @floatFromInt(ny), pal.PORTAL, 1.8, 26);
+        self.parts.burst(@floatFromInt(nx), @floatFromInt(ny), 14, pal.PORTAL, 1.6, .ember);
+        self.lvl.pulse(nx, ny, 1.1);
+        self.lvl.stampEnergy(nx, ny, 1.0, 2);
+        self.addFlash(0.4, pal.PORTAL);
+        self.cam.addTrauma(0.22);
+        self.audio.play(.teleport);
     }
 
     fn updateIdle(self: *Game) void {

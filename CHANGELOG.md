@@ -3,6 +3,30 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.21.0] — 2026-06-15
+
+**Teleport pads.** Paired portals within a level — the second L5 building block,
+and the verb behind the "warp out, grab the key, warp back" puzzle loop.
+
+### Added
+- **Teleport pads.** Authored in the ASCII map as a **digit `1`–`9`** (the id);
+  two pads sharing an id are **linked, two-way**. Stepping onto one warps you to
+  its partner: depart/arrive rings + bursts, a hard camera cut, a Living-Grid
+  pulse, and the new SFX. Stored as markers like checkpoints (the cell stays
+  walkable — author a floor beneath it), drawn as a glowing pad + a rising
+  shimmer column, **coloured by id** so a linked pair reads as a matched set.
+- **`teleport` SFX** — a D-minor warp: a descending shimmer collapsing into the
+  sub, then a rising re-materialize tail, over the shared drone with a cavern echo.
+
+### Learned
+50. **A bidirectional teleporter needs a "re-arm off the pad," not a cooldown
+    timer.** After a warp you're standing *on* the destination pad, so a naive
+    check would instantly warp you back forever. The robust guard is a bool that
+    **disarms on warp and only re-arms once you've left every pad** — no magic
+    number, frame-rate independent, and it still lets you intentionally step back
+    on to return. Also: **pad colours must contrast the floor** — id 1 (cyan) was
+    nearly invisible on the cyan world ribbon; green/gold/pink read instantly.
+
 ## [0.20.0] — 2026-06-15
 
 **Health system + damage vignette — the survivability layer.** First step of the

@@ -153,6 +153,11 @@ const Pulse = struct {
 
 pub const Checkpoint = struct { tx: i32, ty: i32, active: bool = false };
 
+/// A teleport pad. Pads sharing an `id` are linked (two-way): stepping onto one
+/// warps you to its partner. Stored as markers (like checkpoints), not tiles —
+/// the cell stays empty/walkable; a floor below it is authored separately.
+pub const Pad = struct { tx: i32, ty: i32, id: u8 };
+
 pub const Level = struct {
     allocator: std.mem.Allocator,
     w: i32, // tiles
@@ -165,6 +170,9 @@ pub const Level = struct {
 
     checkpoints: [12]Checkpoint = undefined,
     checkpoint_count: usize = 0,
+
+    pads: [16]Pad = undefined,
+    pad_count: usize = 0,
 
     portal_tx: i32 = -1,
     portal_ty: i32 = -1,
@@ -236,6 +244,7 @@ pub const Level = struct {
         self.mover_count = 0;
         self.crumble_count = 0;
         self.checkpoint_count = 0;
+        self.pad_count = 0;
 
         var ty: i32 = 0;
         while (ty < h) : (ty += 1) {
@@ -295,6 +304,7 @@ pub const Level = struct {
                     'a' => self.addKey(tx, ty, .amber),
                     'V' => self.tiles[i] = .door_violet,
                     'A' => self.tiles[i] = .door_amber,
+                    '1'...'9' => self.addPad(tx, ty, ch - '0'), // teleport pad (id = digit)
                     '.', ' ' => {},
                     else => return error.UnknownTileChar,
                 }
@@ -347,6 +357,12 @@ pub const Level = struct {
             .key_color = color,
         };
         self.pickup_count += 1;
+    }
+
+    fn addPad(self: *Level, tx: i32, ty: i32, id: u8) void {
+        if (self.pad_count >= self.pads.len) return;
+        self.pads[self.pad_count] = .{ .tx = tx, .ty = ty, .id = id };
+        self.pad_count += 1;
     }
 
     fn addEnemy(self: *Level, kind: EnemyKind, tx: i32, ty: i32, phase: cfg.Phase) void {
@@ -718,6 +734,7 @@ pub const Level = struct {
 
         self.drawMovers(f, cam, t);
         self.drawCheckpoint(f, cam, tf);
+        self.drawPads(f, cam, t);
         self.drawPortal(f, cam, t);
         self.drawPickups(f, cam, tp);
     }
@@ -1082,6 +1099,50 @@ pub const Level = struct {
         }
     }
 
+    /// Pad hue by id, so a linked pair reads as the same colour at a glance.
+    fn padColor(id: u8) pal.V3 {
+        return switch (id % 6) {
+            1 => pal.v3(0.40, 0.95, 1.00), // cyan
+            2 => pal.v3(1.00, 0.80, 0.30), // gold
+            3 => pal.v3(0.45, 1.00, 0.60), // green
+            4 => pal.v3(0.80, 0.50, 1.00), // violet
+            5 => pal.v3(1.00, 0.50, 0.80), // pink
+            else => pal.v3(0.60, 0.85, 1.00), // pale blue
+        };
+    }
+
+    /// Teleport pads: a glowing pad on the floor with a rising shimmer column.
+    fn drawPads(
+        self: *const Level,
+        f: *movy.Frame,
+        cam: *const camera.Camera,
+        t: f32,
+    ) void {
+        const ts = @floor(t * 12.0) / 12.0;
+        const T = cfg.TILE;
+        for (self.pads[0..self.pad_count]) |pad| {
+            const col = padColor(pad.id);
+            const bx = cam.sx(pad.tx * T);
+            const fy = cam.sy((pad.ty + 1) * T - 1); // pad sits on the floor line
+            const cxp = bx + @divFloor(T, 2);
+            const puls = 0.6 + 0.4 * @sin(ts * 3.0 + @as(f32, @floatFromInt(pad.tx)));
+            // glowing pad surface + halo
+            f.grect(bx - 1, fy - 2, T + 2, 4, col.scale(0.22 * puls));
+            f.hline(bx, fy, T, col.scale(0.65 + 0.35 * puls));
+            f.ghline(bx, fy, T, col.scale(0.45 + 0.45 * puls));
+            f.px(cxp, fy, pal.WHITE.scale(0.7 + 0.3 * puls));
+            // rising shimmer column (a faint portal beam over the pad)
+            var yy: i32 = 1;
+            while (yy <= T) : (yy += 1) {
+                const fade = 1.0 - @as(f32, @floatFromInt(yy)) /
+                    @as(f32, @floatFromInt(T + 1));
+                const a = (0.14 + 0.10 * @sin(ts * 4.0 +
+                    @as(f32, @floatFromInt(yy)) * 0.7)) * fade;
+                f.px(cxp, fy - yy, col.scale(a * 1.6));
+            }
+        }
+    }
+
     fn drawPortal(
         self: *const Level,
         f: *movy.Frame,
@@ -1128,6 +1189,26 @@ pub const Level = struct {
             .x = self.portal_tx * cfg.TILE + 2,
             .y = (self.portal_ty + 1) * cfg.TILE - 1,
         };
+    }
+
+    /// Index of the first teleport pad whose cell the given pixel rect overlaps.
+    pub fn padIndexAt(self: *const Level, px: i32, py: i32, w: i32, h: i32) ?usize {
+        for (self.pads[0..self.pad_count], 0..) |pad, i| {
+            const bx = pad.tx * cfg.TILE;
+            const by = pad.ty * cfg.TILE;
+            if (px < bx + cfg.TILE and px + w > bx and
+                py < by + cfg.TILE and py + h > by) return i;
+        }
+        return null;
+    }
+
+    /// The first OTHER pad sharing this pad's id — its teleport partner.
+    pub fn padPartner(self: *const Level, idx: usize) ?Pad {
+        const id = self.pads[idx].id;
+        for (self.pads[0..self.pad_count], 0..) |pad, i| {
+            if (i != idx and pad.id == id) return pad;
+        }
+        return null;
     }
 
     fn perimeterPoint(
