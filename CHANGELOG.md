@@ -3,6 +3,30 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.28.0] — 2026-06-15
+
+**Soundtrack — a dedicated intro theme + a track for the epic level.** The
+title screen finally has its own music, and UNDERNET-05 stops sharing CORE-04's.
+
+### Added
+- **Intro/title track** (`musicI.mp3`, via a named `TITLE_MUSIC`) — the title
+  now boots on its own theme instead of silently borrowing TRANSIT-01's track.
+  START hands off to the level's music; ending a run restores the intro on the
+  way back to the title.
+- **UNDERNET-05 → `music5.mp3`** — the finale level gets a dedicated track
+  (it had been doubling up on CORE-04's `music4.mp3`).
+- The seven **used** tracks (`musicI`, `music1`–`music5`, `musicB`) are now
+  committed to the repo; the legacy single `music.mp3` is dropped.
+
+### Learned
+57. **The "title music" was TRANSIT-01's track by accident.** Boot played
+    `game.currentMusic()` (= `LEVELS[0].music`), so the title and level 1 were
+    the same file with no one having chosen that. A named `TITLE_MUSIC` + an
+    explicit restore on return-to-title makes the intro its own beat. Safe to
+    re-issue `music_play` per transition: tracks stream (`MA_SOUND_FLAG_STREAM`)
+    and the shim uninits the prior sound first, so the one-frame double-play
+    when bouncing back to the title leaks nothing.
+
 ## [0.27.0] — 2026-06-15
 
 **Eye-candy batch.** More of the invisible-layer juice that makes it "just feel fun."

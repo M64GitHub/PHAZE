@@ -242,7 +242,10 @@ const Tty = struct {
     }
 };
 
-const MUSIC_PATH = "assets/music/music1.mp3";
+const MUSIC_PATH = "assets/music/music1.mp3"; // --audio-test bed track
+// Title/intro screen track. Hands off to the level's own track on START, and
+// is restored when a run ends and we return to the title.
+const TITLE_MUSIC = "assets/music/musicI.mp3";
 
 const HEADLINE_Y: i32 = 12; // screen-y of a modal headline's top row
 const SCORE_ROLL_START: u32 = 95; // victory state_t when the FINAL SCORE starts rolling
@@ -362,8 +365,9 @@ fn runTerminal(
     game.card.reset(); // no sector card behind the title logo
 
     // audio: opens the device + starts looping music (no-op if built with
-    // -Daudio=false). --mute starts silent; M toggles at runtime.
-    game.audio.start(game.currentMusic());
+    // -Daudio=false). --mute starts silent; M toggles at runtime. The title
+    // screen gets its own intro track; START swaps in the level's track.
+    game.audio.start(TITLE_MUSIC);
     if (mute) game.audio.toggleMute();
 
     // dirty-row encoder + non-blocking writer thread (movy engine)
@@ -447,6 +451,7 @@ fn runTerminal(
                         game.state_t > 90);
                 if (finished and in.confirm) {
                     try game.restartLevel();
+                    game.audio.playMusic(TITLE_MUSIC); // back to the intro track
                     game.card.reset(); // keep the title clean
                     app = .title;
                     title_t = 0;
