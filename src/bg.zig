@@ -254,13 +254,12 @@ fn drawSkylineFirewall(f: *movy.Frame, cam_x: f32, t: f32) void {
 
 // ---- wire-grid floor below the horizon + streaming data-packets
 fn drawFloor(f: *movy.Frame, cam_x: f32, t: f32) void {
-    const beat = 1.0 + cfg.beat_pulse * 1.5;
-    f.hline(0, HORIZON_Y, f.w, pal.GRID_LINE.scale(beat));
-    f.ghline(0, HORIZON_Y, f.w, pal.GRID_LINE.scale(0.25 * beat));
+    f.hline(0, HORIZON_Y, f.w, pal.GRID_LINE);
+    f.ghline(0, HORIZON_Y, f.w, pal.GRID_LINE.scale(0.25));
 
     const rows = [_]i32{ 2, 5, 9, 14, 20, 27 };
     for (rows, 0..) |dy, ri| {
-        const fade = (1.0 - ff(@intCast(ri)) * 0.13) * beat;
+        const fade = 1.0 - ff(@intCast(ri)) * 0.13;
         f.hline(0, HORIZON_Y + dy, f.w, pal.GRID_LINE_FAR.scale(fade));
     }
 
@@ -390,18 +389,17 @@ fn drawUndernetBg(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32) void {
         }
     }
 
-    // receding lattice in both axes (parallax 0.3); brightens on the beat
-    const beat = 1.0 + cfg.beat_pulse * 1.5;
+    // receding lattice in both axes (parallax 0.3)
     const gx = cam_x * 0.3;
     const gy = cam_y * 0.3;
     const sp: f32 = 18.0;
     var vx = @mod(-gx, sp) - sp;
     while (vx < ff(f.w) + sp) : (vx += sp) {
-        f.vline(fi(vx), 0, f.h, pal.UNDERNET_GRID_FAR.scale(beat));
+        f.vline(fi(vx), 0, f.h, pal.UNDERNET_GRID_FAR);
     }
     var hy = @mod(-gy, sp) - sp;
     while (hy < ff(f.h) + sp) : (hy += sp) {
-        f.hline(0, fi(hy), f.w, pal.UNDERNET_GRID_FAR.scale(beat));
+        f.hline(0, fi(hy), f.w, pal.UNDERNET_GRID_FAR);
     }
 
     // drifting data fragments (parallax 0.25), moving in both axes

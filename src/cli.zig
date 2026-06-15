@@ -44,7 +44,6 @@ pub const USAGE =
     \\  --start <levelIndex>               skip the title, start at a sector
     \\  --kitty | --no-kitty               force kitty keyboard on / off
     \\  --mute                             start muted
-    \\  --beat                             tempo-throb the Living Grid (opt-in)
     \\  -h, --help                         show this help and exit
     \\
     \\Headless / dev modes:
@@ -88,8 +87,6 @@ pub fn parse(args: [][:0]u8) Error!Result {
             gc.kitty = .off;
         } else if (eql(a, "--mute")) {
             gc.mute = true;
-        } else if (eql(a, "--beat")) {
-            gc.beat = true;
         } else if (eql(a, "--start") and i + 1 < args.len) {
             gc.start_level = parseInt(usize, args[i + 1]) orelse 0;
             i += 1;

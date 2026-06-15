@@ -461,11 +461,6 @@ pub const Game = struct {
 
     pub fn update(self: *Game, in: *input.Input) !void {
         self.time_f += 1;
-        // optional beat throb (--beat): a cheap tempo pulse for the Living Grid.
-        if (cfg.active.beat) {
-            if (self.time_f % 28 == 0) cfg.beat_pulse = 1.0; // ~128 bpm @ 60fps
-            cfg.beat_pulse *= 0.86;
-        } else cfg.beat_pulse = 0;
         self.card.update();
         self.toast.update();
         if (in.god) self.god = !self.god;

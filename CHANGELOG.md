@@ -14,10 +14,9 @@ sections are the point: findings worth more than the code.
   **spinning shrapnel** (reuses the pickup `ringBurst`) on every kill.
 - **Chromatic split** (`game.applyChroma`) — a brief R/B channel offset on big hits
   & phase flips, decaying over ~12 frames.
-- **Beat-reactive grid** (`--beat`, opt-in, off by default) — a cheap **tempo throb**
-  (~128 bpm) pulses the Living Grid (UNDERNET lattice + transit/firewall floor).
-  NOTE: tempo-synced, *not* amplitude-analyzed — true audio-reactivity needs a
-  miniaudio output tap (a follow-up).
+
+(A tempo-throb "beat grid" was tried and **cut** — a non-amplitude pulse wasn't
+worth the clutter. True audio-reactivity stays a possible follow-up.)
 
 ### Learned
 56. **You can add a post-fx the engine lacks without forking it.** movy v0.3.0 has
