@@ -50,6 +50,7 @@ pub const Game = struct {
     bonus_nodeath: u32 = 0, // end-of-run bonuses (computed on victory)
     bonus_lives: u32 = 0,
     lives: u8 = cfg.START_LIVES,
+    hp: i32 = 3, // current health; set from difficulty in beginLevel/resetRun
     cells: u8 = 1,
     shard_charge: u32 = 0, // collected shards toward the next rail cell
     rail_denied: u8 = 0, // HUD blink when firing rail with no cells
@@ -82,6 +83,10 @@ pub const Game = struct {
 
     pending_flash: f32 = 0,
     pending_flash_col: pal.V3 = pal.WHITE,
+
+    // red screen-edge "you got hit" pulse; dir = side the hit came from (-1 L / +1 R)
+    damage_vig: f32 = 0,
+    damage_vig_dir: i32 = 0,
 
     pub fn init(allocator: std.mem.Allocator) !*Game {
         const self = try allocator.create(Game);
@@ -176,6 +181,7 @@ pub const Game = struct {
         self.lvl.keys_held = self.keys;
         self.respawn_x = self.lvl.spawn_x;
         self.respawn_y = self.lvl.spawn_y;
+        self.hp = cfg.active.difficulty.params().hp_max; // arrive at full health
         self.state = .playing;
         self.state_t = 0;
         self.cam.snap(
@@ -244,6 +250,7 @@ pub const Game = struct {
         self.bonus_nodeath = 0;
         self.bonus_lives = 0;
         self.lives = dp.start_lives;
+        self.hp = dp.hp_max;
         self.cells = 1;
         self.shard_charge = 0;
         self.rail_denied = 0;
@@ -761,10 +768,8 @@ pub const Game = struct {
                     1.2,
                     .spark,
                 );
-                if (!self.invulnerable()) {
-                    self.killPlayer();
-                    return;
-                }
+                self.hurtPlayer(p.pxX());
+                if (self.state != .playing) return; // 0 HP -> died from this bolt
             }
         }
 
@@ -1252,6 +1257,30 @@ pub const Game = struct {
         f.px(sx + cfg.P_W, sy + cfg.P_H - 1, c);
     }
 
+    /// A SURVIVABLE hit (an enemy bolt): spend 1 HP. At 0 HP it escalates to a
+    /// real death. Otherwise: brief i-frames + the red damage vignette + a
+    /// light-but-meaty feedback burst, so a bolt stream can't drain the whole
+    /// bar in one frame. Spikes / lasers / pits / body-contact stay instant.
+    fn hurtPlayer(self: *Game, src_x: i32) void {
+        if (self.invulnerable()) return; // god / i-frames / active shield eat it
+        self.hp -= 1;
+        if (self.hp <= 0) {
+            self.killPlayer();
+            return;
+        }
+        self.plr.invuln = cfg.HURT_INVULN;
+        const cx = self.plr.centerX();
+        const cy = self.plr.centerY();
+        self.damage_vig = 1.0;
+        self.damage_vig_dir = if (src_x < cx) @as(i32, -1) else 1;
+        self.addFlash(0.16, pal.v3(1.0, 0.26, 0.22));
+        self.cam.addTrauma(0.40);
+        self.fxs.stop(cfg.HITSTOP_HURT);
+        self.lvl.pulse(cx, cy, 0.6);
+        self.parts.burst(@floatFromInt(cx), @floatFromInt(cy), 8, pal.HEALTH, 1.2, .ember);
+        self.audio.play(.hurt);
+    }
+
     fn killPlayer(self: *Game) void {
         self.stat_deaths += 1;
         self.shield_active = false; // the active shield ends with the body
@@ -1341,6 +1370,7 @@ pub const Game = struct {
             if (self.lives > 0) {
                 self.lives -= 1;
                 self.plr.spawnAt(self.respawn_x, self.respawn_y);
+                self.hp = cfg.active.difficulty.params().hp_max; // refill on respawn
                 self.plr.invuln = cfg.active.difficulty.params().invuln_frames;
                 self.cam.snap(
                     @floatFromInt(self.plr.centerX()),
@@ -1400,6 +1430,7 @@ pub const Game = struct {
         self.renderHud(f);
         self.card.render(f);
         self.toast.render(f);
+        self.drawDamageVignette(f);
 
         // grading
         if (self.pending_flash > 0) {
@@ -1475,6 +1506,28 @@ pub const Game = struct {
         const my = self.cam.sy(self.roto_y0);
         f.rect(mx - 1, my - 1, 3, 3, pal.ROTO_BEAM);
         f.grect(mx - 2, my - 2, 5, 5, pal.ROTO_BEAM_GLOW.scale(1.4));
+    }
+
+    /// Red screen-edge pulse on taking (non-fatal) damage — brightest on the
+    /// side the hit came from. Drawn into the glow buffer so it blooms inward;
+    /// a transient (decays in ~0.4s), so re-sending its rows while active is fine.
+    fn drawDamageVignette(self: *Game, f: *movy.Frame) void {
+        if (self.damage_vig <= 0.02) {
+            self.damage_vig = 0;
+            return;
+        }
+        const dv = self.damage_vig;
+        const W = cfg.view_w;
+        const H = cfg.VIEW_H;
+        const red = pal.v3(1.0, 0.12, 0.08);
+        const th: i32 = 3 + @as(i32, @intFromFloat(dv * 4.0));
+        const lk: f32 = if (self.damage_vig_dir < 0) 1.0 else 0.5;
+        const rk: f32 = if (self.damage_vig_dir > 0) 1.0 else 0.5;
+        f.grect(0, 0, W, th, red.scale(dv * 0.50)); // top (weakest; sits over the HUD)
+        f.grect(0, H - th, W, th, red.scale(dv * 0.80)); // bottom
+        f.grect(0, 0, th, H, red.scale(dv * 0.85 * lk)); // left
+        f.grect(W - th, 0, th, H, red.scale(dv * 0.85 * rk)); // right
+        self.damage_vig *= 0.88;
     }
 
     /// The HUD is a two-tier deck inside a 4px (2 terminal-row) strip: the TOP
@@ -1570,6 +1623,25 @@ pub const Game = struct {
                 const sx = W - cfg.HUD_SHIELD_RX;
                 const scol = if (self.shield_active) pal.SHIELD else pal.SHIELD.scale(0.5);
                 f.rect(sx, yw, sw, 2, scol);
+            }
+        }
+
+        // ---- health: HP pips in the far-right corner, just past the shield
+        //      bar. Rose-red; the last pip pulses when you're down to 1. ----
+        {
+            const hpmax: i32 = cfg.active.difficulty.params().hp_max;
+            const hp_pitch: i32 = 4; // 3px pip + 1px gap
+            const hx0 = W - 2 - (hpmax * hp_pitch - 1);
+            var h: i32 = 0;
+            while (h < hpmax) : (h += 1) {
+                const x = hx0 + h * hp_pitch;
+                if (h < self.hp) {
+                    const lp: f32 = if (self.hp <= 1) 0.55 + 0.45 * pulse else 1.0;
+                    f.rect(x, yw, 3, 2, pal.HEALTH.scale(lp));
+                    f.px(x + 1, yw, pal.WHITE.scale(0.85)); // hot core
+                } else {
+                    f.rect(x, yw, 3, 2, pal.HEALTH.scale(0.12)); // spent pip
+                }
             }
         }
     }

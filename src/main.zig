@@ -94,7 +94,7 @@ fn runAudioTest() !void {
         .pulse,     .bolt,          .disc,  .rail,    .stomp,
         .explosion, .explosion_big, .slam,  .jump,    .land,
         .cube,      .cell,          .checkpoint, .powerup, .portal,
-        .flip,      .seeker,        .roto,  .hit,
+        .flip,      .seeker,        .roto,  .hit,    .hurt,
         .shield_up, .shield_down,   .death,
     };
     for (seq) |s| {

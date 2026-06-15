@@ -94,6 +94,10 @@ pub const HITSTOP_STOMP: u32 = 2;
 pub const HITSTOP_KILL: u32 = 3;
 pub const HITSTOP_RAIL: u32 = 4;
 pub const HITSTOP_DEATH: u32 = 6;
+// Non-fatal player hit (an enemy bolt costs 1 HP): a few frames of freeze plus
+// brief i-frames so a single bolt stream can't drain the whole bar at once.
+pub const HITSTOP_HURT: u32 = 3;
+pub const HURT_INVULN: u32 = 45; // ~0.75s i-frames after a survivable hit
 
 pub const FLASH_DECAY: f32 = 0.86;
 pub const SHAKE_DECAY: f32 = 0.90;
@@ -193,6 +197,7 @@ pub const Difficulty = enum {
         return switch (self) {
             .easy => .{
                 .start_lives = 6,
+                .hp_max = 5,
                 .invuln_frames = 130,
                 .enemy_hp_mul = 1.0,
                 .boss_hp_mul = 0.75,
@@ -203,6 +208,7 @@ pub const Difficulty = enum {
             },
             .normal => .{
                 .start_lives = START_LIVES,
+                .hp_max = 3,
                 .invuln_frames = INVULN_FRAMES,
                 .enemy_hp_mul = 1.0,
                 .boss_hp_mul = 1.0,
@@ -213,6 +219,7 @@ pub const Difficulty = enum {
             },
             .hard => .{
                 .start_lives = 3,
+                .hp_max = 2,
                 .invuln_frames = 60,
                 .enemy_hp_mul = 1.5,
                 .boss_hp_mul = 1.40,
@@ -228,6 +235,7 @@ pub const Difficulty = enum {
 /// Difficulty-scaled gameplay values. NORMAL == the baseline constants.
 pub const DiffParams = struct {
     start_lives: u8,
+    hp_max: u8,
     invuln_frames: u32,
     enemy_hp_mul: f32,
     boss_hp_mul: f32,

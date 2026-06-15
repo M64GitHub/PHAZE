@@ -3,6 +3,42 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.20.0] — 2026-06-15
+
+**Health system + damage vignette — the survivability layer.** First step of the
+L5 (giant no-phase finale) build: the player now has a small **health pool**
+instead of dying to every shot, so a big, mean level can be fair.
+
+### Added
+- **HP, scaled by difficulty: 5 / 3 / 2** (easy / normal / hard), on top of lives.
+  An **enemy bolt now costs 1 HP** instead of instakilling; at 0 HP it escalates to
+  a normal death (lose a life, respawn at full HP). A non-fatal hit grants **brief
+  i-frames** (one bolt-stream can't drain the bar in a single frame), **hit-stop**,
+  a red flash, and the new vignette + SFX — all routed through one `hurtPlayer()`.
+- **Damage vignette.** A red screen-edge bloom on taking a hit, **brightest on the
+  side the shot came from**, decaying over ~0.4s (drawn into the glow buffer so it
+  feathers inward).
+- **HUD health meter.** Rose-red HP pips in the far-right corner by the shield bar;
+  the last pip pulses when you're down to 1.
+- **`hurt` SFX** — a short, dark D-minor "thud-zap" (downward PWM voop + sub thump +
+  faint tritone), distinct from the bright enemy-`hit`.
+
+### Changed
+- Enemy **bolts** are now survivable. **Spikes, lasers, pits, and enemy-body
+  contact stay instant death** — ranged weapons get "impact"; a fall or a body-slam
+  is still clean and lethal.
+
+### Learned
+49. **The headless demo bot runs in god mode** (`in.god = true`, "fearless not
+    skilled"), so a change to the *damage* path can't be exercised by the bot —
+    `hurtPlayer` short-circuits on `invulnerable()`. To screenshot the real path,
+    temporarily drop god (or force the call). Bonus trick: a downstream visible
+    effect can prove an upstream branch ran — the vignette is set only *after*
+    `hp -= 1` and the `hp <= 0` check, so seeing it proves the decrement happened
+    and didn't hit zero. (Also: HUD widgets are hue-swapped by the FIREWALL R↔B
+    warmth, so rose-red HP reads blue in red phase — fine per "brightness not hue";
+    no-phase levels keep true colour.)
+
 ## [0.19.0] — 2026-06-15
 
 **Finished the S.M.B. → PHAZE rename.** The in-game rename (v0.15.0) now extends

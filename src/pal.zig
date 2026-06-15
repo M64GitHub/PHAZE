@@ -143,5 +143,8 @@ pub const SHARD = v3(0.45, 0.95, 1.00); // derez shards (collectible)
 // "shield"), and R~=B keeps it stable across the polarity (R<->B) swap.
 pub const SHIELD = v3(0.35, 1.00, 0.30);
 pub const SHIELD_GLOW = v3(0.12, 0.45, 0.12);
+// HEALTH — the player's hit points. Rose-red reads as "vitality / heart",
+// distinct from cyan lives, green shield, and orange hostiles.
+pub const HEALTH = v3(1.00, 0.34, 0.42);
 pub const WHITE = v3(1, 1, 1);
 pub const BLACK = v3(0, 0, 0);

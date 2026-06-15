@@ -429,6 +429,17 @@ fn sBonus(g: *Gen) void {
     g.echo(0.0, 0.48, 0.085, 0.30); // cavern sparkle
 }
 
+fn sHurt(g: *Gen) void {
+    // player took a hit (non-fatal): a short, dark "thud-zap" — a downward PWM
+    // voop with a sub thump for body, a gritty transient, and a faint tritone
+    // for unease. Distinct from the bright enemy-.hit and the long .death.
+    g.addPwm(0, 0.10, F4, D3, 0.5, 0.001, 26, 0.4, 45, 0.2); // F4->D3 down voop
+    g.add(0, 0.09, D3 * 1.004, D2, .saw, 0.20, 0.002, 24, 0, 0); // detuned edge
+    g.add(0, 0.11, D2, D1, .sine, 0.34, 0.001, 14, 0, 0); // sub thump (impact body)
+    g.addNoise(0, 0.04, 0.22, 0.001, 40, 0.4); // gritty transient
+    g.add(0, 0.07, Ab4, D3, .triangle, 0.12, 0.004, 18, 0, 0); // faint tritone unease
+}
+
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     std.fs.cwd().makePath(dir) catch {};
     var prng = std.Random.DefaultPrng.init(0xA11CE);
@@ -458,6 +469,9 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     try make(allocator, rng, dir, "shield_down", 0.32, sShieldDown);
     try make(allocator, rng, dir, "bonus", 0.48, sBonus);
     try make(allocator, rng, dir, "tally", 0.06, sTally);
+    // appended LAST so it doesn't shift the shared RNG for the noise-using
+    // sounds above (each addNoise draws from the same prng in call order).
+    try make(allocator, rng, dir, "hurt", 0.13, sHurt);
 
-    std.debug.print("generated 24 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 25 SFX into {s}/\n", .{dir});
 }
