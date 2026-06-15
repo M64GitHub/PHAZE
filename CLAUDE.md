@@ -9,15 +9,15 @@ for the design backlog & plans.
 
 **If `HANDOFF.md` exists, read it first** — it's the current cross-session
 state + the immediate next task. (Game is named **PHAZE** (subtitle RUN · GUN ·
-FLIP), 5 levels: TRANSIT · FIREWALL · QUEST · CORE-ascent · DUALITY-CORE boss.
-**Rule: magenta = no-phase theme.**)
+FLIP), 6 sectors: TRANSIT · FIREWALL · QUEST · CORE-ascent · UNDERNET-05 ·
+DUALITY-CORE boss. **Rule: magenta = no-phase theme.**)
 
 ## Build / run
 
 ```sh
 zig build                 # ReleaseFast by default
 zig build run             # play (needs a >=110x38 terminal)
-zig build run -- --start 4  # jump to a sector (0=transit 1=firewall 2=quest 3=core 4=boss)
+zig build run -- --start 5  # jump to a sector (0=transit 1=firewall 2=quest 3=core 4=undernet 5=boss)
 zig build run -- -d hard    # difficulty: easy|normal|hard (also pickable on title)
 zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
 ```
