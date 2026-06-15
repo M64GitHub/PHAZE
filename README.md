@@ -145,7 +145,8 @@ next.
   Reach it in the air with SEEKER darts (collected in FIREWALL) or the
   planted ROTO beam (collected here in the arena).
 
-![boss](shots/boss_dualitycore.png)
+<img width="1356" height="606" alt="Screenshot 2026-06-15 at 22 12 56" src="https://github.com/user-attachments/assets/d5755fc3-bcc0-4b85-b772-9376f61266f3" />
+
 
 ## Enemies
 
