@@ -8,7 +8,8 @@ the runner, the enemies, the bullets, the explosions — is made of glowing
 rectangles, because in a terminal, pixels *are* rectangles. The game leans
 into it.
 
-![title](shots/title.png)
+<img width="1363" height="615" alt="image" src="https://github.com/user-attachments/assets/57c0dfd4-d11a-42cc-9931-01f8257558b9" />
+
 
 > Six neon sectors (the last a duality-core boss) and a **polarity-flip** combat
 > mechanic — plus its own **WYSIWYG level editor** with one-key playtest. All in
