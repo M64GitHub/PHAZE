@@ -273,14 +273,18 @@ what you place is exactly what you play.
 <br/>
 
 ```sh
-zig build edit                      # open the editor on ./custom-levels
-zig-out/bin/phaze --levels mypack   # play a folder of level-N.txt files
+zig build edit                             # open the editor on ./custom-levels
+zig-out/bin/phaze --export-levels mypack   # dump the built-in levels to remix
+zig-out/bin/phaze --levels mypack          # play a folder of level-N.txt files
 ```
 
 Paint tiles, hazards, phase/ROTO gates, pickups, enemies, teleport pads and
 moving platforms from a palette; set each level's theme / polarity / music; then
 press **`T`** to playtest right there — it launches the game on the level you're
 editing and drops you back when you're done. Full guide: **[EDITOR.md](EDITOR.md)**.
+
+Start from a blank canvas, or **`--export-levels`** to crack open the shipped
+sectors and remix them.
 
 ## Roadmap
 
