@@ -15,15 +15,8 @@ into it.
 > mechanic — plus its own **WYSIWYG level editor** with one-key playtest. All in
 > your terminal.
 
-## The Living Grid
-
-The world is energy-reactive. Every landing, shot, kill and pickup stamps
-energy into nearby tiles and launches pulse rings that travel through the
-geometry — the grid literally lights up under your feet and around your
-fights. Enemies and destructible blocks **derez** into their own pixels;
-part of every kill rains down as data shards that home back to you.
-
-<img width="1363" height="611" alt="Screenshot 2026-06-15 at 22 06 27" src="https://github.com/user-attachments/assets/fbb15cd0-b75f-4f12-9278-e4bd7b49891b" />
+> 🚧 **Work in progress** — built in the open and actively iterated on;
+> **more levels and features landing soon.**
 
 ## Run it
 
@@ -67,6 +60,16 @@ Movement has coyote time and jump buffering. By default keys use
 hold-windows tuned for terminal autorepeat (legacy terminals report no
 key releases); with `--kitty` the game gets exact press/release events
 instead.
+
+## The Living Grid
+
+The world is energy-reactive. Every landing, shot, kill and pickup stamps
+energy into nearby tiles and launches pulse rings that travel through the
+geometry — the grid literally lights up under your feet and around your
+fights. Enemies and destructible blocks **derez** into their own pixels;
+part of every kill rains down as data shards that home back to you.
+
+<img width="1363" height="611" alt="Screenshot 2026-06-15 at 22 06 27" src="https://github.com/user-attachments/assets/fbb15cd0-b75f-4f12-9278-e4bd7b49891b" />
 
 ## Difficulty
 
@@ -133,6 +136,17 @@ next.
   charges your rail**. Read it by brightness: filled/bright = interacting
   with you now; dim/hollow = passive now. The walls here are taller than
   your jump — you *must* phase through, not over.
+- **QUEST-03** — keys & locked doors: hunt the **violet** and **amber** keys to
+  open the matching doors barring the route to the portal — with the polarity
+  flip still in play.
+- **CORE-04** — the **ascent**: a vertical climb through a magenta, no-phase
+  core of moving platforms and drop-through gaps.
+- **UNDERNET-05** — the deep green data-sprawl, and the biggest sector yet: a
+  tall vertical **labyrinth** of walled quadrants. New mechanics land here —
+  **teleport pads** (paired two-way portals), the **ROTO gate** (plant the ROTO
+  beam on a node to unlock its barriers), and a **health bar** (a few hits to
+  spend, not the usual one-shot death) — plus new foes (crawlers, heavies,
+  splitters).
 - **DUALITY-CORE** — the polarity boss: a light-block construct that
   **morphs** between forms (dissolving and reassembling), its core flipping
   phase on a timer. You can only damage the core while you're the
@@ -155,6 +169,11 @@ next.
   touch. Shoot it.
 - **TURRET** — armored cannon; glows while charging, then fires an aimed
   3-bolt volley. Stomp it twice or unload on it.
+- **WALL-CRAWLER** — clings to any surface — floor, ceiling or wall — and
+  patrols it, reversing at the ends.
+- **WALKER-HEAVY** — a wide, armored strider: takes two stomps (or a rail) and
+  sheds shards when it breaks.
+- **SPLITTER** — bursts into two smaller, faster minis when killed.
 
 ![strider](shots/strider.png)
 
