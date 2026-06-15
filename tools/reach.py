@@ -129,18 +129,25 @@ class Level:
                     if (x, y) in reached or (x, y - 1) in reached:  # pickup at feet or body
                         st[flag] = True; changed = True; break
             got('y', 'roto'); got('v', 'keyV'); got('a', 'keyA')
-            # ROTO beam: with ROTO in hand, is any node beamable from a reached cell?
+            # ROTO beam: you must CARRY the ROTO from its pickup to a node. Flood
+            # OUT from the pickup cell (not from spawn) and require a node beamable
+            # from there — so a ROTO stranded in a one-way drop-in pocket never
+            # charges a gate, and the whole level correctly reads as BLOCKED.
             if st['roto'] and not st['beam']:
-                if self._node_beamable(reached, st):
+                from_roto = set()
+                for cell in self.items['y']:
+                    if cell in reached or (cell[0], cell[1] - 1) in reached:
+                        from_roto |= self._bfs(S, cols, st, start_cell=cell)
+                if self._node_beamable(from_roto, st):
                     st['beam'] = True; changed = True
             if not changed:
                 break
         return reached, st
 
-    def _bfs(self, S, cols, st):
+    def _bfs(self, S, cols, st, start_cell=None):
         from collections import deque
-        start = self.spawn
-        # snap spawn to the nearest standable cell at/just below the marker
+        start = start_cell or self.spawn
+        # snap the start to the nearest standable cell at/just below the marker
         sx, sy = start
         for dy in range(0, 4):
             if self.standable(sx, sy + dy, st):

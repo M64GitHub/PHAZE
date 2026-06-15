@@ -3,6 +3,36 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.29.0] — 2026-06-15
+
+**UNDERNET-05 soft-lock fix + reach.py round-trip hardening.** A playtest caught
+a dead end: after grabbing the ROTO you couldn't climb back to the spine.
+
+### Fixed
+- **UL one-way pocket** (`tools/gen_undernet.py`) — UL is entered from the spine
+  on the RIGHT, but its switchback climbs to the far top-LEFT, so you'd drop in,
+  grab the ROTO at the bottom and be stranded (the highest you could reach on the
+  right was the floor, 49 rows below the entry). Fix: a short **return ladder up
+  the right margin** (floor → entry). Purely ADDITIVE — clear of the switchback +
+  densify and perturbs no RNG, so UR/DR/DL stay byte-identical. All existing
+  content preserved. Re-gen: `python3 tools/gen_undernet.py`.
+
+### Changed
+- **`tools/reach.py` now models *carrying* the ROTO** — the gate only opens if a
+  node is beamable from a cell reachable FROM the ROTO pickup, not just from
+  spawn. A stranded ROTO now cascades to BLOCKED. Verified both ways (BLOCKED
+  without the ladder, BEATABLE with it); all six levels still pass.
+
+### Learned
+58. **Monotonic flood-fill reachability misses one-way pickup pockets.** reach.py
+    floods from spawn and flips a pickup to a global flag the instant its cell is
+    reached — so a chamber you can drop INTO but not climb OUT of still "passed":
+    the flood entered from the spine side and the flag never demanded a return
+    trip. Any pickup that must be CARRIED to a use-site (ROTO→node, key→door) needs
+    a round-trip check — flood OUT from the pickup and confirm it re-reaches the
+    use-site. The tell is a verifier that only ever asks "can I get TO this cell?",
+    never "…and back?".
+
 ## [0.28.0] — 2026-06-15
 
 **Soundtrack — a dedicated intro theme + a track for the epic level.** The

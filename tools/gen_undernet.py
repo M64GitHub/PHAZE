@@ -116,6 +116,14 @@ def deco_ul(pts):
     hl(pts[2][0]-1, pts[2][0]+2, pts[2][1], '^')   # short jumpable spikes
 switchback(4, 274, TOP + 2, 56, decorate=deco_ul)
 densify(6, 12, 272, 56, ['s', 'W'])
+# return ladder up the RIGHT margin: the opening is on the right (spine wall) but
+# the switchback tops out at the far LEFT, so without this you drop in, grab the
+# ROTO and can't climb back to the spine. Additive — sits clear of the switchback
+# and densify (x>=264), so it changes nothing else in the level.
+_rcols, _i = (266, 272), 0
+for _ry in range(TOP + 3, 57, 3):          # rungs every 3 rows, rows 11..56
+    plat(_rcols[_i % 2], _ry, 2); _i += 1
+plat(272, TOP + 2)                          # top rung flush below the entry (276, 9)
 
 # ============================================================ UR chamber (ROTO gate) -> violet key
 plat(324, TOP + 1)
