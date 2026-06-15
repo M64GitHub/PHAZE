@@ -3,6 +3,27 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.26.0] — 2026-06-15
+
+**Pickup spin.** Leaning into the ROTO-pickup love — every special pickup now
+*rotates*, and the spin climaxes when you grab it.
+
+### Added
+- **Orbiting particles on pickups** (`level.drawOrbit`) — energy points circle
+  the SEEKER, shield and key pickups (gently breathing radius, 18 fps stepped
+  spin). The **ROTO pickup is amped** with **two counter-rotating rings + comet
+  trails**.
+- **Rotating flare ring on collect** (`particles.ringBurst`) — the pickup pop now
+  seeds a ring of sparks with TANGENTIAL velocity, so the spin peaks as the
+  pickup vacuums in.
+
+### Learned
+55. **A "rotating ring" is cheapest as particles with tangential velocity**, not a
+    new effect type — seed them on a circle, give each a perpendicular push, and
+    the existing spark decay does the spiral. Steady orbits (the on-pickup spin)
+    use a stepped angle clock (`@floor(t*18)/18`): the points genuinely move so
+    their rows re-send every step — that's correct, and stepping caps the rate.
+
 ## [0.25.0] — 2026-06-15
 
 **UNDERNET-05 redesigned — tall, vertical, dense — + a reachability verifier.**

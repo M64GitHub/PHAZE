@@ -235,6 +235,8 @@ pub const Game = struct {
         self.fxs.addRing(wx, wy, pal.WHITE, 0.6 + 0.5 * weight, 7.0 + 5.0 * weight);
         self.parts.burst(wx, wy, @intFromFloat(3.0 + 6.0 * weight), col, 0.8 + 0.5 * weight, .spark);
         self.parts.burst(wx, wy, @intFromFloat(2.0 + 4.0 * weight), col, 0.9 + 0.6 * weight, .shard);
+        // rotating flare ring — the spin climaxes on collect
+        self.parts.ringBurst(wx, wy, @intFromFloat(8.0 + 6.0 * weight), col, 3.0 + 3.0 * weight, 1.4 + 0.6 * weight);
         self.lvl.pulse(px, py, 0.2 + 0.4 * weight);
         self.lvl.stampEnergy(px, py, 0.3 + 0.4 * weight, 1 + @as(i32, @intFromFloat(weight)));
         self.addFlash(0.04 + 0.10 * weight, col);

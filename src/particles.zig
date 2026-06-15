@@ -72,6 +72,28 @@ pub const Particles = struct {
         }
     }
 
+    /// A rotating flare ring: sparks seeded on a circle with TANGENTIAL velocity,
+    /// so they spin around the centre as they fade (with a touch of outward drift).
+    /// Used by pickup pops to climax the spin on collect.
+    pub fn ringBurst(self: *Particles, x: f32, y: f32, n: usize, col: pal.V3, radius: f32, spin: f32) void {
+        var i: usize = 0;
+        while (i < n) : (i += 1) {
+            const a = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n)) * std.math.tau;
+            const ca = @cos(a);
+            const sa = @sin(a);
+            self.spawn(.{
+                .kind = .spark,
+                .x = x + ca * radius,
+                .y = y + sa * radius,
+                .vx = -sa * spin + ca * 0.4,   // tangential (spin) + slight outward
+                .vy = ca * spin + sa * 0.4,
+                .life = 18,
+                .max = 22,
+                .col = col,
+            });
+        }
+    }
+
     /// Derez a pixel rect into particles — one per pixel, alternating colors.
     /// `shard_ratio` of them become collectible shards.
     pub fn derezRect(

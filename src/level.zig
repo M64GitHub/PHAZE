@@ -1341,24 +1341,16 @@ pub const Level = struct {
                     f.px(sx + 1, sy + 1, pal.WHITE.scale(puls));
                     f.grect(sx, sy, 3, 3, pal.CELL.scale(0.20 * puls));
                 },
-                .seeker => drawWeaponPickup(
-                    f,
-                    sx + 1,
-                    sy + 1,
-                    t,
-                    pal.SEEKER,
-                    pal.SEEKER_GLOW,
-                    .seeker,
-                ),
-                .roto => drawWeaponPickup(
-                    f,
-                    sx + 1,
-                    sy + 1,
-                    t,
-                    pal.ROTO_BEAM,
-                    pal.ROTO_BEAM_GLOW,
-                    .roto,
-                ),
+                .seeker => {
+                    drawWeaponPickup(f, sx + 1, sy + 1, t, pal.SEEKER, pal.SEEKER_GLOW, .seeker);
+                    drawOrbit(f, sx + 1, sy + 1, t, pal.SEEKER, 3, 3.5, 5.0, 1, false);
+                },
+                .roto => {
+                    drawWeaponPickup(f, sx + 1, sy + 1, t, pal.ROTO_BEAM, pal.ROTO_BEAM_GLOW, .roto);
+                    // amped: two COUNTER-rotating rings + comet trails
+                    drawOrbit(f, sx + 1, sy + 1, t, pal.ROTO_BEAM, 4, 4.0, 5.5, 1, true);
+                    drawOrbit(f, sx + 1, sy + 1, t, pal.ROTO_BEAM, 3, 2.5, 7.0, -1, true);
+                },
                 .shield => {
                     // shield charge: bright pulsating 2x2 green block
                     // (R~=B green reads green in both polarity phases)
@@ -1366,6 +1358,7 @@ pub const Level = struct {
                     f.grect(sx - 1, sy - 1, 5, 5, pal.SHIELD_GLOW.scale(0.45 + 0.7 * puls));
                     f.rect(sx, sy, 2, 2, pal.SHIELD.scale(0.8 + 0.4 * puls));
                     f.gpx(sx, sy, pal.SHIELD.scale(0.35));
+                    drawOrbit(f, sx, sy, t, pal.SHIELD, 3, 3.5, 5.0, 1, false);
                 },
                 .key => {
                     // a small key glyph: a bow (ring) + shaft + tooth, in colour
@@ -1380,6 +1373,7 @@ pub const Level = struct {
                     f.px(sx + 2, sy + 2, cc); // tooth
                     f.px(sx + 1, sy, pal.WHITE.scale(0.5 * puls)); // glint
                     f.grect(sx - 1, sy - 1, 5, 5, c.scale(0.22 * puls));
+                    drawOrbit(f, sx + 1, sy + 1, t, c, 3, 3.5, 5.5, 1, false);
                 },
             }
         }
@@ -1401,5 +1395,28 @@ pub const Level = struct {
         f.grect(cx - 2, cy - 2, 5, 5, glow.scale(0.6 + 0.6 * puls));
         f.rect(cx - 1, cy - 1, 3, 3, col.scale(0.9 + 0.4 * puls));
         f.px(cx, cy, pal.WHITE);
+    }
+
+    /// Orbiting energy points around a pickup — the "rotating" flourish. `n` points
+    /// circle the centre (gently breathing radius); `dir` ±1 is the spin direction;
+    /// `trail` adds a dim comet tail behind each (used to amp the ROTO pickup with
+    /// two counter-rotating rings). Stepped angle clock so it's a tidy 18 fps spin.
+    fn drawOrbit(f: *movy.Frame, cx: i32, cy: i32, t: f32, col: pal.V3, n: i32, radius: f32, speed: f32, dir: f32, trail: bool) void {
+        const ta = @floor(t * 18.0) / 18.0;
+        const r = radius + 0.5 * @sin(ta * 2.2);
+        var i: i32 = 0;
+        while (i < n) : (i += 1) {
+            const a = dir * ta * speed +
+                @as(f32, @floatFromInt(i)) * (std.math.tau / @as(f32, @floatFromInt(n)));
+            const ox = cx + @as(i32, @intFromFloat(@cos(a) * r));
+            const oy = cy + @as(i32, @intFromFloat(@sin(a) * r));
+            if (trail) {
+                const ax = cx + @as(i32, @intFromFloat(@cos(a - dir * 0.5) * r));
+                const ay = cy + @as(i32, @intFromFloat(@sin(a - dir * 0.5) * r));
+                f.gpx(ax, ay, col.scale(0.3));
+            }
+            f.gpx(ox, oy, col.scale(0.55));
+            f.px(ox, oy, pal.WHITE.lerp(col, 0.4));
+        }
     }
 };
