@@ -52,6 +52,19 @@ pub const CORE_HAZE = v3(0.45, 0.10, 0.40); // ascension glow band
 // (magenta is invariant under the R<->B phase swap, so phase levels stay gold).
 pub const CORE_TINT = v3(1.00, 0.72, 1.00);
 
+// UNDERNET — the deep data-sprawl (L5). A NO-PHASE sector: a vast green
+// labyrinth beneath the system, distinct from cyan/gold/magenta. (The warmth
+// swap is firewall-only, so this green never gets scrambled.)
+pub const UNDERNET_TOP = v3(0.012, 0.046, 0.028); // dark green-black (top)
+pub const UNDERNET_BOT = v3(0.003, 0.012, 0.008); // near-black (depths)
+pub const UNDERNET_SLAB = v3(0.016, 0.060, 0.038); // colossal far data-blocks
+pub const UNDERNET_SLAB_EDGE = v3(0.07, 0.28, 0.17);
+pub const UNDERNET_GRID_FAR = v3(0.020, 0.105, 0.062); // receding lattice
+pub const UNDERNET_MOTE = v3(0.32, 0.90, 0.48); // drifting data fragments
+pub const UNDERNET_NODE = v3(0.55, 1.00, 0.60); // bright glints / card colour
+// global optic: a green wash mild enough to keep cyan-player/orange-foe legible
+pub const UNDERNET_TINT = v3(0.80, 1.04, 0.82);
+
 // ------------------------------------------------------------ world tiles
 pub const TILE_BODY = v3(0.014, 0.105, 0.135);
 pub const TILE_BODY_DARK = v3(0.008, 0.062, 0.082);

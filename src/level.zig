@@ -60,7 +60,7 @@ pub const Tile = enum(u8) {
     }
 };
 
-pub const Theme = enum { transit, firewall, core };
+pub const Theme = enum { transit, firewall, core, undernet };
 
 /// A moving platform / tram / elevator, authored per-level in tile units.
 /// It ping-pongs (constant speed) between its start and start+(dx,dy) tiles.

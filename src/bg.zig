@@ -43,6 +43,10 @@ pub fn draw(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32, theme: level.Theme) 
         drawCoreBg(f, cam_x, cam_y, t);
         return;
     }
+    if (theme == .undernet) {
+        drawUndernetBg(f, cam_x, cam_y, t);
+        return;
+    }
     const firewall = theme == .firewall;
 
     // ---- sky gradient (covers whole frame; everything draws over it)
@@ -349,6 +353,68 @@ fn drawCoreBg(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32) void {
     while (dy < 14) : (dy += 1) {
         const b = 1.0 - ff(dy) / 14.0;
         f.ghline(0, dy, f.w, pal.CORE_HAZE.scale(b * 0.16));
+    }
+}
+
+// ============================================================ UNDERNET (sprawl)
+// L5's background: a vast green data-labyrinth seen from deep inside. A receding
+// lattice scrolls in BOTH axes (it's a wide AND tall maze), colossal far slabs
+// give cavern scale, and green data-fragments drift through. No horizon.
+fn drawUndernetBg(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32) void {
+    // deep green vertical gradient
+    var y: i32 = 0;
+    while (y < f.h) : (y += 1) {
+        const ty = ff(y) / ff(f.h - 1);
+        f.hline(0, y, f.w, pal.UNDERNET_TOP.lerp(pal.UNDERNET_BOT, ty));
+    }
+
+    // colossal far slabs (parallax 0.12) — distant data-blocks for scale
+    const period: f32 = 150.0;
+    const ox = cam_x * 0.12;
+    const oy = cam_y * 0.12;
+    const k0 = fi(@floor((ox - period) / period));
+    const k1 = fi(@floor((ox + ff(f.w) + period) / period));
+    var k = k0;
+    while (k <= k1) : (k += 1) {
+        const seed = @as(u32, @bitCast(k)) +% 2027;
+        const sx = fi(ff(k) * period - ox + ff(@as(i32, @intCast(hash(seed) % 40))));
+        const sw = 40 + @as(i32, @intCast(hash(seed *% 3) % 50));
+        const sh = 46 + @as(i32, @intCast(hash(seed *% 5) % 80));
+        const sy = fi(ff(@as(i32, @intCast(hash(seed *% 7) % 36))) - oy);
+        f.rect(sx, sy, sw, sh, pal.UNDERNET_SLAB);
+        f.rectOutline(sx, sy, sw, sh, pal.UNDERNET_SLAB_EDGE.scale(0.5));
+        var yy = sy + 6;
+        while (yy < sy + sh) : (yy += 9) {
+            f.hline(sx + 1, yy, sw - 2, pal.UNDERNET_SLAB_EDGE.scale(0.16));
+        }
+    }
+
+    // receding lattice in both axes (parallax 0.3)
+    const gx = cam_x * 0.3;
+    const gy = cam_y * 0.3;
+    const sp: f32 = 18.0;
+    var vx = @mod(-gx, sp) - sp;
+    while (vx < ff(f.w) + sp) : (vx += sp) {
+        f.vline(fi(vx), 0, f.h, pal.UNDERNET_GRID_FAR);
+    }
+    var hy = @mod(-gy, sp) - sp;
+    while (hy < ff(f.h) + sp) : (hy += sp) {
+        f.hline(0, fi(hy), f.w, pal.UNDERNET_GRID_FAR);
+    }
+
+    // drifting data fragments (parallax 0.25), moving in both axes
+    var i: u32 = 0;
+    while (i < 46) : (i += 1) {
+        const fidx = ff(@intCast(i));
+        const speed = 0.2 + hashf(i * 7 + 1) * 0.5;
+        const spanx = ff(f.w) + 20.0;
+        const spany = ff(f.h) + 20.0;
+        var mx = hashf(i * 3) * spanx + t * speed * 6.0 - cam_x * 0.25;
+        mx = @mod(mx, spanx) - 10.0;
+        var my = hashf(i * 5 + 2) * spany - cam_y * 0.25 + @sin(t * 0.5 + fidx) * 2.0;
+        my = @mod(my, spany) - 10.0;
+        const b = 0.2 + 0.6 * hashf(i * 11 + 3);
+        f.gpx(fi(mx), fi(my), pal.UNDERNET_MOTE.scale(b * 0.18));
     }
 }
 

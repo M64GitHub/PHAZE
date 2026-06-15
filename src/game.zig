@@ -207,6 +207,7 @@ pub const Game = struct {
             .transit => pal.RIBBON,
             .firewall => pal.v3(1.0, 0.80, 0.38),
             .core => pal.CORE_MOTE,
+            .undernet => pal.UNDERNET_NODE,
         };
     }
 
@@ -1535,7 +1536,12 @@ pub const Game = struct {
         // CORE = a static magenta optic. It's a NO-PHASE theme on purpose:
         // magenta is invariant under the R<->B swap, so the phase flip wouldn't
         // read on it — phase levels stay on the cyan/gold FIREWALL theme.
-        const base_tint = if (self.lvl.theme == .core) pal.CORE_TINT else pal.WHITE;
+        const base_tint = if (self.lvl.theme == .core)
+            pal.CORE_TINT
+        else if (self.lvl.theme == .undernet)
+            pal.UNDERNET_TINT
+        else
+            pal.WHITE;
         f.tint = switch (self.state) {
             .dying => pal.v3(1.0, 0.62, 0.55),
             .game_over => pal.v3(0.80, 0.52, 0.50),
