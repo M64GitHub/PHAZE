@@ -129,7 +129,7 @@ pub fn loadPack(arena: std.mem.Allocator, dir_path: []const u8) ![]const level.L
 }
 
 /// Parse the `N` from a `level-<N>.txt` filename; any other name -> null.
-fn levelIndexOf(fname: []const u8) ?usize {
+pub fn levelIndexOf(fname: []const u8) ?usize {
     const prefix = "level-";
     const suffix = ".txt";
     if (fname.len <= prefix.len + suffix.len) return null;
@@ -137,6 +137,24 @@ fn levelIndexOf(fname: []const u8) ?usize {
     if (!std.mem.endsWith(u8, fname, suffix)) return null;
     const digits = fname[prefix.len .. fname.len - suffix.len];
     return std.fmt.parseInt(usize, digits, 10) catch null;
+}
+
+/// The 0-based play index `loadPack` assigns to `filename` within `dir_path`
+/// (level files are ordered ascending by N). null if `filename` isn't a level
+/// file or the dir can't be read. Lets the editor pick the `--start` that maps
+/// to the level it's editing, even with non-contiguous N.
+pub fn packIndexOf(dir_path: []const u8, filename: []const u8) ?usize {
+    const target = levelIndexOf(filename) orelse return null;
+    var dir = std.fs.cwd().openDir(dir_path, .{ .iterate = true }) catch return null;
+    defer dir.close();
+    var rank: usize = 0;
+    var it = dir.iterate();
+    while (it.next() catch return null) |entry| {
+        if (entry.kind != .file) continue;
+        const n = levelIndexOf(entry.name) orelse continue;
+        if (n < target) rank += 1;
+    }
+    return rank;
 }
 
 fn readFileAlloc(allocator: std.mem.Allocator, path: []const u8) ![]u8 {

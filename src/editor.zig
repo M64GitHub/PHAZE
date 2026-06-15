@@ -228,6 +228,7 @@ pub const Editor = struct {
     want_quit: bool = false, // hard quit (Q)
     want_back: bool = false, // ESC from edit: return to the browser
     pending_back: bool = false, // armed unsaved-discard guard
+    want_playtest: bool = false, // T: save + spawn the game on this level
 
     notice_buf: [48]u8 = undefined,
     notice_len: usize = 0,
@@ -397,6 +398,7 @@ pub const Editor = struct {
                                 'p', 'P' => self.placeChar('P'),
                                 'e', 'E' => self.placeChar('X'),
                                 's', 'S' => self.save(),
+                                't', 'T' => self.want_playtest = true,
                                 'r', 'R' => self.openResize(),
                                 'm', 'M' => self.openMeta(),
                                 'g', 'G' => self.pickBrush(),
@@ -1132,6 +1134,7 @@ pub const Editor = struct {
                 "P  /  E    place player  /  exit",
                 "TAB        focus palette   (UP/DOWN select)",
                 "V          preview <-> edit",
+                "T          playtest — spawn the game on this level",
                 "S          save        R   resize the level",
                 "M          edit metadata (name/theme/phase/music)",
                 "?          toggle this help",
@@ -1201,7 +1204,7 @@ pub const Editor = struct {
         }
 
         const hint = if (self.mode == .edit)
-            "ARROWS move  SPACE place/edit  G pick  X erase  V preview  S save  ? help  ESC back"
+            "ARROWS move  SPACE place/edit  G pick  X erase  V preview  T play  S save  ? help  ESC back"
         else
             "PREVIEW — ARROWS scroll   V edit   ESC edit   Q quit";
         _ = screen.output_surface.putStrXY(hint, 1, rows - 1, TXT_DIM, TXT_BG);
@@ -1882,6 +1885,57 @@ const Term = struct {
     dout: *movy.DiffOutput,
 };
 
+/// In-editor playtest: save the level, hand the terminal to a freshly spawned
+/// game (`phaze --levels <dir> --start <thisLevel>`), and reclaim it on exit.
+/// Only valid for `level-N.txt` files — that's what the `--levels` loader reads.
+fn runPlaytest(allocator: std.mem.Allocator, ed: *Editor) void {
+    const base = std.fs.path.basename(ed.path);
+    if (levelfile.levelIndexOf(base) == null) {
+        ed.notify("PLAY NEEDS level-N.txt");
+        return;
+    }
+    ed.save();
+    const dir = std.fs.path.dirname(ed.path) orelse ".";
+    const idx = levelfile.packIndexOf(dir, base) orelse 0;
+    var idxbuf: [12]u8 = undefined;
+    const idxs = std.fmt.bufPrint(&idxbuf, "{d}", .{idx}) catch "0";
+
+    // the game binary sits next to phaze-edit (zig-out/bin/phaze)
+    const exedir = std.fs.selfExeDirPathAlloc(allocator) catch {
+        ed.notify("PLAY: NO BIN");
+        return;
+    };
+    defer allocator.free(exedir);
+    const game = std.fs.path.join(allocator, &.{ exedir, "phaze" }) catch {
+        ed.notify("PLAY: NO BIN");
+        return;
+    };
+    defer allocator.free(game);
+
+    // hand the terminal over: leave raw mode + the alternate screen so the
+    // child game owns the tty (it sets up / tears down its own modes)
+    movy.terminal.endAlternateScreen();
+    movy.terminal.endRawMode();
+
+    var child = std.process.Child.init(
+        &.{ game, "--levels", dir, "--start", idxs },
+        allocator,
+    );
+    child.stdin_behavior = .Inherit;
+    child.stdout_behavior = .Inherit;
+    child.stderr_behavior = .Inherit;
+    const result = child.spawnAndWait();
+
+    // take the terminal back: raw + alt screen, mouse-reporting off, clear
+    movy.terminal.beginRawMode() catch {};
+    movy.terminal.beginAlternateScreen() catch {};
+    _ = std.posix.write(std.posix.STDOUT_FILENO, "\x1b[?1003l\x1b[?1006l\x1b[?1000l\x1b[2J") catch {};
+    // drop any input the child left buffered so we don't act on stray bytes
+    while (movy.input.get() catch null) |_| {}
+
+    if (result) |_| ed.notify("BACK FROM PLAY") else |_| ed.notify("PLAY FAILED");
+}
+
 fn editLoop(allocator: std.mem.Allocator, screen: *movy.Screen, frame: *movy.Frame, dout: *movy.DiffOutput, ed: *Editor) !void {
     ed.want_back = false;
     var next_deadline: i128 = std.time.nanoTimestamp();
@@ -1889,6 +1943,13 @@ fn editLoop(allocator: std.mem.Allocator, screen: *movy.Screen, frame: *movy.Fra
         next_deadline += cfg.FRAME_NS;
         while (try movy.input.get()) |ev| ed.handleEvent(ev);
         if (ed.want_back or ed.want_quit) break;
+        if (ed.want_playtest) {
+            ed.want_playtest = false;
+            runPlaytest(allocator, ed);
+            dout.force_full = true; // the child clobbered the screen — repaint all
+            next_deadline = std.time.nanoTimestamp();
+            continue;
+        }
         ed.update();
         frame.glow_decay = glowFor(ed.glow_wipe);
         frame.beginFrame();

@@ -51,7 +51,7 @@ error (it won't silently create one). The editor links **no audio** — it's lea
 | Mode | What it is |
 |------|-----------|
 | **EDIT** | Static world. Cursor + palette, place/erase, dialogs. Movers sit at their start with a ghosted **travel-envelope** so you can see where they go. |
-| **PREVIEW** (`V`) | The world comes alive — movers ping-pong, lasers blink, conveyors scroll, pads/pickups shimmer. Arrows **pan the camera**. No player (that's the upcoming play feature). |
+| **PREVIEW** (`V`) | The world comes alive — movers ping-pong, lasers blink, conveyors scroll, pads/pickups shimmer. Arrows **pan the camera**. No player here — to actually *play* the level, press **`T`** (playtest). |
 
 `ESC` steps up a level: **preview → edit → browser → quit**.
 
@@ -80,6 +80,7 @@ error (it won't silently create one). The editor links **no audio** — it's lea
 | `R` | **resize** the level |
 | `M` | edit **metadata** (name / theme / phase / music) |
 | `V` | switch to **preview** |
+| `T` | **playtest** — save, then launch the game on this level (`ESC`/`Q` in-game returns here) |
 | `S` | save |
 | `?` | toggle the help overlay |
 | `ESC` | back to the browser (if unsaved: warns once, press again to discard) |
@@ -158,6 +159,17 @@ so every existing element keeps its position.
 
 ---
 
+## Playtest (`T`)
+
+Press **`T`** in EDIT mode to play the level you're editing without leaving the
+editor. It **saves**, hands the terminal to a freshly-spawned game
+(`phaze --levels <thisPack> --start <thisLevel>`), and drops you back into the
+editor when the game exits (`ESC`/`Q`). Only `level-N.txt` files can be
+playtested — that's the pack format the game loads. Reachability isn't
+auto-verified for custom packs, so `T` is how you feel-test them.
+
+---
+
 ## Level packs & the file format
 
 A **pack** is a directory of `level-N.txt` files (`N` = play order). The editor
@@ -194,8 +206,9 @@ w wall-crawler       W walker-heavy  z splitter
 P player   X exit    C checkpoint  B boss        1-9 teleport pads
 ```
 
-This same `levelfile.zig` parser will load packs into the game once
-`phaze --levels <dir>` lands (the edit → play loop).
+This same `levelfile.zig` parser loads packs into the game: run a whole pack
+with `phaze --levels <dir>` (optionally `--start <N>`), or just press **`T`** in
+the editor to playtest the level you're on — the edit → play loop, closed.
 
 ---
 
