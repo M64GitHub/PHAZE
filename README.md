@@ -254,6 +254,12 @@ editing and drops you back when you're done. Full guide: **[EDITOR.md](EDITOR.md
 
 ## Roadmap
 
-- more transits, a boss made of destructible blocks
-- polarity mechanic (cyan/orange phase switching) as a late-level gimmick
-- music ducking / beat-reactive grid pulses
+- **Chapter 2** — new sectors, a recurring boss, a final ascent
+- more enemies + the **ROTO swarm** (a dive-bombing drift cloud)
+- a **FLOW / momentum** meter for run'n'gun pacing
+- **community levels** — share `level-N.txt` packs built in the editor
+- a true **audio-reactive grid** (a live output-level tap)
+
+## License
+
+[MIT](LICENSE) © 2026 m64 — built with [movy](https://github.com/M64GitHub/movy).
