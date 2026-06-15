@@ -262,6 +262,32 @@ editing and drops you back when you're done. Full guide: **[EDITOR.md](EDITOR.md
 - **community levels** — share `level-N.txt` packs built in the editor
 - a true **audio-reactive grid** (a live output-level tap)
 
+## Credits
+
+PHAZE is an experiment in **agentic engineering** — a game built almost entirely
+by AI under human direction, and a small bet that this is a genuinely good way to
+make things.
+
+The vision, the design calls, the level-craft, the endless playtesting and every
+final *"yes — that feels right"* are **m64's**. The execution — engine work, game
+code, the procedural sound effects, and the in-repo level editor — was written by
+**Claude** (Anthropic's **Opus 4.8** and **Fable 5**, driven through **Claude
+Code**). The soundtrack was composed with **[Suno AI](https://suno.com/)**. Every
+machine here worked from m64's prompts, notes and feedback.
+
+It isn't "an AI made a game," and it isn't "a human typed it all by hand." It's a
+real human ↔ AI collaboration: a person bringing taste, intent and judgment; the
+AI bringing execution at speed — iterating screenshot by screenshot, commit by
+commit, until it *felt* right. PHAZE is what came out of that loop.
+
+| role | by |
+|------|----|
+| **Direction · design · playtesting** | m64 |
+| **Code & level editor** | Claude Code — Opus 4.8 · Fable 5 |
+| **Music** | [Suno AI](https://suno.com/), directed by m64 |
+| **Sound effects** | procedurally synthesized in-engine |
+| **Engine** | [movy](https://github.com/M64GitHub/movy) |
+
 ## License
 
 [MIT](LICENSE) © 2026 m64 — built with [movy](https://github.com/M64GitHub/movy).
