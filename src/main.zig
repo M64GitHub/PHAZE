@@ -372,6 +372,13 @@ fn runTerminal(
         @as(i32, @intCast(view_rows)));
     screen.setXY(@divTrunc(off_cols, 2), @divTrunc(off_rows, 2) * 2);
 
+    // movy's Screen.init runs colorClear with its DEFAULT bg (0x20 dark gray)
+    // BEFORE we override bg_color to black — and at the terminal's top-left, not
+    // our centered offset — leaving a gray viewport-sized block up there. Wipe
+    // the whole terminal to true-black so the margins match (SGR bg=black, then
+    // erase-display uses it).
+    _ = try std.posix.write(std.posix.STDOUT_FILENO, "\x1b[48;2;0;0;0m\x1b[2J\x1b[H");
+
     const frame = try movy.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
     defer frame.deinit();
     const game = try game_mod.Game.init(allocator);

@@ -1929,7 +1929,7 @@ fn runPlaytest(allocator: std.mem.Allocator, ed: *Editor) void {
     // take the terminal back: raw + alt screen, mouse-reporting off, clear
     movy.terminal.beginRawMode() catch {};
     movy.terminal.beginAlternateScreen() catch {};
-    _ = std.posix.write(std.posix.STDOUT_FILENO, "\x1b[?1003l\x1b[?1006l\x1b[?1000l\x1b[2J") catch {};
+    _ = std.posix.write(std.posix.STDOUT_FILENO, "\x1b[?1003l\x1b[?1006l\x1b[?1000l\x1b[48;2;0;0;0m\x1b[2J\x1b[H") catch {};
     // drop any input the child left buffered so we don't act on stray bytes
     while (movy.input.get() catch null) |_| {}
 
@@ -2004,6 +2004,10 @@ fn openTerminal(allocator: std.mem.Allocator) !?struct { screen: movy.Screen, vi
     const off_cols = @as(i32, @intCast(ts.width)) - cfg.view_w;
     const off_rows = @as(i32, @intCast(ts.height)) - @as(i32, @intCast(view_rows));
     screen.setXY(@divTrunc(off_cols, 2), @divTrunc(off_rows, 2) * 2);
+    // movy's Screen.init paints a dark-gray rect (its default bg 0x20) at the
+    // terminal's top-left before we set bg_color=black; wipe to true-black so the
+    // margins around the centered viewport aren't gray.
+    _ = try std.posix.write(std.posix.STDOUT_FILENO, "\x1b[48;2;0;0;0m\x1b[2J\x1b[H");
     return .{ .screen = screen, .view_rows = view_rows };
 }
 
