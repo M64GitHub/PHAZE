@@ -148,6 +148,9 @@ pub const LEVEL_DONE_DWELL: u32 = 110;
 pub const SCORE_STRIDER: u32 = 100;
 pub const SCORE_DRONE: u32 = 150;
 pub const SCORE_TURRET: u32 = 250;
+pub const SCORE_CRAWLER: u32 = 150;
+pub const SCORE_WALKER: u32 = 300; // armored, 2 stomps or rail
+pub const SCORE_SPLITTER: u32 = 120; // plus the minis it sheds
 pub const SCORE_CUBE: u32 = 50;
 // every this-many points crossed fires a celebratory "milestone" pop at the
 // player (a bigger pickup-pop + a flashed score toast).

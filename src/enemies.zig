@@ -35,6 +35,8 @@ pub const Enemy = struct {
     hit_flash: u8 = 0,
     phase: cfg.Phase = .blue, // turret bolt polarity (FIREWALL)
     bolts_absorbable: bool = false, // phased bolts vs always-hurt
+    gx: i8 = 0, // wall-crawler attach direction (toward the clung surface)
+    gy: i8 = 1,
 
     pub inline fn pxX(self: *const Enemy) i32 {
         return @divFloor(self.x, cfg.SUB);
@@ -119,7 +121,65 @@ pub const Enemies = struct {
                     e.phase = sp.phase; // MIRROR identity (override parity)
                     e.bolts_absorbable = true; // its bolts are always phased
                 },
+                .wall_crawler => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 5;
+                    e.h = 5;
+                    e.hp = @intCast(cfg.scaleHp(2, dp.enemy_hp_mul));
+                    // cling to an adjacent solid surface (floor > ceiling > walls)
+                    if (lvl.solidTile(sp.tx, sp.ty + 1)) {
+                        e.gx = 0;
+                        e.gy = 1;
+                    } else if (lvl.solidTile(sp.tx, sp.ty - 1)) {
+                        e.gx = 0;
+                        e.gy = -1;
+                    } else if (lvl.solidTile(sp.tx + 1, sp.ty)) {
+                        e.gx = 1;
+                        e.gy = 0;
+                    } else if (lvl.solidTile(sp.tx - 1, sp.ty)) {
+                        e.gx = -1;
+                        e.gy = 0;
+                    } else {
+                        e.gx = 0;
+                        e.gy = 1;
+                    }
+                },
+                .walker_heavy => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 7; // wide & chunky
+                    e.h = 5;
+                    e.hp = @intCast(cfg.scaleHp(4, dp.enemy_hp_mul));
+                },
+                .splitter => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 5;
+                    e.h = 5;
+                    e.hp = @intCast(cfg.scaleHp(2, dp.enemy_hp_mul));
+                    e.state = 0; // a full splitter (minis are state == 1)
+                },
             }
+        }
+    }
+
+    /// Spawn a small splitter "mini" at a pixel position into a free pool slot
+    /// (called when a full splitter dies). Minis (state == 1) never re-split.
+    pub fn spawnSplitterMini(self: *Enemies, x_px: i32, y_px: i32, dir: i32) void {
+        for (&self.pool) |*e| {
+            if (e.active) continue;
+            e.* = .{};
+            e.active = true;
+            e.kind = .splitter;
+            e.state = 1; // mini
+            e.x = x_px * cfg.SUB;
+            e.y = y_px * cfg.SUB;
+            e.w = 3;
+            e.h = 3;
+            e.hp = 1;
+            e.dir = dir;
+            return;
         }
     }
 
@@ -153,9 +213,53 @@ pub const Enemies = struct {
                 .mirror => if (updateMirror(e, wpn, plr_cx, plr_cy)) {
                     volleys +|= 1;
                 },
+                .wall_crawler => updateCrawler(e, lvl),
+                .walker_heavy => updateStrider(e, lvl), // patrols like a strider
+                .splitter => updateStrider(e, lvl),
             }
         }
         return volleys;
+    }
+
+    /// WALL-CRAWLER: a strider generalised to any attach surface. `gx,gy` points
+    /// at the clung surface; it moves along the perpendicular and reverses at a
+    /// wall ahead or an edge where the surface drops away. (Corner-WRAPPING is a
+    /// future upgrade; for now it patrols its surface and turns back.)
+    fn updateCrawler(e: *Enemy, lvl: *const level.Level) void {
+        const speed: i32 = 64;
+        const fwx: i32 = e.dir * @as(i32, e.gy); // fwd is perpendicular to attach
+        const fwy: i32 = -e.dir * @as(i32, e.gx);
+        e.vx = fwx * speed;
+        e.vy = fwy * speed;
+        const ox = e.pxX();
+        const oy = e.pxY();
+        e.x += e.vx;
+        e.y += e.vy;
+        const nx = e.pxX();
+        const ny = e.pxY();
+        if (nx == ox and ny == oy) return;
+        // wall ahead → revert and turn back
+        if (lvl.rectHitsBody(nx, ny, e.w, e.h)) {
+            e.x = ox * cfg.SUB;
+            e.y = oy * cfg.SUB;
+            e.dir = -e.dir;
+            return;
+        }
+        // surface gone ahead (on the attach side, at the leading edge)? turn back
+        var ax: i32 = nx;
+        var ay: i32 = ny;
+        if (e.gy != 0) { // attach vertical: probe attach-side y at leading fwd x
+            ay = if (e.gy > 0) ny + e.h else ny - 1;
+            ax = if (fwx > 0) nx + e.w - 1 else nx;
+        } else { // attach horizontal: probe attach-side x at leading fwd y
+            ax = if (e.gx > 0) nx + e.w else nx - 1;
+            ay = if (fwy > 0) ny + e.h - 1 else ny;
+        }
+        if (!level.Level.isBody(lvl.tileAtPx(ax, ay))) {
+            e.x = ox * cfg.SUB;
+            e.y = oy * cfg.SUB;
+            e.dir = -e.dir;
+        }
     }
 
     fn updateStrider(e: *Enemy, lvl: *const level.Level) void {
@@ -337,8 +441,84 @@ pub const Enemies = struct {
                 .drone => drawDrone(f, e, sx, sy, flash, t),
                 .turret => drawTurret(f, e, sx, sy, flash),
                 .mirror => drawMirror(f, e, sx, sy, flash, t, e.phase == plr_phase),
+                .wall_crawler => drawCrawler(f, e, sx, sy, flash),
+                .walker_heavy => drawWalker(f, e, sx, sy, flash),
+                .splitter => drawSplitter(f, e, sx, sy, flash),
             }
         }
+    }
+
+    /// WALL-CRAWLER: an armored bug; grip-legs poke out on the attach side.
+    fn drawCrawler(f: *movy.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+        const body = pal.ENEMY_BODY.lerp(pal.WHITE, flash);
+        const dark = pal.ENEMY_DARK.lerp(pal.WHITE, flash);
+        f.rect(sx, sy, 5, 5, dark.scale(0.7)); // dark carapace base
+        f.rect(sx + 1, sy + 1, 3, 3, body); // shell
+        f.px(sx + 1, sy + 1, body.scale(1.1));
+        f.px(sx + 3, sy + 1, body.scale(1.1));
+        f.px(sx + 2, sy + 2, pal.ENEMY_CORE.lerp(pal.WHITE, flash)); // core
+        // grip-legs on the attach side, 2-frame shuffle
+        const ph = @mod(e.t / 6, 2);
+        const a: i32 = if (ph == 0) 0 else 1;
+        const b: i32 = if (ph == 0) 4 else 3;
+        if (e.gy > 0) {
+            f.px(sx + a, sy + 4, dark);
+            f.px(sx + b, sy + 4, dark);
+        } else if (e.gy < 0) {
+            f.px(sx + a, sy, dark);
+            f.px(sx + b, sy, dark);
+        } else if (e.gx > 0) {
+            f.px(sx + 4, sy + a, dark);
+            f.px(sx + 4, sy + b, dark);
+        } else {
+            f.px(sx, sy + a, dark);
+            f.px(sx, sy + b, dark);
+        }
+        f.grect(sx, sy, 5, 5, pal.ENEMY_GLOW.scale(0.45 + flash));
+    }
+
+    /// WALKER-HEAVY: a wide, plated strider — armor seams + an eye on the face.
+    fn drawWalker(f: *movy.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+        const body = pal.ENEMY_BODY.lerp(pal.WHITE, flash);
+        const dark = pal.ENEMY_DARK.lerp(pal.WHITE, flash);
+        const core = pal.ENEMY_CORE.lerp(pal.WHITE, flash);
+        f.rect(sx, sy, 7, 3, dark); // heavy armor base
+        f.rect(sx + 1, sy, 5, 2, body); // upper plate
+        f.hline(sx, sy, 7, core.scale(0.7)); // top rim
+        f.vline(sx + 2, sy, 3, dark.scale(0.6)); // armor seams
+        f.vline(sx + 4, sy, 3, dark.scale(0.6));
+        f.px(sx + (if (e.dir > 0) @as(i32, 6) else 0), sy + 1, pal.WHITE); // eye
+        const ph = @mod(e.t / 8, 2);
+        if (ph == 0) {
+            f.vline(sx, sy + 3, 2, dark);
+            f.vline(sx + 3, sy + 3, 2, dark);
+            f.vline(sx + 6, sy + 3, 2, dark);
+        } else {
+            f.vline(sx + 1, sy + 3, 2, dark);
+            f.vline(sx + 5, sy + 3, 2, dark);
+        }
+        f.grect(sx, sy, 7, 5, pal.ENEMY_GLOW.scale(0.5 + flash));
+    }
+
+    /// SPLITTER: a fractured cluster (full) or a tiny blob (mini, state == 1).
+    fn drawSplitter(f: *movy.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32) void {
+        const body = pal.ENEMY_BODY.lerp(pal.WHITE, flash);
+        const core = pal.ENEMY_CORE.lerp(pal.WHITE, flash);
+        if (e.state == 1) {
+            f.rect(sx, sy, 3, 3, body); // mini blob
+            f.px(sx + 1, sy + 1, core);
+            f.grect(sx, sy, 3, 3, pal.ENEMY_GLOW.scale(0.4 + flash));
+            return;
+        }
+        // full: four sub-cells split by a bright fracture cross (telegraphs it)
+        f.rect(sx, sy, 2, 2, body);
+        f.rect(sx + 3, sy, 2, 2, body);
+        f.rect(sx, sy + 3, 2, 2, body);
+        f.rect(sx + 3, sy + 3, 2, 2, body);
+        f.vline(sx + 2, sy, 5, core.scale(0.7));
+        f.hline(sx, sy + 2, 5, core.scale(0.7));
+        f.px(sx + 2, sy + 2, pal.WHITE.scale(0.85));
+        f.grect(sx, sy, 5, 5, pal.ENEMY_GLOW.scale(0.5 + flash));
     }
 
     fn drawMirror(

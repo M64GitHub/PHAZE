@@ -1161,6 +1161,15 @@ pub const Game = struct {
             );
             self.lvl.stampEnergy(e.centerX(), e.centerY(), 0.25, 1);
             self.audio.play(.hit);
+            // WALKER-HEAVY sheds collectible shards each time it's chipped.
+            if (e.kind == .walker_heavy) self.parts.burst(
+                @floatFromInt(e.centerX()),
+                @floatFromInt(e.centerY()),
+                5,
+                pal.ENEMY_DARK,
+                1.0,
+                .shard,
+            );
         }
     }
 
@@ -1174,6 +1183,9 @@ pub const Game = struct {
             .drone => cfg.SCORE_DRONE,
             .turret => cfg.SCORE_TURRET,
             .mirror => cfg.SCORE_DRONE,
+            .wall_crawler => cfg.SCORE_CRAWLER,
+            .walker_heavy => cfg.SCORE_WALKER,
+            .splitter => if (e.state == 1) @as(u32, 40) else cfg.SCORE_SPLITTER,
         }, pal.ENEMY_CORE);
         self.parts.derezRect(
             e.pxX(),
@@ -1197,6 +1209,14 @@ pub const Game = struct {
         self.fxs.stop(cfg.HITSTOP_KILL);
         self.addFlash(0.07, pal.ENEMY_CORE);
         self.audio.play(if (was_turret) .explosion_big else .explosion);
+        // SPLITTER: a full one breaks into two minis on death (minis, state == 1,
+        // never re-split). TODO: let fast shard-collection cancel the split.
+        if (e.kind == .splitter and e.state == 0) {
+            const mx = e.centerX();
+            const my = e.pxY();
+            self.foes.spawnSplitterMini(mx - 4, my, -1);
+            self.foes.spawnSplitterMini(mx + 1, my, 1);
+        }
     }
 
     fn collectWeapon(

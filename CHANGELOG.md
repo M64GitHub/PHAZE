@@ -3,6 +3,32 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.23.0] — 2026-06-15
+
+**Three new enemies** — the threat roster for L5 (and reusable everywhere).
+
+### Added
+- **WALL-CRAWLER** (`w`) — patrols *any* surface. It clings to whichever solid
+  it spawns against (floor / ceiling / either wall) and crawls along it,
+  reversing at a wall ahead or where the surface drops off — so a vertical maze
+  gets threats from above and the sides. (Corner-*wrapping* is a noted v2.)
+- **WALKER-HEAVY** (`W`) — a wide, plated strider: **2 stomps or a rail** to
+  drop, and it **sheds collectible shards** each time you chip it.
+- **SPLITTER** (`z`) — on death it **breaks into two fast minis** (which don't
+  re-split). *(TODO: let quick shard-collection cancel the split — the risk/
+  reward version.)*
+- Per-kind scores (`SCORE_CRAWLER/WALKER/SPLITTER`); minis are worth a little.
+
+### Learned
+52. **One AI generalises to every surface with an attach vector.** The
+    wall-crawler is the strider with a `(gx,gy)` "down toward the surface" added:
+    movement is the perpendicular, and the floor/edge probe is the *same* check
+    with axes swapped by whether the attach is vertical or horizontal — so floor,
+    ceiling and both walls are one function, not four. And **runtime enemy spawns
+    (the splitter's minis) need no bookkeeping**: update/draw already iterate the
+    whole fixed pool by the `active` flag, so dropping a new enemy into any free
+    slot just works — no `count` to maintain, safe even mid-iteration.
+
 ## [0.22.0] — 2026-06-15
 
 **ROTO gate — the beam earns its keep.** A lock only the planted ROTO beam can

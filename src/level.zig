@@ -136,7 +136,15 @@ pub const Pickup = struct {
     // shimmer phase derived from position; no per-pickup state needed
 };
 
-pub const EnemyKind = enum { strider, drone, turret, mirror };
+pub const EnemyKind = enum {
+    strider,
+    drone,
+    turret,
+    mirror,
+    wall_crawler, // patrols any surface (floor/ceiling/walls), reverses at ends
+    walker_heavy, // wide armored strider: 2 stomps or rail, sheds shards
+    splitter, // breaks into two minis on death (minis use state == 1)
+};
 
 pub const EnemySpawn = struct {
     kind: EnemyKind,
@@ -295,6 +303,9 @@ pub const Level = struct {
                     't' => self.addEnemy(.turret, tx, ty, .blue),
                     'm' => self.addEnemy(.mirror, tx, ty, .blue),
                     'M' => self.addEnemy(.mirror, tx, ty, .red),
+                    'w' => self.addEnemy(.wall_crawler, tx, ty, .blue),
+                    'W' => self.addEnemy(.walker_heavy, tx, ty, .blue),
+                    'z' => self.addEnemy(.splitter, tx, ty, .blue),
                     'L' => self.tiles[i] = .laser,
                     '<' => self.tiles[i] = .conveyor_l,
                     '>' => self.tiles[i] = .conveyor_r,
