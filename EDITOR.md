@@ -106,8 +106,11 @@ also previews inside the cursor and shows in the status bar.
 - **Phase (FIREWALL):** `GATE BLU` / `GATE RED` (solid only in the *opposite*
   polarity)
 - **Quest:** `DOOR VIO` / `DOOR AMB` + `KEY VIO` / `KEY AMB`
+- **ROTO lock (UNDERNET):** `ROTO NODE` (the beam-charge target) + `ROTO GATE`
+  (a barrier that opens once a node is fully charged)
 - **Pickups:** `CUBE` · `CELL` · `SHIELD` · `SEEKER` · `ROTO`
-- **Enemies:** `STRIDER` · `DRONE` · `TURRET` · `MIRROR B` / `MIRROR R`
+- **Enemies:** `STRIDER` · `DRONE` · `TURRET` · `MIRROR B` / `MIRROR R` ·
+  `CRAWLER` (clings to any surface) · `HEAVY` (armored) · `SPLITTER` (→ 2 minis)
 - **Markers:** `CHECKPT` · `PLAYER` · `EXIT` · `BOSS`
 - **Teleport pads:** `PAD 1`–`PAD 9` — pads sharing a digit are a linked pair.
 - **`MOVER`:** a moving platform — see below.
@@ -148,9 +151,10 @@ so every existing element keeps its position.
 
 **Metadata** — `↑/↓` picks a field, `ENTER` applies:
 - `NAME` — free text (type + Backspace)
-- `THEME` — `←/→` cycles `transit` / `firewall` / `core` (CORE renders magenta)
+- `THEME` — `←/→` cycles `transit` / `firewall` / `core` / `undernet`
+  (CORE renders magenta, UNDERNET green)
 - `PHASE` — `←/→` toggles the FLIP mechanic on/off
-- `MUSIC` — `←/→` cycles the standard sector tracks
+- `MUSIC` — `←/→` cycles the standard sector tracks (`music1`–`music5`, `musicB`)
 
 ---
 
@@ -161,7 +165,7 @@ reads/writes this human-editable format:
 
 ```
 name: TRANSIT-01
-theme: transit          # transit | firewall | core
+theme: transit          # transit | firewall | core | undernet
 phase: false            # polarity (FLIP) mechanic on/off
 music: assets/music/music1.mp3
 mover: 30 18 6 1 6 0 120 none   # tx ty w h dx dy period phase(none|blue|red)
@@ -183,8 +187,10 @@ mover: 30 18 6 1 6 0 120 none   # tx ty w h dx dy period phase(none|blue|red)
 ^ hazard             L laser       < conveyor-L  > conveyor-R
 ~ crumble            _ collapse    b gate-blue   r gate-red
 V door-violet        A door-amber  v key-violet  a key-amber
+Y roto-node          G roto-gate
 o cube   e cell      h shield      k seeker      y roto
 s strider  d drone   t turret      m mirror(blue)  M mirror(red)
+w wall-crawler       W walker-heavy  z splitter
 P player   X exit    C checkpoint  B boss        1-9 teleport pads
 ```
 

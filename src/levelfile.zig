@@ -5,7 +5,7 @@
 //! Example (custom-levels/level-1.txt):
 //!
 //!   name: TRANSIT-01
-//!   theme: transit          # transit | firewall | core
+//!   theme: transit          # transit | firewall | core | undernet
 //!   phase: false            # polarity (FLIP) mechanic on/off
 //!   music: assets/music/music1.mp3
 //!   mover: 30 18 6 1 6 0 120 none   # tx ty w h dx dy period phase(none|blue|red)

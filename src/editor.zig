@@ -59,11 +59,16 @@ const PALETTE = [_]Brush{
     .{ .ch = 'h', .name = "SHIELD" },
     .{ .ch = 'k', .name = "SEEKER" },
     .{ .ch = 'y', .name = "ROTO" },
+    .{ .ch = 'Y', .name = "ROTO NODE" },
+    .{ .ch = 'G', .name = "ROTO GATE" },
     .{ .ch = 's', .name = "STRIDER" },
     .{ .ch = 'd', .name = "DRONE" },
     .{ .ch = 't', .name = "TURRET" },
     .{ .ch = 'm', .name = "MIRROR B" },
     .{ .ch = 'M', .name = "MIRROR R" },
+    .{ .ch = 'w', .name = "CRAWLER" },
+    .{ .ch = 'W', .name = "HEAVY" },
+    .{ .ch = 'z', .name = "SPLITTER" },
     .{ .ch = 'C', .name = "CHECKPT" },
     .{ .ch = 'P', .name = "PLAYER" },
     .{ .ch = 'X', .name = "EXIT" },
@@ -89,6 +94,7 @@ const MUSIC_TRACKS = [_][]const u8{
     "assets/music/music2.mp3",
     "assets/music/music3.mp3",
     "assets/music/music4.mp3",
+    "assets/music/music5.mp3",
     "assets/music/musicB.mp3",
 };
 
@@ -126,7 +132,12 @@ fn brushColor(ch: u8) pal.V3 {
         'h' => pal.SHIELD,
         'k' => pal.SEEKER,
         'y' => pal.ROTO,
+        'Y' => pal.ROTO_BEAM,
+        'G' => pal.ROTO_BEAM.scale(0.6),
         's', 'd', 't' => pal.ENEMY_BODY,
+        'w' => pal.v3(1.00, 0.68, 0.16),
+        'W' => pal.v3(0.78, 0.26, 0.04),
+        'z' => pal.v3(1.00, 0.42, 0.22),
         'm' => pal.v3(0.40, 0.85, 1.00),
         'M' => pal.v3(1.00, 0.50, 0.35),
         'C' => pal.RIBBON,
@@ -141,7 +152,10 @@ fn brushColor(ch: u8) pal.V3 {
 
 fn enemyColor(kind: level.EnemyKind, phase: cfg.Phase) pal.V3 {
     return switch (kind) {
-        .strider, .drone, .turret, .wall_crawler, .walker_heavy, .splitter => pal.ENEMY_BODY,
+        .strider, .drone, .turret => pal.ENEMY_BODY,
+        .wall_crawler => pal.v3(1.00, 0.68, 0.16),
+        .walker_heavy => pal.v3(0.78, 0.26, 0.04),
+        .splitter => pal.v3(1.00, 0.42, 0.22),
         .mirror => if (phase == .blue) pal.v3(0.40, 0.85, 1.00) else pal.v3(1.00, 0.50, 0.35),
     };
 }
@@ -747,8 +761,13 @@ pub const Editor = struct {
 
     pub fn render(self: *Editor, f: *movy.Frame) void {
         f.warmth = 0;
-        // CORE is the magenta no-phase theme — tint the whole frame like the game
-        f.tint = if (self.lvl.theme == .core) pal.CORE_TINT else pal.WHITE;
+        // match the game's per-theme grade: CORE = magenta, UNDERNET = green
+        f.tint = if (self.lvl.theme == .core)
+            pal.CORE_TINT
+        else if (self.lvl.theme == .undernet)
+            pal.UNDERNET_TINT
+        else
+            pal.WHITE;
         f.rect(0, 0, cfg.view_w, cfg.VIEW_H, BG);
 
         const t: f32 = if (self.mode == .edit)
