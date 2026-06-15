@@ -473,7 +473,8 @@ fn runTerminal(
                     if (title.assembled(title_t)) {
                         cfg.active.difficulty = sel_diff;
                         try game.restartLevel();
-                        if (start_level != 0) try game.devGoto(start_level);
+                        // --start is 1-based: 1 = level 1 (normal start); >1 jumps
+                        if (start_level > 1) try game.devGoto(start_level - 1);
                         app = .playing;
                         paused = false;
                     } else {

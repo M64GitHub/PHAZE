@@ -43,7 +43,7 @@ pub const USAGE =
     \\  -d <e|n|h>                         short form of --difficulty
     \\  --classic                          original v0.1.0 player sprite
     \\  --player <original|current>        choose the player sprite
-    \\  --start <levelIndex>               skip the title, start at a sector
+    \\  --start <level>                    start at level N (1-based: 1=first, 6=boss)
     \\  --levels <dir>                     play a custom level pack (level-N.txt)
     \\  --kitty | --no-kitty               force kitty keyboard on / off
     \\  --mute                             start muted

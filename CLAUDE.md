@@ -17,12 +17,12 @@ DUALITY-CORE boss. **Rule: magenta = no-phase theme.**)
 ```sh
 zig build                 # ReleaseFast by default
 zig build run             # play (needs a >=110x38 terminal)
-zig build run -- --start 5  # jump to a sector (0=transit 1=firewall 2=quest 3=core 4=undernet 5=boss)
+zig build run -- --start 6  # jump to a sector (1=transit 2=firewall 3=quest 4=core 5=undernet 6=boss)
 zig build run -- -d hard    # difficulty: easy|normal|hard (also pickable on title)
 zig build -Daudio=false   # compile without miniaudio (no frameworks linked)
 zig build edit            # build + run the WYSIWYG level editor (phaze-edit; see EDITOR.md)
 zig build run -- --levels custom-levels       # play a custom level pack (level-N.txt)
-zig build run -- --levels custom-levels --start 1  # ...starting at a sector
+zig build run -- --levels custom-levels --start 3  # ...starting at the pack's 3rd level
 ```
 
 The movy engine is now a **pinned fetched package**: `build.zig.zon` references

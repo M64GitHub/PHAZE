@@ -1898,7 +1898,7 @@ fn runPlaytest(allocator: std.mem.Allocator, ed: *Editor) void {
     const dir = std.fs.path.dirname(ed.path) orelse ".";
     const idx = levelfile.packIndexOf(dir, base) orelse 0;
     var idxbuf: [12]u8 = undefined;
-    const idxs = std.fmt.bufPrint(&idxbuf, "{d}", .{idx}) catch "0";
+    const idxs = std.fmt.bufPrint(&idxbuf, "{d}", .{idx + 1}) catch "1"; // --start is 1-based
 
     // the game binary sits next to phaze-edit (zig-out/bin/phaze)
     const exedir = std.fs.selfExeDirPathAlloc(allocator) catch {

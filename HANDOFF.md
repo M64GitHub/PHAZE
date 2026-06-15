@@ -242,9 +242,9 @@ stakes** (lives **6 / 4 / 3** easy/normal/hard, down from ~30 testing values).
   Crop/enlarge tiny things with `sips` (offset order **Y X**).
 - The demo bot (`main.zig botInput`) runs right + jumps + fires; it CAN'T beat the
   boss or climb `=` ladders. **Force hard-to-reach states temporarily, then revert
-  the debug edit.** `zig build run -- --start 5` jumps to the boss (for the victory
-  debrief); `--start 4` drops into UNDERNET-05. Levels: 0=transit 1=firewall
-  2=quest 3=core 4=undernet 5=boss.
+  the debug edit.** `zig build run -- --start 6` jumps to the boss (for the victory
+  debrief); `--start 5` drops into UNDERNET-05. `--start` is **1-based**: 1=transit
+  2=firewall 3=quest 4=core 5=undernet 6=boss. (`--levelshot <idx>` stays 0-based.)
 - New SFX: add a `s<Name>` fn + `make(...)` call in `sfxgen.zig` (append last so
   noise-free sounds don't shift the shared RNG) + add to `audio.Sound` enum +
   `file()` + `baseVolume()`; run `--gen-sfx`; MEASURE the WAV (peak/RMS/spectral
