@@ -93,7 +93,7 @@ pub const Game = struct {
     pub fn init(allocator: std.mem.Allocator) !*Game {
         const self = try allocator.create(Game);
         errdefer allocator.destroy(self);
-        const def = leveldata.LEVELS[0];
+        const def = leveldata.active[0];
         self.* = .{
             .allocator = allocator,
             .lvl = try level.Level.init(
@@ -118,7 +118,7 @@ pub const Game = struct {
     }
 
     pub fn levelName(self: *const Game) []const u8 {
-        return leveldata.LEVELS[self.level_index].name;
+        return leveldata.active[self.level_index].name;
     }
 
     /// 1-based sector number and the total, for the HUD progress readout.
@@ -127,15 +127,15 @@ pub const Game = struct {
     }
     pub fn levelCount(self: *const Game) usize {
         _ = self;
-        return leveldata.LEVELS.len;
+        return leveldata.active.len;
     }
 
     pub fn currentMusic(self: *const Game) [:0]const u8 {
-        return leveldata.LEVELS[self.level_index].music;
+        return leveldata.active[self.level_index].music;
     }
 
     pub fn isLastLevel(self: *const Game) bool {
-        return self.level_index + 1 >= leveldata.LEVELS.len;
+        return self.level_index + 1 >= leveldata.active.len;
     }
 
     /// Dev/headless: jump straight to a level (keeps stats).
@@ -145,7 +145,9 @@ pub const Game = struct {
 
     /// Swap in a fresh copy of LEVELS[idx]. Keeps run stats.
     fn loadLevel(self: *Game, idx: usize) !void {
-        const def = leveldata.LEVELS[idx];
+        // a custom --levels pack can have fewer sectors than --start requests
+        const safe = if (idx >= leveldata.active.len) leveldata.active.len - 1 else idx;
+        const def = leveldata.active[safe];
         const fresh = try level.Level.init(
             self.allocator,
             def.data,
@@ -155,7 +157,7 @@ pub const Game = struct {
         );
         self.lvl.deinit();
         self.lvl = fresh;
-        self.level_index = idx;
+        self.level_index = safe;
         self.fxs = .{};
         self.parts = particles.Particles.init(0xbada55);
         self.wpn = .{};
@@ -274,7 +276,7 @@ pub const Game = struct {
         if (self.level_index != 0) {
             try self.loadLevel(0); // also resets transient state
         } else {
-            const def = leveldata.LEVELS[0];
+            const def = leveldata.active[0];
             const fresh = try level.Level.init(
                 self.allocator,
                 def.data,

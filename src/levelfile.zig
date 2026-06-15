@@ -73,6 +73,72 @@ pub fn loadFile(allocator: std.mem.Allocator, path: []const u8) !Parsed {
     return parse(allocator, text);
 }
 
+/// Load a directory of `level-N.txt` files (numeric play order) into a runtime
+/// level set for `phaze --levels <dir>`. EVERY allocation — the LevelDef slice,
+/// plus each level's rows / name / music / movers / row-view — is taken from
+/// `arena`, so the caller keeps the arena alive for the whole run and frees the
+/// lot at once via `arena.deinit()`. (The per-file Parsed structs are therefore
+/// intentionally never individually deinit'd; don't hand this a leak-checked GPA
+/// directly — give it an ArenaAllocator wrapping one.)
+pub fn loadPack(arena: std.mem.Allocator, dir_path: []const u8) ![]const level.LevelDef {
+    var dir = std.fs.cwd().openDir(dir_path, .{ .iterate = true }) catch
+        return error.PackDirMissing;
+    defer dir.close();
+
+    // gather level-N.txt files with their numeric N (filesystem order is
+    // unspecified, so we sort by N afterwards)
+    const MAX_PACK = 64;
+    var nums: [MAX_PACK]usize = undefined;
+    var names: [MAX_PACK][]u8 = undefined;
+    var count: usize = 0;
+    var it = dir.iterate();
+    while (try it.next()) |entry| {
+        if (entry.kind != .file) continue;
+        const n = levelIndexOf(entry.name) orelse continue;
+        if (count >= MAX_PACK) break; // a pack this big is surely a mistake
+        nums[count] = n;
+        names[count] = try arena.dupe(u8, entry.name); // entry.name is transient
+        count += 1;
+    }
+    if (count == 0) return error.NoLevels;
+
+    // insertion sort the parallel arrays by N (count is tiny)
+    var a: usize = 1;
+    while (a < count) : (a += 1) {
+        var b = a;
+        while (b > 0 and nums[b - 1] > nums[b]) : (b -= 1) {
+            std.mem.swap(usize, &nums[b - 1], &nums[b]);
+            std.mem.swap([]u8, &names[b - 1], &names[b]);
+        }
+    }
+
+    const defs = try arena.alloc(level.LevelDef, count);
+    for (0..count) |i| {
+        const path = try std.fmt.allocPrint(arena, "{s}/{s}", .{ dir_path, names[i] });
+        var p = try loadFile(arena, path); // arena-owned; intentionally not deinit'd
+        defs[i] = .{
+            .name = p.name,
+            .data = try p.rowView(arena),
+            .theme = p.theme,
+            .uses_phase = p.uses_phase,
+            .movers = try arena.dupe(level.MoverSpec, p.moverSlice()),
+            .music = p.music,
+        };
+    }
+    return defs;
+}
+
+/// Parse the `N` from a `level-<N>.txt` filename; any other name -> null.
+fn levelIndexOf(fname: []const u8) ?usize {
+    const prefix = "level-";
+    const suffix = ".txt";
+    if (fname.len <= prefix.len + suffix.len) return null;
+    if (!std.mem.startsWith(u8, fname, prefix)) return null;
+    if (!std.mem.endsWith(u8, fname, suffix)) return null;
+    const digits = fname[prefix.len .. fname.len - suffix.len];
+    return std.fmt.parseInt(usize, digits, 10) catch null;
+}
+
 fn readFileAlloc(allocator: std.mem.Allocator, path: []const u8) ![]u8 {
     const file = try std.fs.cwd().openFile(path, .{});
     defer file.close();

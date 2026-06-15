@@ -305,3 +305,9 @@ pub const LEVELS = [_]level.LevelDef{
     .{ .name = "UNDERNET-05", .data = LEVEL_5, .theme = .undernet, .uses_phase = false, .movers = &LEVEL_5_MOVERS, .music = "assets/music/music5.mp3" },
     .{ .name = "DUALITY-CORE", .data = LEVEL_BOSS, .theme = .firewall, .uses_phase = true, .music = "assets/music/musicB.mp3" },
 };
+
+/// The level set the game actually plays. Defaults to the baked-in LEVELS;
+/// `phaze --levels <dir>` repoints this at a runtime-loaded custom pack
+/// (levelfile.loadPack). All progression reads `active`, never LEVELS directly,
+/// so a custom pack is a drop-in replacement. (--export still dumps LEVELS.)
+pub var active: []const level.LevelDef = &LEVELS;

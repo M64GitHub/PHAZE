@@ -42,6 +42,7 @@ pub const USAGE =
     \\  --classic                          original v0.1.0 player sprite
     \\  --player <original|current>        choose the player sprite
     \\  --start <levelIndex>               skip the title, start at a sector
+    \\  --levels <dir>                     play a custom level pack (level-N.txt)
     \\  --kitty | --no-kitty               force kitty keyboard on / off
     \\  --mute                             start muted
     \\  -h, --help                         show this help and exit
@@ -89,6 +90,9 @@ pub fn parse(args: [][:0]u8) Error!Result {
             gc.mute = true;
         } else if (eql(a, "--start") and i + 1 < args.len) {
             gc.start_level = parseInt(usize, args[i + 1]) orelse 0;
+            i += 1;
+        } else if (eql(a, "--levels") and i + 1 < args.len) {
+            gc.levels_dir = args[i + 1];
             i += 1;
         }
     }

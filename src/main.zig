@@ -34,6 +34,8 @@ const game_mod = @import("game.zig");
 const gate = @import("gate.zig");
 const sfxgen = @import("sfxgen.zig");
 const cli = @import("cli.zig");
+const leveldata = @import("leveldata.zig");
+const levelfile = @import("levelfile.zig");
 
 const AppState = enum { title, playing };
 
@@ -50,6 +52,18 @@ pub fn main() !void {
     const parsed = cli.parse(args) catch return; // usage already printed
     cfg.active = parsed.cfg;
     cfg.player_classic = parsed.cfg.classic;
+
+    // `--levels <dir>`: load a custom pack and make it the active level set for
+    // every mode below (play, --shot, --start ...). Allocated in an arena kept
+    // alive for the whole run — the LevelDefs point into it — and freed at exit.
+    var pack_arena = std.heap.ArenaAllocator.init(allocator);
+    defer pack_arena.deinit();
+    if (parsed.cfg.levels_dir) |dir| {
+        leveldata.active = levelfile.loadPack(pack_arena.allocator(), dir) catch |err| {
+            std.debug.print("PHAZE: could not load level pack '{s}': {s}\n", .{ dir, @errorName(err) });
+            return;
+        };
+    }
 
     switch (parsed.cmd) {
         .help => std.debug.print("{s}", .{cli.USAGE}),

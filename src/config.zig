@@ -256,6 +256,9 @@ pub const GameConfig = struct {
     kitty: KittyArg = .auto,
     mute: bool = false,
     start_level: usize = 0,
+    /// `--levels <dir>`: play a custom pack instead of the baked-in LEVELS.
+    /// Points into argv (valid for the whole run); null = the shipped game.
+    levels_dir: ?[]const u8 = null,
 };
 
 /// The live configuration for this run. Set once in main() before the game
