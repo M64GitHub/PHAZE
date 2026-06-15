@@ -124,6 +124,7 @@ pub const ROTO_ROT_SPEED: f32 = 0.045; // rad/frame while sweeping
 pub const ROTO_LEN: i32 = 190; // px ray length
 pub const ROTO_HIT_EVERY: u32 = 4; // frames between damage ticks
 pub const ROTO_DMG: i32 = 2; // damage per tick (pierces all on the ray)
+pub const ROTO_NODE_CHARGE: i16 = 120; // beam-frames to charge a ROTO node open
 
 // BOSS slam
 pub const BOSS_SLAM_EVERY: u32 = 480; // frames between slams (scaled by aggr)

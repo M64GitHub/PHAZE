@@ -95,7 +95,7 @@ fn runAudioTest() !void {
         .explosion, .explosion_big, .slam,  .jump,    .land,
         .cube,      .cell,          .checkpoint, .powerup, .portal,
         .flip,      .seeker,        .roto,  .hit,    .hurt,
-        .teleport,  .shield_up,     .shield_down,    .death,
+        .teleport,  .roto_open,     .shield_up,      .shield_down,   .death,
     };
     for (seq) |s| {
         mgr.playFlat(s);

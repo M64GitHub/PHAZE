@@ -323,7 +323,14 @@ pub const Game = struct {
             const py = oy + @as(i32, @intFromFloat(dy * len));
             endx = px;
             endy = py;
-            if (self.lvl.pointBlocksShot(px, py)) break; // beam stops at walls
+            if (self.lvl.pointBlocksShot(px, py)) {
+                const was_open = self.lvl.roto_open;
+                if (self.lvl.chargeRotoAtPx(px, py)) {
+                    self.parts.burst(@floatFromInt(px), @floatFromInt(py), 2, pal.ROTO_BEAM, 0.9, .spark);
+                    if (!was_open and self.lvl.roto_open) self.onRotoOpened(px, py);
+                }
+                break; // beam stops at walls
+            }
             if (tick) {
                 if (self.enemyAt(px, py)) |e| {
                     if (e.hit_flash == 0) self.damageEnemy(e, cfg.ROTO_DMG);
@@ -361,6 +368,19 @@ pub const Game = struct {
                 self.checkBossSplit();
             }
         }
+    }
+
+    /// A ROTO node finished charging — the gates just opened. Big payoff beat.
+    fn onRotoOpened(self: *Game, x: i32, y: i32) void {
+        self.fxs.addRing(@floatFromInt(x), @floatFromInt(y), pal.ROTO_BEAM, 2.4, 30);
+        self.fxs.addRing(@floatFromInt(x), @floatFromInt(y), pal.WHITE, 1.6, 22);
+        self.lvl.pulse(x, y, 1.4);
+        self.lvl.stampEnergy(x, y, 1.2, 3);
+        self.addFlash(0.5, pal.ROTO_BEAM);
+        self.cam.addTrauma(0.5);
+        self.fxs.stop(cfg.HITSTOP_RAIL);
+        self.notify("ROTO LOCK RELEASED", pal.ROTO_BEAM);
+        self.audio.play(.roto_open);
     }
 
     fn checkBossSplit(self: *Game) void {

@@ -26,6 +26,8 @@ pub const Tile = enum(u8) {
     laser, // not solid; a telegraphed beam that's lethal during its ON window
     door_violet, // locked: solid until the violet key is held, then opens
     door_amber, // locked: solid until the amber key is held, then opens
+    roto_node, // a wall target the ROTO beam charges to open the roto_gates
+    roto_gate, // a barrier that opens once a ROTO node has been fully charged
 
     /// The phase this tile "belongs" to (gates only).
     pub inline fn gateColor(t: Tile) ?cfg.Phase {
@@ -207,6 +209,9 @@ pub const Level = struct {
 
     laser_t: u32 = 0, // global laser blink clock (frames)
 
+    roto_charge: i16 = 0, // beam charge on the ROTO node(s)
+    roto_open: bool = false, // ROTO gates open once a node is fully charged
+
     pub fn init(
         allocator: std.mem.Allocator,
         data: []const []const u8,
@@ -304,6 +309,8 @@ pub const Level = struct {
                     'a' => self.addKey(tx, ty, .amber),
                     'V' => self.tiles[i] = .door_violet,
                     'A' => self.tiles[i] = .door_amber,
+                    'Y' => self.tiles[i] = .roto_node,
+                    'G' => self.tiles[i] = .roto_gate,
                     '1'...'9' => self.addPad(tx, ty, ch - '0'), // teleport pad (id = digit)
                     '.', ' ' => {},
                     else => return error.UnknownTileChar,
@@ -407,6 +414,8 @@ pub const Level = struct {
         if (isBody(t)) return true;
         if (t.gateColor()) |gc| return gc != self.active_phase;
         if (t.doorColor()) |dc| return !self.keys_held[@intFromEnum(dc)];
+        if (t == .roto_node) return true; // a solid wall-mounted target
+        if (t == .roto_gate) return !self.roto_open;
         if (t.isCrumbly()) return self.crumb[self.tidx(tx, ty)] >= 0;
         return false;
     }
@@ -544,6 +553,22 @@ pub const Level = struct {
             @divFloor(x, cfg.TILE),
             @divFloor(y, cfg.TILE),
         );
+    }
+
+    /// The planted ROTO beam charges a node it lands on; at full charge the
+    /// ROTO gates open (permanently). Returns true while a node is charging,
+    /// so the caller can spawn feedback. Nothing else can trigger a node.
+    pub fn chargeRotoAtPx(self: *Level, x: i32, y: i32) bool {
+        if (self.roto_open) return false;
+        const tx = @divFloor(x, cfg.TILE);
+        const ty = @divFloor(y, cfg.TILE);
+        if (self.tileAt(tx, ty) != .roto_node) return false;
+        self.roto_charge += 2;
+        if (self.roto_charge >= cfg.ROTO_NODE_CHARGE) {
+            self.roto_charge = cfg.ROTO_NODE_CHARGE;
+            self.roto_open = true;
+        }
+        return true;
     }
 
     /// Destroy a destructible tile at pixel pos. Returns tile coords if
@@ -727,6 +752,8 @@ pub const Level = struct {
                     ),
                     .laser => self.drawLaser(f, sx, sy),
                     .door_violet, .door_amber => self.drawDoor(f, tile, sx, sy, t),
+                    .roto_node => self.drawRotoNode(f, sx, sy),
+                    .roto_gate => self.drawRotoGate(f, sx, sy, t),
                     .empty => unreachable,
                 }
             }
@@ -1022,6 +1049,46 @@ pub const Level = struct {
             const a = 0.16 + 0.05 * @sin(t * 2.5);
             f.vline(sx, sy, T, col.scale(a));
             f.vline(sx + T - 1, sy, T, col.scale(a));
+        }
+    }
+
+    /// ROTO node: a wall-mounted target. Charge fills it from the bottom; once
+    /// open it reads as a hot activated core. Pink = the ROTO weapon's colour.
+    fn drawRotoNode(self: *const Level, f: *movy.Frame, sx: i32, sy: i32) void {
+        const T = cfg.TILE;
+        const c = pal.ROTO_BEAM;
+        if (self.roto_open) {
+            f.rect(sx, sy, T, T, c.scale(0.45));
+            f.rectOutline(sx, sy, T, T, pal.WHITE.scale(0.85));
+            f.px(sx + @divFloor(T, 2), sy + @divFloor(T, 2), pal.WHITE);
+            f.grect(sx - 1, sy - 1, T + 2, T + 2, pal.ROTO_BEAM_GLOW.scale(0.9));
+            return;
+        }
+        const frac = @as(f32, @floatFromInt(self.roto_charge)) /
+            @as(f32, @floatFromInt(cfg.ROTO_NODE_CHARGE));
+        f.rect(sx, sy, T, T, pal.DESTRUCT_BODY); // dark socket
+        const fillh: i32 = @intFromFloat(frac * @as(f32, @floatFromInt(T)));
+        if (fillh > 0) f.rect(sx, sy + (T - fillh), T, fillh, c.scale(0.55));
+        f.rectOutline(sx, sy, T, T, c.scale(0.55 + 0.35 * frac));
+        f.px(sx + @divFloor(T, 2), sy + @divFloor(T, 2), c.scale(0.6 + 0.4 * frac));
+        f.grect(sx, sy, T, T, pal.ROTO_BEAM_GLOW.scale(0.2 + 0.6 * frac));
+    }
+
+    /// ROTO gate: a barrier (hatched pink construct) that opens — becomes a
+    /// faint passable frame — once a node has been charged.
+    fn drawRotoGate(self: *const Level, f: *movy.Frame, sx: i32, sy: i32, t: f32) void {
+        const T = cfg.TILE;
+        const c = pal.ROTO_BEAM;
+        if (!self.roto_open) {
+            f.rect(sx, sy, T, T, pal.DESTRUCT_BODY.scale(1.1));
+            var i: i32 = 0; // diagonal phase-construct hatch
+            while (i < T) : (i += 1) f.px(sx + i, sy + i, c.scale(0.7));
+            f.rectOutline(sx, sy, T, T, c.scale(0.7));
+            f.grect(sx, sy, T, T, pal.ROTO_BEAM_GLOW.scale(0.30));
+        } else {
+            const a = 0.16 + 0.06 * @sin(t * 2.5);
+            f.vline(sx, sy, T, c.scale(a));
+            f.vline(sx + T - 1, sy, T, c.scale(a));
         }
     }
 

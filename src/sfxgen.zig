@@ -453,6 +453,19 @@ fn sTeleport(g: *Gen) void {
     g.echo(0.0, 0.42, 0.085, 0.32); // cavern tail
 }
 
+fn sRotoOpen(g: *Gen) void {
+    // ROTO lock releasing: a charged surge resolving into a bright D-minor
+    // triad over a deep bass — a triumphant "it opened" beat.
+    g.addPwm(0.00, 0.18, A3, D5, 0.34, 0.004, 8, 0.5, 30, 0.2); // rising surge
+    g.add(0.14, 0.30, D5, D5, .triangle, 0.34, 0.003, 6, 0, 0); // D
+    g.add(0.16, 0.30, F5, F5, .triangle, 0.30, 0.003, 6, 0, 0); // F
+    g.add(0.18, 0.34, A5, A5, .triangle, 0.34, 0.003, 5, 0, 0); // A (triad lands)
+    g.add(0.0, 0.40, D2, D2, .saw, 0.26, 0.004, 4, 0, 0); // bass
+    g.add(0.0, 0.40, D1, D1, .sine, 0.30, 0.004, 4, 0, 0); // sub
+    g.addNoise(0.12, 0.06, 0.14, 0.001, 24, 0.3); // release click
+    g.echo(0.0, 0.46, 0.08, 0.32); // cavern
+}
+
 pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     std.fs.cwd().makePath(dir) catch {};
     var prng = std.Random.DefaultPrng.init(0xA11CE);
@@ -486,6 +499,7 @@ pub fn generateAll(allocator: std.mem.Allocator, dir: []const u8) !void {
     // sounds above (each addNoise draws from the same prng in call order).
     try make(allocator, rng, dir, "hurt", 0.13, sHurt);
     try make(allocator, rng, dir, "teleport", 0.44, sTeleport);
+    try make(allocator, rng, dir, "roto_open", 0.48, sRotoOpen);
 
-    std.debug.print("generated 26 SFX into {s}/\n", .{dir});
+    std.debug.print("generated 27 SFX into {s}/\n", .{dir});
 }

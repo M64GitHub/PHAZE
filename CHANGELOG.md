@@ -3,6 +3,32 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.22.0] — 2026-06-15
+
+**ROTO gate — the beam earns its keep.** A lock only the planted ROTO beam can
+open, so L5 can *require* the weapon instead of it being an optional toy.
+
+### Added
+- **ROTO node + ROTO gate** (tiles `Y` and `G`). Plant the ROTO beam on a node
+  and hold it on target to charge it (fills from the bottom); at full charge the
+  node activates and **all ROTO gates open permanently** — a big payoff beat
+  (rings, flash, Living-Grid pulse, a `ROTO LOCK RELEASED` toast). The node is a
+  solid wall fixture the beam naturally lands on; the gate is a hatched pink
+  barrier nothing else can clear. Both drawn in ROTO pink (also the no-phase
+  theme colour, so they sit right in L5).
+- **`roto_open` SFX** — a charged surge resolving into a bright D-minor triad
+  over a deep bass: the "it opened" moment.
+
+### Learned
+51. **Make a mechanic "weapon-required" structurally, not with a check.** The
+    node's charge is only ever called from `rotoBeam` (the planted-beam code
+    path), so *by construction* no other weapon can touch it — there's no
+    `if weapon == roto` to forget or bypass. And it reuses the beam's existing
+    "stops at the first solid tile" behaviour: the node is solid, so the beam
+    lands on it for free; the charge hook rides on the stop. (Verified the two
+    visual states headless by forcing charge/open; the aim-and-hold *feel* is the
+    user's to judge, since the demo bot can't aim ROTO.)
+
 ## [0.21.0] — 2026-06-15
 
 **Teleport pads.** Paired portals within a level — the second L5 building block,
