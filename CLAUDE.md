@@ -53,7 +53,18 @@ zig-out/bin/phaze --gate-shot out.png        # resize gate
 zig-out/bin/phaze --bench 600                # timing only (HEADLESS FPS LIES — see below)
 zig-out/bin/phaze --gen-sfx                  # regenerate assets/sounds/*.wav
 zig-out/bin/phaze --audio-test               # init audio, play a few, exit
+python3 tools/reach.py LEVEL_5 [--map]       # is a level beatable? (no rebuild needed)
+python3 tools/reach.py --all                 # check every level
 ```
+
+**Verify a level is *beatable* without playing it** (the demo bot can't climb,
+beam a ROTO gate, or teleport): `tools/reach.py` parses `leveldata.zig`, models
+the jump envelope + the gated chain (ROTO → keys → teleport) and asserts the exit
+**portal is reachable** (which implies any item gating it is too). It's calibrated
+so the shipped L1–L4 + boss all pass; it catches unjumpable gaps / spike-walls /
+walled-off regions / unreachable items. **Run it after any level edit.** It's
+conservative (a flag is almost always a real block); tune the jump constants at
+the top of the file if it ever disagrees with real play.
 
 The demo bot (in `main.zig botInput`) runs right / jumps / fires; it can't
 play skillfully (won't clear FIREWALL's phase walls or beat the boss).
