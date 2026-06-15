@@ -1,7 +1,7 @@
 # PHAZE — RUN · GUN · FLIP
 
 A neon block run'n'gun for the terminal, built on the
-[movy](../../../m64/space_64/movy) engine.
+[movy](https://github.com/M64GitHub/movy) engine.
 
 **Mario's bones, Turrican's arms, Tron's skin** — *run, gun, flip.* Everything — the world,
 the runner, the enemies, the bullets, the explosions — is made of glowing
@@ -9,6 +9,10 @@ rectangles, because in a terminal, pixels *are* rectangles. The game leans
 into it.
 
 ![title](shots/title.png)
+
+> Six neon sectors (the last a duality-core boss) and a **polarity-flip** combat
+> mechanic — plus its own **WYSIWYG level editor** with one-key playtest. All in
+> your terminal.
 
 ## The Living Grid
 
@@ -25,8 +29,9 @@ part of every kill rains down as data shards that home back to you.
 Requires zig 0.15.2 and a terminal of at least **110x38** cells — the
 viewport adapts to your terminal width (up to 160 columns). Too small?
 You get an animated resize gate with pulsing stretch-arrows and a live
-size readout; the game continues the moment the window fits. The movy
-engine is referenced as a path dependency at `../../../m64/space_64/movy`.
+size readout; the game continues the moment the window fits. The
+[movy](https://github.com/M64GitHub/movy) engine is fetched automatically by
+`zig build` (pinned by URL + hash in `build.zig.zon`) — nothing to install.
 
 ```sh
 zig build run
@@ -213,7 +218,7 @@ Performance notes: the simulation + FX cost ~0.08 ms/frame; the real
 budget goes to the terminal emulator consuming the ANSI stream. The
 output path is built around that reality:
 
-- **Dirty-row encoding** (`src/termout.zig`): only rows that changed since
+- **Dirty-row encoding** (movy's `DiffOutput`): only rows that changed since
   the previous frame are emitted (absolute cursor addressing per row), and
   colors already active are never re-sent. Background animations run on
   stepped clocks so visually-static rows are byte-identical.
@@ -231,9 +236,11 @@ duration — emulator-controlled), `dr` (terminal frames dropped), `rows`
 
 ## Make your own levels
 
-PHAZE ships with **`phaze-edit`**, a neon WYSIWYG level editor built on the same
-engine — the map you draw is rendered by the *actual game renderer*, so what you
-place is exactly what you play.
+PHAZE ships with its own neon **WYSIWYG level editor**, `phaze-edit` — built on
+the same engine, so the map you draw is rendered by the *actual game renderer*:
+what you place is exactly what you play.
+
+![editor](shots/editor.png)
 
 ```sh
 zig build edit                      # open the editor on ./custom-levels
@@ -243,7 +250,7 @@ zig-out/bin/phaze --levels mypack   # play a folder of level-N.txt files
 Paint tiles, hazards, phase/ROTO gates, pickups, enemies, teleport pads and
 moving platforms from a palette; set each level's theme / polarity / music; then
 press **`T`** to playtest right there — it launches the game on the level you're
-editing and drops you back when you're done. Full guide: **EDITOR.md**.
+editing and drops you back when you're done. Full guide: **[EDITOR.md](EDITOR.md)**.
 
 ## Roadmap
 
