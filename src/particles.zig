@@ -25,9 +25,26 @@ const Particle = struct {
     col: pal.V3 = pal.WHITE,
 };
 
+/// A pickup-aura mote: rings + spins around the PLAYER (tracked live each frame
+/// in update) and fades — purely cosmetic, anchored to the player, not the world.
+const Orbiter = struct {
+    active: bool = false,
+    angle: f32 = 0,
+    spin: f32 = 0,
+    radius: f32 = 0,
+    rad_v: f32 = 0, // radius drift (gentle expand as it fades)
+    x: f32 = 0, // abs pos, recomputed from the player each frame
+    y: f32 = 0,
+    life: f32 = 0,
+    max: f32 = 1,
+    col: pal.V3 = pal.WHITE,
+};
+
 pub const Particles = struct {
     pool: [1024]Particle = [_]Particle{.{}} ** 1024,
     next: usize = 0,
+    orbiters: [96]Orbiter = [_]Orbiter{.{}} ** 96,
+    orb_next: usize = 0,
     prng: std.Random.DefaultPrng,
 
     pub fn init(seed: u64) Particles {
@@ -91,6 +108,32 @@ pub const Particles = struct {
                 .max = 22,
                 .col = col,
             });
+        }
+    }
+
+    /// Spawn `n` aura motes that ring + spin around the PLAYER and fade — a
+    /// lingering pickup glow (the flare's already fired; this *clings*). Even-
+    /// spread angles + a shared spin direction = a clean rotating ring; `weight`
+    /// scales how long it lasts.
+    pub fn orbitBurst(self: *Particles, n: usize, col: pal.V3, weight: f32) void {
+        const rnd = self.prng.random();
+        const base = rnd.float(f32) * std.math.tau;
+        const fn_: f32 = @floatFromInt(@max(n, 1));
+        var i: usize = 0;
+        while (i < n) : (i += 1) {
+            const o = &self.orbiters[self.orb_next];
+            self.orb_next = (self.orb_next + 1) % self.orbiters.len;
+            const life: f32 = 64 + weight * 56 + rnd.float(f32) * 24; // ~1.1-2.4s
+            o.* = .{
+                .active = true,
+                .angle = base + @as(f32, @floatFromInt(i)) / fn_ * std.math.tau,
+                .spin = 0.13 + rnd.float(f32) * 0.05, // all same dir -> coherent swirl
+                .radius = 9.0 + rnd.float(f32) * 3.0, // a wider, more elegant ring
+                .rad_v = 0.03 + rnd.float(f32) * 0.03,
+                .life = life,
+                .max = life,
+                .col = col,
+            };
         }
     }
 
@@ -202,6 +245,20 @@ pub const Particles = struct {
             p.x = nx;
             p.y = ny;
         }
+
+        // pickup-aura orbiters: ring + spin around the player, drift out, fade
+        for (&self.orbiters) |*o| {
+            if (!o.active) continue;
+            o.life -= 1;
+            if (o.life <= 0) {
+                o.active = false;
+                continue;
+            }
+            o.angle += o.spin;
+            o.radius += o.rad_v;
+            o.x = player_x + @cos(o.angle) * o.radius;
+            o.y = player_y - 2.0 + @sin(o.angle) * o.radius * 0.55; // elliptical, upper body
+        }
         return collected;
     }
 
@@ -226,6 +283,15 @@ pub const Particles = struct {
                     f.gpx(sx, sy, p.col.scale(0.5));
                 },
             }
+        }
+        // pickup-aura orbiters (drawn over the world; glow -> soft rotating trail)
+        for (&self.orbiters) |*o| {
+            if (!o.active) continue;
+            const a = o.life / o.max;
+            const sx = cam.sx(@intFromFloat(o.x));
+            const sy = cam.sy(@intFromFloat(o.y));
+            f.px(sx, sy, o.col.scale(0.5 + 0.5 * a));
+            f.gpx(sx, sy, o.col.scale(a * 0.7));
         }
     }
 };

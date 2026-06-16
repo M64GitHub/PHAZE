@@ -243,6 +243,11 @@ pub const Game = struct {
         self.lvl.pulse(px, py, 0.2 + 0.4 * weight);
         self.lvl.stampEnergy(px, py, 0.3 + 0.4 * weight, 1 + @as(i32, @intFromFloat(weight)));
         self.addFlash(0.04 + 0.10 * weight, col);
+        // a lingering aura — colour motes ring the player + fade. NOT on cubes:
+        // they're too frequent (confetti soup), so only the meaningful pickups
+        // (cell / shield / keys, weight >= 0.8) earn the orbit.
+        if (weight >= 0.8)
+            self.parts.orbitBurst(@intFromFloat(3.0 + 3.0 * weight), col, weight);
     }
 
     /// Full new run from level 0.
@@ -1252,6 +1257,7 @@ pub const Game = struct {
         self.cam.addTrauma(0.25);
         self.lvl.pulse(@intFromFloat(fx_x), @intFromFloat(fx_y), 0.9);
         self.audio.play(.powerup);
+        self.parts.orbitBurst(7, col, 1.3); // a fuller, longer weapon aura
     }
 
     fn onBossHit(self: *Game, hx: i32, hy: i32) void {
