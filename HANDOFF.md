@@ -4,8 +4,9 @@
 > *— m64 & Claude's motto. RUN · GUN · FLIP. Bring the energy.*
 
 A bridge for a fresh session that starts with **zero prior context**. Current as
-of the **level editor adoption** — phaze-edit in-tree, custom-pack play, and the
-closed edit→play loop (2026-06-15, branch **`editor-into-game`**).
+of the **public launch + a content & juice pass** — PHAZE is live at
+**github.com/M64GitHub/PHAZE**; the editor's adopted; L1–4 gained new foes + cube
+runs; L2 has the ROTO-swarm set-piece; pickups trail an aura (2026-06-16, `main`).
 Authoritative detail lives in `CLAUDE.md`
 (auto-loaded project notes), `CHANGELOG.md` (per-version, with **Learned**
 sections — the condensed lessons), `README.md` (player pitch), and
@@ -20,16 +21,25 @@ sections — the condensed lessons), `README.md` (player pitch), and
 
 ---
 
-> ## ✅ DONE — the MEGA TASK: level editor adopted into the game
-> The **phaze-edit** WYSIWYG editor is now in-tree, caught up to current content,
-> and the **edit → play loop is closed**: `phaze --levels <dir>` plays a custom
-> pack and the editor's **`T`** key playtests the level you're on. On branch
-> **`editor-into-game`** — 5 verified commits (`e4124df` → tip). Full detail in
-> **EDITOR.md** + CHANGELOG **`0.30.0`**.
+> ## 🚀 LIVE — and shaping up beautifully
+> PHAZE is **public** at **github.com/M64GitHub/PHAZE** (MIT) — all merged to
+> `main` + pushed. Recent: the **editor** adoption (`zig build edit`, `--levels`,
+> `T` playtest, `--export-levels`); **new foes + a secret nook + cube runs** across
+> L1–4; the **ROTO-swarm set-piece** guarding L2's exit; an elegant **pickup
+> aura**; `--start` is **1-based**; black terminal margins. Detail: CHANGELOG
+> **`0.31.0`** + `0.30.0`, **EDITOR.md**.
 >
-> **Two things for you:** (1) the one bit headless can't check — **press `T` in a
-> real terminal** to feel the editor→game→editor handoff; (2) it's on its branch,
-> ready for your review / **merge to `main`** when you're happy. Bring max energy. ⚡🌀
+> ## ▶ NEXT: a local HIGHSCORE, woven into the UI
+> Add a persistent **local high-score** (best run scores), surfaced at cool
+> spots — the **title screen**, the **victory debrief** (FINAL SCORE vs **BEST**,
+> a **"NEW RECORD!"** flourish), maybe a HUD **BEST** readout. Persist locally
+> (a small file in cwd / a config dir; handle first-run + missing file). Lean on
+> **`card.zig`** for the glowing pixel numbers + the existing debrief roll
+> (`main.zig` SYSTEM CLEAR / SCORE_ROLL). Then keep PHAZING. ⚡🌀
+>
+> Feel/balance still open from this pass (the user's to judge by playing): the
+> **ROTO-swarm fight** (count 8, drift/lunge speed, opt-in vs forced teleport),
+> the **L1–4 foe density**, and the **pickup-aura** radius/lifetime.
 
 ## 🛠️ The level editor — how it's wired (this session's work)
 

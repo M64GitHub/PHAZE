@@ -174,6 +174,8 @@ next.
 - **WALKER-HEAVY** — a wide, armored strider: takes two stomps (or a rail) and
   sheds shards when it breaks.
 - **SPLITTER** — bursts into two smaller, faster minis when killed.
+- **SWARM** — a cloud of fragile, dive-bombing wisps; sweep them with the planted
+  ROTO beam. You meet them guarding a sector's exit. 😈
 
 ## Audio
 

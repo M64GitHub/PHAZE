@@ -3,6 +3,53 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.31.0] — 2026-06-16
+
+**Public launch + a content & juice pass.** PHAZE went public
+(github.com/M64GitHub/PHAZE, MIT), the custom-level workflow got finished, and
+the game gained new foes, a mini-boss set-piece, and more glow.
+
+### Added
+- **`phaze --export-levels <dir>`** — dump the built-in LEVELS to the editor's
+  `level-N.txt` pack format (the export half of the loop; `--levels` + the
+  editor's `T` playtest close it the other way).
+- **Undocumented freeze key** (backtick `` ` ``) — halts the sim with no PAUSED
+  overlay, for clean screenshots.
+- **New foes seeded into L1–L4** (additive): wall-crawler / walker-heavy /
+  splitter now appear before the UNDERNET finale; plus a **secret teleport nook**
+  in TRANSIT-01 (a pad left of spawn → a hidden cube ledge).
+- **Cube clusters** along the run/jump paths of L1–4 (the "woosh" feel).
+- **ROTO SWARM** — a new enemy (a fragile dive-bombing wisp cloud) + an **L2
+  set-piece**: a teleport ledge → a safe ROTO chamber → a swarm cloud guarding
+  the exit. Fetch ROTO, then carve your way to L3.
+- **Pickup aura** — meaningful pickups (shield / cell / keys / weapons, NOT the
+  frequent cubes) spawn colour motes that orbit + trail the player and fade — a
+  player-anchored Orbiter pool in `particles.zig`, riding the glow buffer.
+
+### Fixed / Changed
+- **`--start` is 1-based** (`--start 1` = level 1, `--start 6` = boss) — was a
+  confusing 0-based index; ripples handled (editor playtest, docs).
+- **CLI says "phaze"** not "smb" (USAGE + every usage hint).
+- **Black terminal margins** — wipe movy's default dark-gray `Screen.init` clear
+  (it stamped a gray viewport-sized block at the terminal's top-left) so the
+  margins around the centered viewport are true black (game + editor).
+- README overhauled for launch: full sectors + enemies, how-to-play up top,
+  screenshots, Credits (Suno AI + the human↔AI collaboration), MIT, 💜 footer.
+
+### Learned
+62. **Free particles can't orbit a moving anchor — give them their own pool.**
+    The aura motes track the live player centre each frame (recomputed in update)
+    so they FOLLOW + spin; world particles (absolute pos + velocity) can't.
+63. **Juice tied to a FREQUENT event becomes noise.** The aura felt great on a
+    shield, awful on cubes (confetti soup). Gate cosmetic flourishes to the
+    *meaningful* triggers, not every pickup.
+64. **Edit levels with a guarded python script, not by hand.** A finder that
+    asserts each target cell is empty + has floor below caught every mis-counted
+    column on the 400-wide levels — width never drifted, reach.py stayed green.
+65. **"Optional, but committed once you opt in" needs the reward PAST the
+    threat.** v1 buried ROTO behind the chamber swarm → you got piled on before
+    arming up. Fix: chamber = safe grab; the swarm guards the *exit*.
+
 ## [0.30.0] — 2026-06-15
 
 **The level editor comes home — `phaze-edit` adopted into the game tree, the

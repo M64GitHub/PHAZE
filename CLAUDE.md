@@ -128,6 +128,11 @@ shot first; the camera centers it (clamped at level edges).
   through, absorb bolts → charge rail); opposite = solid & dangerous.
 - **Scanline post-fx stripes flat fills** → small sprites look banded. Add
   internal detail / vertical elements, not bigger fills.
+- **Cosmetic juice belongs on MEANINGFUL events, not frequent ones** — the
+  pickup aura felt great on a shield, confetti-soup on cubes. Gate flourishes to
+  rare/significant triggers. Player-anchored fx (the aura **orbiters** in
+  `particles.zig`, a pool separate from world particles) must recompute from the
+  live player centre each frame — world particles can't track a moving anchor.
 - **Keep the player minimal & geometric**, animated via motion/color
   (spine pulse, sweep-spark, bob), NOT detail. Busy mech designs were
   rejected. Hitbox is 4×8; cosmetic overhang (arm/shoulders) is fine.
