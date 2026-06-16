@@ -175,8 +175,6 @@ next.
   sheds shards when it breaks.
 - **SPLITTER** — bursts into two smaller, faster minis when killed.
 
-![strider](shots/strider.png)
-
 ## Audio
 
 Music (an MP3) plus synthesized sound effects, via
