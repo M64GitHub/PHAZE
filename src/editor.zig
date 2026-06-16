@@ -69,6 +69,7 @@ const PALETTE = [_]Brush{
     .{ .ch = 'w', .name = "CRAWLER" },
     .{ .ch = 'W', .name = "HEAVY" },
     .{ .ch = 'z', .name = "SPLITTER" },
+    .{ .ch = 'Z', .name = "SWARM" },
     .{ .ch = 'C', .name = "CHECKPT" },
     .{ .ch = 'P', .name = "PLAYER" },
     .{ .ch = 'X', .name = "EXIT" },
@@ -138,6 +139,7 @@ fn brushColor(ch: u8) pal.V3 {
         'w' => pal.v3(1.00, 0.68, 0.16),
         'W' => pal.v3(0.78, 0.26, 0.04),
         'z' => pal.v3(1.00, 0.42, 0.22),
+        'Z' => pal.v3(1.00, 0.55, 0.40),
         'm' => pal.v3(0.40, 0.85, 1.00),
         'M' => pal.v3(1.00, 0.50, 0.35),
         'C' => pal.RIBBON,
@@ -156,6 +158,7 @@ fn enemyColor(kind: level.EnemyKind, phase: cfg.Phase) pal.V3 {
         .wall_crawler => pal.v3(1.00, 0.68, 0.16),
         .walker_heavy => pal.v3(0.78, 0.26, 0.04),
         .splitter => pal.v3(1.00, 0.42, 0.22),
+        .swarm => pal.v3(1.00, 0.55, 0.40),
         .mirror => if (phase == .blue) pal.v3(0.40, 0.85, 1.00) else pal.v3(1.00, 0.50, 0.35),
     };
 }

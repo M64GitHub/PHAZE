@@ -144,6 +144,7 @@ pub const EnemyKind = enum {
     wall_crawler, // patrols any surface (floor/ceiling/walls), reverses at ends
     walker_heavy, // wide armored strider: 2 stomps or rail, sheds shards
     splitter, // breaks into two minis on death (minis use state == 1)
+    swarm, // ROTO-swarm unit: drifts toward you + dive-bombs; 1 HP; ROTO-sweep bait
 };
 
 pub const EnemySpawn = struct {
@@ -306,6 +307,7 @@ pub const Level = struct {
                     'w' => self.addEnemy(.wall_crawler, tx, ty, .blue),
                     'W' => self.addEnemy(.walker_heavy, tx, ty, .blue),
                     'z' => self.addEnemy(.splitter, tx, ty, .blue),
+                    'Z' => self.addEnemy(.swarm, tx, ty, .blue),
                     'L' => self.tiles[i] = .laser,
                     '<' => self.tiles[i] = .conveyor_l,
                     '>' => self.tiles[i] = .conveyor_r,

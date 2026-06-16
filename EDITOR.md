@@ -111,7 +111,8 @@ also previews inside the cursor and shows in the status bar.
   (a barrier that opens once a node is fully charged)
 - **Pickups:** `CUBE` · `CELL` · `SHIELD` · `SEEKER` · `ROTO`
 - **Enemies:** `STRIDER` · `DRONE` · `TURRET` · `MIRROR B` / `MIRROR R` ·
-  `CRAWLER` (clings to any surface) · `HEAVY` (armored) · `SPLITTER` (→ 2 minis)
+  `CRAWLER` (clings to any surface) · `HEAVY` (armored) · `SPLITTER` (→ 2 minis) ·
+  `SWARM` (drifting ROTO-bait cloud; dive-bombs, 1 HP)
 - **Markers:** `CHECKPT` · `PLAYER` · `EXIT` · `BOSS`
 - **Teleport pads:** `PAD 1`–`PAD 9` — pads sharing a digit are a linked pair.
 - **`MOVER`:** a moving platform — see below.
@@ -202,7 +203,7 @@ V door-violet        A door-amber  v key-violet  a key-amber
 Y roto-node          G roto-gate
 o cube   e cell      h shield      k seeker      y roto
 s strider  d drone   t turret      m mirror(blue)  M mirror(red)
-w wall-crawler       W walker-heavy  z splitter
+w wall-crawler       W walker-heavy  z splitter   Z swarm
 P player   X exit    C checkpoint  B boss        1-9 teleport pads
 ```
 

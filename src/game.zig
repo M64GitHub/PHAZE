@@ -752,6 +752,8 @@ pub const Game = struct {
                 self.lvl.stampEnergy(e.centerX(), e.pxY() + 4, 0.45, 1);
                 self.audio.play(.stomp);
                 self.damageEnemy(e, 2);
+            } else if (e.kind == .swarm) {
+                self.hurtPlayer(e.centerX()); // swarm touch is survivable: 1 HP + i-frames
             } else if (!self.invulnerable()) {
                 self.killPlayer();
                 return;
@@ -1193,6 +1195,7 @@ pub const Game = struct {
             .wall_crawler => cfg.SCORE_CRAWLER,
             .walker_heavy => cfg.SCORE_WALKER,
             .splitter => if (e.state == 1) @as(u32, 40) else cfg.SCORE_SPLITTER,
+            .swarm => @as(u32, 60),
         }, pal.ENEMY_CORE);
         self.parts.derezRect(
             e.pxX(),

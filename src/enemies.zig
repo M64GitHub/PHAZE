@@ -52,7 +52,7 @@ pub const Enemy = struct {
     }
 
     pub fn stompable(self: *const Enemy) bool {
-        return self.kind != .drone and self.kind != .mirror;
+        return self.kind != .drone and self.kind != .mirror and self.kind != .swarm;
     }
 };
 
@@ -160,6 +160,15 @@ pub const Enemies = struct {
                     e.hp = @intCast(cfg.scaleHp(2, dp.enemy_hp_mul));
                     e.state = 0; // a full splitter (minis are state == 1)
                 },
+                .swarm => {
+                    e.x = sp.tx * cfg.TILE * cfg.SUB;
+                    e.y = sp.ty * cfg.TILE * cfg.SUB;
+                    e.w = 4;
+                    e.h = 4;
+                    e.hp = 1; // fragile — one ROTO tick / shot clears it
+                    e.anchor_x = sp.tx * cfg.TILE; // idle drift origin
+                    e.anchor_y = sp.ty * cfg.TILE;
+                },
             }
         }
     }
@@ -216,6 +225,7 @@ pub const Enemies = struct {
                 .wall_crawler => updateCrawler(e, lvl),
                 .walker_heavy => updateStrider(e, lvl), // patrols like a strider
                 .splitter => updateStrider(e, lvl),
+                .swarm => updateSwarm(e, plr_cx, plr_cy),
             }
         }
         return volleys;
@@ -340,6 +350,42 @@ pub const Enemies = struct {
         }
     }
 
+    /// ROTO SWARM: a small unit that homes toward the player with a wobble, then
+    /// periodically dive-lunges. Fragile (1 HP) — meant to be cleared in bunches
+    /// by the ROTO sweep. No wall collision (like the drone); it lives in the
+    /// enclosed ROTO chamber. (state 0 = drift, 1 = dive.)
+    fn updateSwarm(e: *Enemy, plr_cx: i32, plr_cy: i32) void {
+        const tf = @as(f32, @floatFromInt(e.t));
+        const sub = @as(f32, @floatFromInt(cfg.SUB));
+        const dx = @as(f32, @floatFromInt(plr_cx - e.centerX()));
+        const dy = @as(f32, @floatFromInt(plr_cy - e.centerY()));
+        const d = @max(@sqrt(dx * dx + dy * dy), 0.001);
+        e.dir = if (dx < 0) -1 else 1;
+        switch (e.state) {
+            0 => { // drift: slow homing + a shimmering wobble
+                const spd = 0.45 * sub;
+                const wob_x = @sin(tf * 0.10) * 0.5 * sub;
+                const wob_y = @cos(tf * 0.13) * 0.5 * sub;
+                e.x += @intFromFloat(dx / d * spd + wob_x);
+                e.y += @intFromFloat(dy / d * spd + wob_y);
+                if (d < 70 and e.t % 150 > 120) { // close + off cooldown → lunge
+                    e.vx = @intFromFloat(dx / d * 1.7 * sub);
+                    e.vy = @intFromFloat(dy / d * 1.7 * sub);
+                    e.state = 1;
+                    e.t = 0;
+                }
+            },
+            else => { // dive lunge
+                e.x += e.vx;
+                e.y += e.vy;
+                if (e.t >= 26) {
+                    e.state = 0;
+                    e.t = 0;
+                }
+            },
+        }
+    }
+
     fn updateTurret(
         e: *Enemy,
         wpn: *weapons.Weapons,
@@ -444,8 +490,22 @@ pub const Enemies = struct {
                 .wall_crawler => drawCrawler(f, e, sx, sy, flash),
                 .walker_heavy => drawWalker(f, e, sx, sy, flash),
                 .splitter => drawSplitter(f, e, sx, sy, flash),
+                .swarm => drawSwarm(f, e, sx, sy, flash, t),
             }
         }
+    }
+
+    /// ROTO SWARM unit: a tiny darting wisp — a hot core in a faint halo, pulsing
+    /// (desynced per unit) so a cloud shimmers; brighter mid-dive.
+    fn drawSwarm(f: *movy.Frame, e: *Enemy, sx: i32, sy: i32, flash: f32, t: f32) void {
+        const diving = e.state != 0;
+        const puls = 0.7 + 0.3 * @sin(t * 9.0 + @as(f32, @floatFromInt(e.pxX())));
+        var body = pal.ENEMY_BODY.scale(puls).lerp(pal.WHITE, flash);
+        if (diving) body = body.lerp(pal.ENEMY_CORE, 0.5);
+        f.grect(sx - 1, sy - 1, 6, 6, pal.ENEMY_GLOW.scale(0.8)); // shimmer halo
+        f.rect(sx + 1, sy, 2, 4, body); // vertical wisp
+        f.rect(sx, sy + 1, 4, 2, body); // + horizontal → diamond
+        f.px(sx + 1, sy + 1, pal.ENEMY_CORE.lerp(pal.WHITE, flash)); // hot core
     }
 
     /// WALL-CRAWLER: an armored bug; grip-legs poke out on the attach side.
