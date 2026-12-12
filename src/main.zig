@@ -170,20 +170,115 @@ fn initScreenQuiet(allocator: std.mem.Allocator, cols: usize, rows: usize) !movy
     return movy.Screen.init(allocator, cols, rows);
 }
 
-/// The export's bot: the demo bot plus a hop at ledges and walls, so a long
-/// recording travels through the sector instead of falling into the first pit
-/// over and over (god mode would teleport it back to the spawn each time).
+/// The export's bot: the demo bot's shooting, plus a lookahead mover (`smartMove`)
+/// that only jumps where it lands, so a recording travels the sector instead of
+/// falling into pits (god mode would teleport it back to the spawn each time).
 fn exportBotInput(in: *input.Input, i: u32, game: *game_mod.Game) void {
     botInput(in, i);
+    smartMove(in, game);
+}
+
+/// A scripted move for the lookahead: hold `dir` (+1 right, 0 none, -1 left)
+/// for `hold` frames, pressing jump at frame `jump_at` (null = never). With a
+/// jump, the direction is held until the landing instead. Afterwards the plan
+/// lets go: it judges only the next move, not every pit beyond it.
+const MovePlan = struct { dir: i32, jump_at: ?u32 = null, hold: u32 = 18 };
+
+/// Run a copy of the player through `plan` for `horizon` frames on the live
+/// level (Player.update only reads it). Returns the px gained to the right, or
+/// null if the plan hits a hazard / pit or isn't standing on something at the
+/// end (`need_ground`).
+fn simPlan(game: *game_mod.Game, plan: MovePlan, horizon: u32, need_ground: bool) ?i32 {
+    var p = game.plr;
+    const x0 = p.pxX();
+    const pit_y = game.lvl.h * cfg.TILE;
+    var jumped = false;
+    var holding = true;
+    var t: u32 = 0;
+    while (t < horizon) : (t += 1) {
+        if (plan.jump_at != null) {
+            if (jumped and p.on_ground) holding = false; // landed: let go
+        } else if (t >= plan.hold) holding = false;
+        var tin = input.Input{};
+        if (holding) {
+            if (plan.dir > 0) tin.right = 2 else if (plan.dir < 0) tin.left = 2;
+        }
+        if (plan.jump_at) |j| if (t == j) {
+            tin.jump_buf = 5;
+        };
+        const ev = p.update(&tin, game.lvl, false);
+        if (ev.jumped) jumped = true;
+        if (ev.died or p.pxY() > pit_y) return null;
+    }
+    if (need_ground and !p.on_ground) return null;
+    if (plan.jump_at != null and !jumped) return null; // the jump never fired
+    return p.pxX() - x0;
+}
+
+/// Teaser/export movement: head right, but look ~1.2 s ahead. On the ground,
+/// compare "keep running" with "jump now / in k frames" and take the safe plan
+/// that gets furthest (a jump only wins if it clearly beats running); in the
+/// air, steer right / coast / back off to land on the platform, not past it.
+/// No safe plan: try again allowing a long drop (vertical sectors), else stop
+/// at the edge rather than walk into the pit.
+fn smartMove(in: *input.Input, game: *game_mod.Game) void {
+    in.left = 0;
+    in.right = 0;
+    in.jump_buf = 0;
     const p = &game.plr;
-    if (!p.on_ground) return;
-    const x = p.pxX();
-    const y = p.pxY();
-    const feet = y + cfg.P_H;
-    // a wall in the next few pixels, or no floor ahead within two tiles down
-    const wall = game.lvl.rectHitsBody(x + cfg.P_W, y, 3, cfg.P_H - 1);
-    const floor = game.lvl.rectHitsBody(x + cfg.P_W, feet, 4, 2 * cfg.TILE);
-    if (wall or !floor) in.jump_buf = 5;
+    if (p.on_ground) {
+        var best: ?i32 = null;
+        var best_jump: ?u32 = null;
+        var pass: u32 = 0;
+        while (pass < 2 and best == null) : (pass += 1) {
+            const horizon: u32 = if (pass == 0) 75 else 150;
+            const ground = pass == 0;
+            // run on if any run-then-brake is safe (shorter holds = creep
+            // up to an edge, where only a jump stays safe)
+            for ([_]u32{ 18, 10, 5, 2 }) |hold| {
+                if (simPlan(game, .{ .dir = 1, .hold = hold }, horizon, ground)) |g| {
+                    best = g;
+                    best_jump = null;
+                    break;
+                }
+            }
+            var k: u32 = 0;
+            while (k <= 24) : (k += 2) {
+                const g = simPlan(game, .{ .dir = 1, .jump_at = k }, horizon, ground) orelse continue;
+                // a jump has to clearly beat running (walls, gaps, steps)
+                if (best == null or g > best.? + 3) {
+                    best = g;
+                    best_jump = k;
+                }
+            }
+        }
+        if (best) |g| {
+            if (g > 0 or best_jump != null) in.right = 2;
+            if (best_jump) |k| if (k == 0) {
+                in.jump_buf = 5;
+            };
+        }
+        return;
+    }
+    // just walked off an edge: coyote frames still allow the planned jump
+    if (p.coyote > 0 and p.vy >= 0) {
+        if (simPlan(game, .{ .dir = 1, .jump_at = 0 }, 90, true) != null) {
+            in.right = 2;
+            in.jump_buf = 5;
+            return;
+        }
+    }
+    // airborne: pick the steer that lands safely furthest right
+    var best: ?i32 = null;
+    var dir: i32 = 1;
+    for ([_]i32{ 1, 0, -1 }) |d| {
+        const g = simPlan(game, .{ .dir = d, .hold = 90 }, 90, true) orelse continue;
+        if (best == null or g > best.?) {
+            best = g;
+            dir = d;
+        }
+    }
+    if (dir > 0) in.right = 2 else if (dir < 0) in.left = 2;
 }
 
 /// Teaser scenes (`--export-video ... --bot STYLE`, driven by tools/teaser.py):
@@ -216,31 +311,46 @@ fn sceneBotInput(in: *input.Input, i: u32, game: *game_mod.Game, style: cli.Comm
             if ((i / 110) % 2 == 0) in.right = 2 else in.left = 2;
             game.roto_meter = cfg.active.difficulty.params().roto_meter_max; // a video, not a fight
         },
-        // boss arena: strafe, hop, flip, rail/seeker/disc in rotation. The boss
-        // starts worn down (35%) and its split cores are fragile, so the kill
-        // + the SYSTEM CLEAR land inside a teaser-length scene.
+        // boss arena: shield up, plant the ROTO and track the boss (or a split
+        // core) with the beam, flipping whenever the target is immune; every
+        // couple of seconds unplant, reposition under it and pepper it with seekers.
         .boss => {
             const b = &game.boss;
-            if (i == 0) b.nodes[0].hp = @divTrunc(b.total_max * 35, 100);
-            if (b.did_split) {
-                for (b.nodes[1..]) |*n| if (n.alive and n.hp > 2) {
-                    n.hp = 2;
-                };
+            const p = &game.plr;
+            if (i == 0) {
+                game.shields = 2;
+                // the ROTO shreds it: extra HP so the fight lasts ~9 s
+                b.nodes[0].hp = @divTrunc(b.total_max * 16, 10);
             }
-            if ((i / 70) % 2 == 0) in.right = 2 else in.left = 2;
-            if (i % 36 == 0) in.jump_buf = 5;
-            in.flip = (i % 50 == 25);
-            const order = [_]u8{ 2, 3, 1, 0 };
-            if (i % 60 == 0) in.weapon = order[(i / 60) % order.len];
-            if (b.did_split) { // homing seekers; flip whenever a live core is immune
-                in.weapon = 3;
-                in.flip = false;
-                for (b.nodes) |n| if (n.alive and !b.exposed and n.phase == game.plr.phase) {
-                    in.flip = true;
-                };
-            }
-            in.fire = 2;
+            // keep the energy flare up the whole fight
+            if (!game.shield_active) in.down_press = true;
+            game.shield_timer = cfg.SHIELD_DURATION;
+            game.roto_meter = cfg.active.difficulty.params().roto_meter_max;
             game.cells = cfg.RAIL_CELLS_MAX;
+
+            // target: the first live node (the big core, then the split cores)
+            var ti: ?usize = null;
+            for (b.nodes, 0..) |n, k| if (n.alive) {
+                ti = k;
+                break;
+            };
+            const t = b.nodes[ti orelse return];
+            if (!b.exposed and t.phase == p.phase) in.flip = true;
+
+            const ox: f32 = @floatFromInt(p.centerX());
+            const oy: f32 = @floatFromInt(p.centerY() - 1);
+            if (i % 180 < 110) {
+                // planted ROTO, beam steered toward the target
+                in.weapon = 4;
+                in.fire = 2;
+                const want = std.math.clamp(std.math.atan2(t.cy - oy, t.cx - ox), -std.math.pi, 0);
+                if (want < game.roto_angle - 0.04) in.left = 2 else if (want > game.roto_angle + 0.04) in.right = 2;
+            } else {
+                // reposition under the target, seekers out
+                in.weapon = 3;
+                in.fire = 2;
+                if (t.cx > ox + 6) in.right = 2 else if (t.cx < ox - 6) in.left = 2;
+            }
         },
     }
 }
@@ -350,10 +460,17 @@ fn runExport(allocator: std.mem.Allocator, opt: cli.Command.ExportVideo, start_l
             if (start_level > 1) try game.devGoto(start_level - 1);
             app = .playing;
             if (opt.unlock) game.unlocked = @splat(true);
+            if (opt.no_card) game.card.reset();
             if (opt.spawn) |sp| {
                 game.plr.spawnAt(sp[0], sp[1]);
                 game.respawn_x = sp[0];
                 game.respawn_y = sp[1];
+                game.cam.snap( // no pan from the level start
+                    @floatFromInt(game.plr.centerX()),
+                    @floatFromInt(game.plr.centerY()),
+                    game.lvl.w * cfg.TILE,
+                    game.lvl.h * cfg.TILE,
+                );
             }
             // teaser scene: settle the sim off-camera, with the cue sheet off
             if (opt.warmup > 0) {

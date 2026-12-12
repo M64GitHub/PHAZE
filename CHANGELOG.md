@@ -17,10 +17,24 @@ sections are the point: findings worth more than the code.
   flip on a beat, cycle the arsenal with rail kept charged, and fight the boss
   (starts at 35 %, fragile cores, flips whenever a live core is immune) so the
   kill + SYSTEM CLEAR land inside the scene.
+- **The bot looks before it leaps** (`smartMove`): it copies the player and
+  simulates "run a bit, then brake" and "jump now / in k frames" ~1.2 s ahead,
+  only commits to a plan that avoids hazards and pits and lands on ground, steers
+  in the air to land on the platform, and uses coyote frames. No more pit-dives.
+  (Moving platforms aren't simulated: scenes cut around mover gaps.)
+- **Boss scene:** shield flare kept up, the planted ROTO beam tracks the boss and
+  its split cores, flipping phase whenever the target is immune; seeker strafes
+  between bursts. `--no-card` hides the sector card on repeat shots; a spawn
+  snaps the camera (no pan from the level start).
 
 ### Learned
 70. **The view is only ~26 tiles wide.** A scene spawn must put the action
     within ~13 tiles of the player, or it happens (and dies) off-camera.
+72. **Plan only the next move.** A lookahead that keeps running after landing
+    rejects every jump because some later pit kills it; the bot froze at the
+    spawn. Each plan lets go after its run or landing. Coyote time is part of
+    the plan too: the sim may "jump" a frame after the edge, so the airborne
+    branch must be allowed to jump.
 71. **Warmup eats set-pieces:** a swarm that engages at once is dead before
     recording starts. Warm up only where nothing is waiting for the player.
 

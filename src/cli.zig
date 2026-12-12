@@ -37,6 +37,7 @@ pub const Command = union(enum) {
         bot: Bot = .run, // --bot STYLE: the scripted showcase behaviour
         warmup: u32 = 0, // --warmup N: sim N frames before recording starts
         unlock: bool = false, // --unlock: all weapons (seeker + ROTO too)
+        no_card: bool = false, // --no-card: skip the sector title card (repeat shots)
 
         pub const Bot = enum { run, phase, arsenal, roto, boss };
     };
@@ -162,7 +163,7 @@ fn parseCommand(args: [][:0]u8) Error!Command {
         return .{ .export_levels = .{ .dir = args[2] } };
     }
     if (eql(a, "--export-video")) {
-        const use = "phaze --export-video <dir> <frames> [cols] [--title-frames N] [--at X Y] [--bot run|phase|arsenal|roto|boss] [--warmup N] [--unlock]";
+        const use = "phaze --export-video <dir> <frames> [cols] [--title-frames N] [--at X Y] [--bot run|phase|arsenal|roto|boss] [--warmup N] [--unlock] [--no-card]";
         if (args.len < 4) return usageErr(use);
         const frames = parseInt(u32, args[3]) orelse return usageErr(use);
         // optional cols; a trailing flag (e.g. --start 2) is not a number
@@ -185,6 +186,8 @@ fn parseCommand(args: [][:0]u8) Error!Command {
                 ev.spawn = .{ x, y };
             } else if (eql(f, "--unlock")) {
                 ev.unlock = true;
+            } else if (eql(f, "--no-card")) {
+                ev.no_card = true;
             }
         }
         return .{ .export_video = ev };

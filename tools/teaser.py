@@ -33,10 +33,11 @@ COLS = 132  # recorded terminal width -> 2508x1406 px, scaled to 1920x1080
 SCENES = [
     dict(name="title", level=0, frames=300),
     dict(name="transit", level=1, frames=330, bot="arsenal"),
-    dict(name="firewall", level=2, frames=420, bot="phase"),
-    dict(name="roto-swarm", level=2, frames=360, bot="roto", at=(880, 50), unlock=True),
+    dict(name="firewall", level=2, frames=230, bot="phase"),
+    dict(name="firewall-b", level=2, frames=190, bot="phase", at=(335, 50), nocard=True),
+    dict(name="roto-swarm", level=2, frames=360, bot="roto", at=(880, 50), unlock=True, nocard=True),
     dict(name="quest", level=3, frames=420, bot="phase", at=(760, 40), warmup=20, unlock=True),
-    dict(name="core", level=4, frames=360, bot="arsenal", unlock=True),
+    dict(name="core", level=4, frames=360, bot="arsenal", at=(422, 30), unlock=True),
     dict(name="undernet", level=5, frames=420, bot="arsenal", at=(1735, 320), warmup=10, unlock=True),
     dict(name="boss", level=6, frames=690, bot="boss", at=(200, 40), warmup=10, unlock=True),
     dict(name="end", level=0, frames=300),
@@ -69,6 +70,8 @@ def render(only=None):
                 cmd += ["--warmup", str(sc["warmup"])]
             if sc.get("unlock"):
                 cmd += ["--unlock"]
+            if sc.get("nocard"):
+                cmd += ["--no-card"]
         print(f"== scene {i} {sc['name']}: {' '.join(cmd[1:])}", flush=True)
         subprocess.run(cmd, cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
 
