@@ -38,7 +38,7 @@ e.g. the chromatic split shifts `f.solid`'s R/B channels itself (movy has no chr
 
 ## Release
 
-`tools/release.sh 0.9.0` → `dist/phaze-v0.9.0-{macos-arm64,macos-x86_64,linux-x86_64,linux-arm64}.tgz`
+Full flow + checklist: **`RELEASING.md`**. `tools/release.sh 0.9.0` → `dist/phaze-v0.9.0-{macos-arm64,macos-x86_64,linux-x86_64,linux-arm64}.tgz`
 + `SHA256SUMS` (gitignored). Ships only the 7 wired tracks — never `assets/music/album/`
 (the user's soundtrack-album copies, gitignored). Player README for the package:
 `tools/release/README.md`. Assets resolve next to the binary (`audio.zig`
