@@ -3,6 +3,17 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [1.0.0] — 2026-12-12 — PUBLIC RELEASE
+
+**PHAZE v1.0.0** — the first public release: six sectors, five weapons, the
+polarity flip, the DUALITY-CORE boss, the phaze-edit level editor, downloads
+for macOS (arm64/x86_64) and Linux (x86_64/arm64), and a 60 s teaser.
+
+- README reworked (two phases up front, 30-second how-to, arsenal + sector
+  galleries, the teaser embedded); `build.zig.zon` version 1.0.0.
+- From here, release tags (`v1.0.0`, ...) are the public version numbers; the
+  `[0.x.0]` entries below are the development log that led here.
+
 ## [0.34.0] — 2026-12-12
 
 **Teaser video.** A 60 s 1080p60 trailer, rendered by the game itself.
