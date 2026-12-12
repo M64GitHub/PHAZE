@@ -1,6 +1,6 @@
 .{
     .name = .phaze,
-    .version = "0.1.0",
+    .version = "0.9.0",
     .fingerprint = 0x607f6d8298023dcd,
     .minimum_zig_version = "0.15.2",
     .dependencies = .{

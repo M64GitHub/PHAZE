@@ -6,6 +6,8 @@ sections are the point: findings worth more than the code.
 ## [0.33.0] — 2026-12-12
 
 **Release packaging.** PHAZE ships as downloadable tarballs for macOS and Linux.
+First release build: **v0.9.0** (GitHub pre-release; `build.zig.zon` version 0.9.0).
+Release tags use their own numbering; these CHANGELOG versions stay the dev log.
 
 ### Added
 - **`tools/release.sh <version>`** — cross-builds game + editor from a Mac for

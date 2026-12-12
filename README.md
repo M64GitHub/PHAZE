@@ -15,10 +15,27 @@ into it.
 > mechanic — plus its own **WYSIWYG level editor** with one-key playtest. All in
 > your terminal.
 
-> 🚧 **Work in progress** — built in the open and actively iterated on;
-> **more levels and features landing soon.**
+## Download
 
-## Run it
+Grab the tarball for your system from the
+**[Releases page](https://github.com/M64GitHub/PHAZE/releases)**:
+`macos-arm64` (Apple Silicon), `macos-x86_64` (Intel Mac), `linux-x86_64`,
+`linux-arm64`. Unpack and play:
+
+```sh
+tar xzf phaze-v*-macos-arm64.tgz
+cd phaze-v*-macos-arm64
+./phaze
+```
+
+The game, the level editor (`phaze-edit`), the soundtrack and the six sectors
+as an editable level pack are all in the folder. Needs macOS 13+ or Linux
+(glibc 2.28+) and a terminal of at least **110x38** cells.
+
+On macOS the binaries aren't notarized: if macOS says it "cannot be verified",
+run `xattr -dr com.apple.quarantine .` once inside the unpacked folder.
+
+## Build from source
 
 Requires zig 0.15.2 and a terminal of at least **110x38** cells — the
 viewport adapts to your terminal width (up to 160 columns). Too small?
@@ -46,7 +63,7 @@ input.
 | move    | `<-` `->` or `A` `D`  |
 | jump    | `^` / `W` / `K`       |
 | fire    | `SPACE` / `J`         |
-| weapon  | `1` `2` `3` or `TAB`  |
+| weapon  | `1`-`5` or `TAB`      |
 | flip    | `F` (polarity, FIREWALL) |
 | shield  | `v` / `S` (raise energy flare) |
 | pause   | `P`                   |
@@ -289,7 +306,7 @@ sectors and remix them.
 ## Roadmap
 
 - **Chapter 2** — new sectors, a recurring boss, a final ascent
-- more enemies + the **ROTO swarm** (a dive-bombing drift cloud)
+- more enemies and set-pieces
 - a **FLOW / momentum** meter for run'n'gun pacing
 - **community levels** — share `level-N.txt` packs built in the editor
 - a true **audio-reactive grid** (a live output-level tap)
@@ -303,8 +320,8 @@ make things.
 The vision, the design calls, the level-craft, the endless playtesting and every
 final *"yes — that feels right"* are **m64's**. The execution — engine work, game
 code, the procedural sound effects, and the in-repo level editor — was written by
-**Claude** (Anthropic's **Opus 4.8** and **Fable 5**, driven through **Claude
-Code**). The soundtrack was composed with **[Suno AI](https://suno.com/)**. Every
+**Claude** (Anthropic's **Opus 4.8**, **Fable 5** and **Opus 5.5**, driven
+through **Claude Code**). The soundtrack was composed with **[Suno AI](https://suno.com/)**. Every
 machine here worked from m64's prompts, notes and feedback.
 
 It isn't "an AI made a game," and it isn't "a human typed it all by hand." It's a
@@ -315,14 +332,15 @@ commit, until it *felt* right. PHAZE is what came out of that loop.
 | role | by |
 |------|----|
 | **Direction · design · playtesting** | m64 |
-| **Code & level editor** | Claude Code — Opus 4.8 · Fable 5 |
+| **Code & level editor** | Claude Code — Opus 4.8 · Fable 5 · Opus 5.5 |
 | **Music** | [Suno AI](https://suno.com/), directed by m64 |
 | **Sound effects** | procedurally synthesized in-engine |
 | **Engine** | [movy](https://github.com/M64GitHub/movy) |
 
 ## License
 
-[MIT](LICENSE) © 2026 m64
+Code: [MIT](LICENSE) © 2026 m64.
+Music: © 2026 m64 (m64_overdrive), made with Suno. Not covered by the MIT license.
 
 ---
 
