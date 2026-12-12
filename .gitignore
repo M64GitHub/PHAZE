@@ -4,3 +4,11 @@ __pycache__/
 .claude/
 .DS_Store
 **/.DS_Store
+
+# music: only the 7 wired tracks (musicI, music1-5, musicB) are tracked;
+# candidate tracks + the album/ dir are the user's, kept out of git
+assets/music/*
+!assets/music/music*.mp3
+
+# release build output
+dist/
