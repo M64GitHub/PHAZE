@@ -4,6 +4,14 @@
 
 <img src="docs/img/hero-boss-roto.jpg" alt="The DUALITY-CORE boss, pierced by the ROTO beam" width="100%">
 
+
+
+
+https://github.com/user-attachments/assets/41d84859-43de-4d32-886e-fc33a5f4e13f
+
+
+
+
 **Mario's bones, Turrican's arms, Tron's skin.** Six glowing sectors, five
 weapons, a boss that splits in two, and one button that flips the whole world
 between **BLUE** and **RED**. Everything is made of glowing rectangles, because
