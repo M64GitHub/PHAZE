@@ -3,6 +3,37 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.32.0] — 2026-10-18
+
+**Video export.** PHAZE can record itself as a frame-perfect video, for the m64
+explainer "A tour of movy".
+
+### Added
+- **`phaze --export-video <dir> <frames> [cols] [--title-frames N]`** — runs the
+  real game screen (pixels + the tty HUD/title text) on the fixed 60 fps clock,
+  one game step per frame, and writes `dir/frame_NNNNNN.png` through
+  `movy.VideoExport` (132 cols default -> 2508x1406 px). The title animates for
+  N frames (default 220), then START, then the demo bot plays (god mode, the
+  ` [GOD]` tag hidden). Composes with `--start N` and `-d`. The export's bot hops
+  at ledges and walls, so it clears TRANSIT-01 (~frame 1386) instead of looping
+  the first pit.
+- **`dir/audio.txt` cue sheet** — headless there is no audio device, so
+  `audio.Recorder` logs every music switch and SFX trigger with its frame,
+  file, volume and pitch, for mixing in the video pipeline.
+
+### Changed
+- **movy v0.3.0 -> v0.4.0** (adds VideoExport). `b.dependency("movy", ...)` now
+  passes target + optimize (v0.4.0 uses standardOptimizeOption, default Debug).
+  No API breaks (the new KeyType tags fall into existing `else` arms).
+- The overlay drawing moved out of `runTerminal` into `drawFrameOverlays` (pixel
+  headlines) + `drawOverlays` (tty text), shared by the live game and the export.
+
+### Learned
+66. **A recording is a replay on a fixed clock, not a screen grab.** Driving the
+    sim one step per exported frame makes every frame exact and the speed
+    independent of PNG-encoding time; sound becomes a cue sheet of frame-stamped
+    events instead of a capture.
+
 ## [0.31.0] — 2026-06-16
 
 **Public launch + a content & juice pass.** PHAZE went public

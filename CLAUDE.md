@@ -26,8 +26,8 @@ zig build run -- --levels custom-levels --start 3  # ...starting at the pack's 3
 ```
 
 The movy engine is now a **pinned fetched package**: `build.zig.zon` references
-`github.com/M64GitHub/movy` **v0.3.0** by url+hash, so the build uses a *read-only*
-copy in the zig cache (`~/.cache/zig/p/movy-0.3.0-…/`) — **you can't edit movy
+`github.com/M64GitHub/movy` **v0.4.0** by url+hash, so the build uses a *read-only*
+copy in the zig cache (`~/.cache/zig/p/movy-0.4.0-…/`) — **you can't edit movy
 in-repo.** It provides what PHAZE builds on: `movy.Frame` (glow framebuffer +
 composite `vignette→scanline→warmth→flash`, with **public `solid`/`glow` `[]V3`
 buffers**), `movy.color.V3`, `movy.DiffOutput` (dirty-row output + writer thread),
@@ -60,6 +60,9 @@ zig-out/bin/phaze --bench 600                # timing only (HEADLESS FPS LIES �
 zig-out/bin/phaze --gen-sfx                  # regenerate assets/sounds/*.wav
 zig-out/bin/phaze --audio-test               # init audio, play a few, exit
 zig-out/bin/phaze --export-levels DIR        # dump built-in LEVELS -> editable level-N.txt pack
+zig-out/bin/phaze --export-video DIR 1500 [cols] [--start N] [--title-frames N]
+                                             # record title + bot play: DIR/frame_NNNNNN.png
+                                             # (WITH the tty text) + DIR/audio.txt cue sheet
 zig-out/bin/phaze --levels DIR               # play a custom pack (level-N.txt)
 python3 tools/reach.py LEVEL_5 [--map]       # is a level beatable? (no rebuild needed)
 python3 tools/reach.py --all                 # check every level

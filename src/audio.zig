@@ -114,12 +114,70 @@ pub const Sound = enum {
 /// Background-music volume when on (0 = off). Toggled by M / toggleMusic.
 const MUSIC_VOL: f32 = 0.55;
 
+/// Cue sheet for `--export-video`: headless there is no audio device, so the
+/// Manager instead logs every music switch and SFX trigger with the frame it
+/// happens on (the exporter keeps `frame` current). `save()` writes it as a
+/// text file the video pipeline can mix from. Lines:
+///   FRAME music NAME FILE vol V
+///   FRAME sfx NAME FILE vol V pitch P
+pub const Recorder = struct {
+    allocator: std.mem.Allocator,
+    buf: std.ArrayList(u8) = .{},
+    frame: u32 = 0,
+    fps: f32 = 60.0,
+    // start of the last line when it was a music switch, so a second switch on
+    // the same frame (restartLevel then devGoto) replaces it instead of piling up
+    last_music: ?struct { frame: u32, at: usize } = null,
+
+    pub fn deinit(self: *Recorder) void {
+        self.buf.deinit(self.allocator);
+    }
+
+    fn music(self: *Recorder, path: []const u8, vol: f32) void {
+        if (self.last_music) |lm| {
+            if (lm.frame == self.frame and lm.at <= self.buf.items.len) self.buf.shrinkRetainingCapacity(lm.at);
+        }
+        const at = self.buf.items.len;
+        self.buf.print(self.allocator, "{d:0>6} music {s} {s} vol {d:.2}\n", .{
+            self.frame, std.fs.path.stem(path), path, vol,
+        }) catch return;
+        self.last_music = .{ .frame = self.frame, .at = at };
+    }
+
+    fn sfx(self: *Recorder, s: Sound, pitch: f32) void {
+        self.buf.print(self.allocator, "{d:0>6} sfx {s} {s} vol {d:.2} pitch {d:.3}\n", .{
+            self.frame, @tagName(s), s.file(), s.baseVolume(), pitch,
+        }) catch return;
+        self.last_music = null;
+    }
+
+    pub fn save(self: *const Recorder, path: []const u8, frames: u32) !void {
+        var f = try std.fs.cwd().createFile(path, .{});
+        defer f.close();
+        var cwd_buf: [std.fs.max_path_bytes]u8 = undefined;
+        const root = std.process.getCwd(&cwd_buf) catch ".";
+        var hb: [512]u8 = undefined;
+        const head = try std.fmt.bufPrint(&hb,
+            \\# PHAZE --export-video audio cue sheet
+            \\# frames {d} at {d} fps (frame N starts at N / fps seconds)
+            \\# files are relative to {s}
+            \\# music loops until the next music line; master volume 0.9
+            \\# FRAME music NAME FILE vol V | FRAME sfx NAME FILE vol V pitch P
+            \\
+        , .{ frames, self.fps, root });
+        try f.writeAll(head);
+        try f.writeAll(self.buf.items);
+    }
+};
+
 pub const Manager = struct {
     live: bool = false,
     muted: bool = false,
     music_on: bool = true,
     sfx_on: bool = true,
     rng: std.Random.DefaultPrng = std.Random.DefaultPrng.init(0x5717),
+    /// `--export-video` only: log music/SFX here (works without a device).
+    rec: ?*Recorder = null,
 
     /// Bring audio up and (optionally) start music. Safe to call when
     /// audio is disabled at build time or muted — becomes a no-op.
@@ -140,12 +198,17 @@ pub const Manager = struct {
     /// Switch the looping background track (per level / boss). No-op if audio
     /// is disabled; respects the music on/off toggle so a swap stays muted.
     pub fn playMusic(self: *Manager, path: [:0]const u8) void {
+        if (self.rec) |r| if (self.music_on and !self.muted) r.music(path, MUSIC_VOL);
         if (!enabled) return;
         if (!self.live) return;
         _ = c.smb_audio_music_play(path, if (self.music_on) MUSIC_VOL else 0.0);
     }
 
     pub fn play(self: *Manager, s: Sound) void {
+        if (self.rec) |rec| if (!self.muted and self.sfx_on) {
+            const r = self.rng.random().float(f32);
+            rec.sfx(s, 0.94 + r * 0.12);
+        };
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;
         // small random pitch wobble so rapid repeats don't sound robotic
@@ -156,6 +219,7 @@ pub const Manager = struct {
 
     /// Same sound, exact pitch (no wobble) — for UI/confirmation blips.
     pub fn playFlat(self: *Manager, s: Sound) void {
+        if (self.rec) |rec| if (!self.muted and self.sfx_on) rec.sfx(s, 1.0);
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;
         c.smb_audio_play(s.file().ptr, s.baseVolume(), 1.0);
@@ -163,6 +227,7 @@ pub const Manager = struct {
 
     /// Exact `pitch` multiplier — for the debrief tally roll (rising blips).
     pub fn playPitched(self: *Manager, s: Sound, pitch: f32) void {
+        if (self.rec) |rec| if (!self.muted and self.sfx_on) rec.sfx(s, pitch);
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;
         c.smb_audio_play(s.file().ptr, s.baseVolume(), pitch);

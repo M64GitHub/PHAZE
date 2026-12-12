@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.15.2",
     .dependencies = .{
         .movy = .{
-            .url = "https://github.com/M64GitHub/movy/archive/refs/tags/v0.3.0.tar.gz",
-            .hash = "movy-0.3.0-UtRV6-9iDgCJaO4JWHXhMiqkNhuZIBTbYeM9zKTb8WCZ",
+            .url = "https://github.com/M64GitHub/movy/archive/refs/tags/v0.4.0.tar.gz",
+            .hash = "movy-0.4.0-UtRV6x43FgDlXFeNVcYhxaxBnPubV5QtaKAdRdScozqg",
         },
     },
     .paths = .{

@@ -14,7 +14,7 @@ pub fn build(b: *std.Build) void {
         "build with miniaudio sound (default: true)",
     ) orelse true;
 
-    const dep_movy = b.dependency("movy", .{});
+    const dep_movy = b.dependency("movy", .{ .target = target, .optimize = optimize });
     const mod_movy = dep_movy.module("movy");
 
     const exe_mod = b.createModule(.{

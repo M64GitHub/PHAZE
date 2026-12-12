@@ -82,6 +82,7 @@ pub fn main() !void {
         .audio_test => try runAudioTest(),
         .bench => |b| try runHeadless(allocator, b.frames, null, true, null, false, 0),
         .export_levels => |e| try exportLevels(allocator, e.dir),
+        .export_video => |e| try runExport(allocator, e, parsed.cfg.start_level),
     }
 }
 
@@ -156,6 +157,34 @@ fn botInput(in: *input.Input, i: u32) void {
     if (i == 706) in.fire = 2;
 }
 
+/// movy.Screen.init paints a clear-screen block to stdout (it expects a live
+/// terminal); the export has none, so that output goes to /dev/null.
+fn initScreenQuiet(allocator: std.mem.Allocator, cols: usize, rows: usize) !movy.Screen {
+    const saved = try std.posix.dup(std.posix.STDOUT_FILENO);
+    defer std.posix.close(saved);
+    const devnull = try std.posix.openZ("/dev/null", .{ .ACCMODE = .WRONLY }, 0);
+    try std.posix.dup2(devnull, std.posix.STDOUT_FILENO);
+    std.posix.close(devnull);
+    defer std.posix.dup2(saved, std.posix.STDOUT_FILENO) catch {};
+    return movy.Screen.init(allocator, cols, rows);
+}
+
+/// The export's bot: the demo bot plus a hop at ledges and walls, so a long
+/// recording travels through the sector instead of falling into the first pit
+/// over and over (god mode would teleport it back to the spawn each time).
+fn exportBotInput(in: *input.Input, i: u32, game: *game_mod.Game) void {
+    botInput(in, i);
+    const p = &game.plr;
+    if (!p.on_ground) return;
+    const x = p.pxX();
+    const y = p.pxY();
+    const feet = y + cfg.P_H;
+    // a wall in the next few pixels, or no floor ahead within two tiles down
+    const wall = game.lvl.rectHitsBody(x + cfg.P_W, y, 3, cfg.P_H - 1);
+    const floor = game.lvl.rectHitsBody(x + cfg.P_W, feet, 4, 2 * cfg.TILE);
+    if (wall or !floor) in.jump_buf = 5;
+}
+
 fn runHeadless(
     allocator: std.mem.Allocator,
     frames: u32,
@@ -210,6 +239,101 @@ fn runHeadless(
             game.plr.pxX(),
         });
     }
+}
+
+/// `--export-video DIR FRAMES [cols]`: record the game as a video, frame by
+/// frame (movy.VideoExport -> DIR/frame_NNNNNN.png). It runs the same screen,
+/// overlays and text as the live game on the fixed 60 fps clock (one game step
+/// per frame, never the wall clock): the title screen for `title_frames`, then
+/// START into the run, which the demo bot plays. There is no audio device, so
+/// the music switches and SFX go to a cue sheet, DIR/audio.txt.
+fn runExport(allocator: std.mem.Allocator, opt: cli.Command.ExportVideo, start_level: usize) !void {
+    cfg.view_w = @intCast(opt.cols);
+    const view_rows: usize = @intCast(@divTrunc(cfg.VIEW_H, 2));
+
+    var screen = try initScreenQuiet(allocator, opt.cols, view_rows);
+    defer screen.deinit(allocator);
+    screen.setScreenMode(movy.Screen.Mode.bgcolor);
+    screen.bg_color = .{ .r = 0, .g = 0, .b = 0 };
+
+    const frame = try movy.Frame.init(allocator, cfg.view_w, cfg.VIEW_H);
+    defer frame.deinit();
+    const game = try game_mod.Game.init(allocator);
+    defer game.deinit();
+    game.card.reset(); // no sector card behind the title logo
+
+    const ve = try movy.VideoExport.init(allocator, opt.cols, view_rows, .{ .out_dir = opt.dir });
+    defer ve.deinit();
+
+    var rec = @import("audio.zig").Recorder{ .allocator = allocator };
+    defer rec.deinit();
+    game.audio.rec = &rec;
+    if (opt.title_frames > 0) game.audio.playMusic(TITLE_MUSIC);
+
+    var tty = Tty{ .screen = &screen, .col0 = 0, .row0 = 0 };
+    var in = input.Input{};
+    var app: AppState = .title;
+    var title_t: u32 = 0;
+    var ui_t: u32 = 0;
+    var bot_i: u32 = 0;
+
+    std.debug.print("exporting {d} frames ({d}x{d} cells -> {d}x{d} px) to {s}/\n", .{
+        opt.frames, opt.cols, view_rows, ve.img_w, ve.img_h, opt.dir,
+    });
+    while (ve.frame_n < opt.frames) {
+        rec.frame = ve.frame_n;
+        ui_t +%= 1;
+        in.newFrame();
+        if (app == .title and ve.frame_n >= opt.title_frames) {
+            // START, as the title's confirm does (difficulty from -d)
+            try game.restartLevel();
+            if (start_level > 1) try game.devGoto(start_level - 1);
+            app = .playing;
+        }
+        switch (app) {
+            .title => {
+                title_t +%= 1;
+                try game.update(&in);
+            },
+            .playing => {
+                exportBotInput(&in, bot_i, game);
+                bot_i += 1;
+                try game.update(&in);
+            },
+        }
+
+        const ov = Overlay{
+            .app = app,
+            .sel_diff = cfg.active.difficulty,
+            .title_t = title_t,
+            .paused = false,
+            .ui_t = ui_t,
+            .kitty = false,
+            .show_god = false,
+        };
+        frame.beginFrame();
+        game.render(frame);
+        if (app == .title) title.render(frame, title_t);
+        drawFrameOverlays(frame, game, ov);
+        frame.composite();
+
+        try screen.renderInit();
+        try screen.addRenderSurface(allocator, frame.surface);
+        screen.render();
+        drawOverlays(&tty, game, ov);
+
+        try ve.writeFrame(screen.output_surface);
+        if (ve.frame_n % 300 == 0) std.debug.print("  {d}/{d}  sector {d} x={d}\n", .{
+            ve.frame_n, opt.frames, game.levelNumber(), game.plr.pxX(),
+        });
+    }
+
+    const cue_path = try std.fmt.allocPrint(allocator, "{s}/audio.txt", .{opt.dir});
+    defer allocator.free(cue_path);
+    try rec.save(cue_path, ve.frame_n);
+    std.debug.print("done: {d} frames + {s} (bot ended in sector {d}, x={d})\n", .{
+        ve.frame_n, cue_path, game.levelNumber(), game.plr.pxX(),
+    });
 }
 
 /// Dev tool: render the whole level into one wide PNG (every junction
@@ -313,6 +437,240 @@ fn sectorStats(buf: []u8, game: *game_mod.Game) []const u8 {
     return std.fmt.bufPrint(buf, "ENEMIES {d}   CUBES {d}   TIME {d}:{d:0>2}", .{
         game.sector_kills, game.sector_cubes, secs / 60, secs % 60,
     }) catch "";
+}
+
+/// The UI state the overlays read, shared by the live game and --export-video.
+const Overlay = struct {
+    app: AppState,
+    sel_diff: cfg.Difficulty,
+    title_t: u32,
+    paused: bool,
+    ui_t: u32,
+    kitty: bool,
+    show_god: bool = true, // the export hides the bot's " [GOD]" HUD tag
+};
+
+/// Pixel overlays drawn into the frame before composite (so they bloom).
+fn drawFrameOverlays(frame: *movy.Frame, game: *game_mod.Game, ov: Overlay) void {
+    // modal screen overlays — a dimming scrim + a glowing pixel headline,
+    // drawn into the frame (so they bloom + screenshot-verify); stats and
+    // prompts are layered on as tty text after compositing.
+    if (ov.app == .playing) {
+        if (ov.paused) {
+            drawScreen(frame, "PAUSED", pal.v3(0.55, 0.78, 1.00), 0.42, ov.ui_t, 1.0);
+        } else if (game.state == .game_over and game.state_t > 22) {
+            const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 22)) / 16.0, 0.0, 1.0);
+            drawScreen(frame, "GAME OVER", pal.v3(1.00, 0.42, 0.36), 0.34, ov.ui_t, b);
+        } else if (game.state == .level_done and game.isLastLevel() and game.state_t > 60) {
+            const gold = pal.v3(1.00, 0.86, 0.40);
+            const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 60)) / 22.0, 0.0, 1.0);
+            drawScreen(frame, "SYSTEM CLEAR", gold, 0.30, ov.ui_t, b);
+            // the centrepiece: a big FINAL SCORE that rolls up, scored by a
+            // rising tally tick and capped with the arp when it lands.
+            if (game.state_t >= SCORE_ROLL_START) {
+                const roll = std.math.clamp(@as(f32, @floatFromInt(game.state_t - SCORE_ROLL_START)) / SCORE_ROLL_LEN, 0.0, 1.0);
+                const shown: u32 = @intFromFloat(@as(f32, @floatFromInt(game.score)) * roll);
+                var scb: [10]u8 = undefined;
+                const ss = std.fmt.bufPrint(&scb, "{d:0>6}", .{shown}) catch "000000";
+                const puls = 0.85 + 0.15 * @sin(@as(f32, @floatFromInt(ov.ui_t)) * 0.18);
+                _ = card.drawCentered(frame, ss, 30, 2, gold.scale(puls), gold.scale(0.16 * puls));
+                if (!ov.paused) {
+                    if (roll < 1.0 and game.state_t % 3 == 0)
+                        game.audio.playPitched(.tally, 0.90 + 1.05 * roll);
+                    if (game.state_t == SCORE_ROLL_START + @as(u32, @intFromFloat(SCORE_ROLL_LEN)))
+                        game.audio.playFlat(.bonus);
+                }
+            }
+        }
+    }
+}
+
+/// Terminal-text overlays (HUD labels, title menu, screen stats/prompts),
+/// written into the Screen's output surface after screen.render().
+fn drawOverlays(tty: *Tty, game: *game_mod.Game, ov: Overlay) void {
+    var hud_buf: [96]u8 = undefined;
+    switch (ov.app) {
+        .title => {
+            if (title.assembled(ov.title_t)) {
+                tty.center("R U N      G U N      F L I P", 19, TXT_GOLD);
+
+                // difficulty selector — up/down to choose, space to run
+                tty.center("-  D I F F I C U L T Y  -", 22, TXT_DIM);
+                for ([_]cfg.Difficulty{ .easy, .normal, .hard }, 0..) |d, di| {
+                    const row: usize = 24 + di;
+                    if (d == ov.sel_diff) {
+                        var lb: [24]u8 = undefined;
+                        const s = std.fmt.bufPrint(&lb, "[ {s} ]", .{d.label()}) catch d.label();
+                        tty.center(s, row, TXT_GOLD);
+                    } else {
+                        tty.center(d.label(), row, TXT_DIM);
+                    }
+                }
+                // live flavour line for the highlighted difficulty
+                var dd: [40]u8 = undefined;
+                const flav: []const u8 = switch (ov.sel_diff) {
+                    .easy => "a gentle warm-up",
+                    .normal => "the intended run",
+                    .hard => "no mercy",
+                };
+                const desc = std.fmt.bufPrint(&dd, "{d} LIVES  -  {s}", .{
+                    ov.sel_diff.params().start_lives, flav,
+                }) catch flav;
+                tty.center(desc, 27, TXT_DIM);
+
+                if ((ov.title_t / 26) % 2 == 0) {
+                    tty.center(">>  PRESS SPACE TO RUN  <<", 29, TXT_GOLD);
+                }
+                tty.center("up/down: difficulty    move A/D - arrows    jump W/K/up", 31, TXT_DIM);
+                tty.center("fire SPACE/J    flip F    down: shield    weapon 1-5", 33, TXT_DIM);
+                if (ov.kitty) {
+                    tty.center("[ ov.kitty keyboard: exact key events ]", 35, TXT_DIM);
+                } else {
+                    tty.center("a movy engine game", 35, TXT_DIM);
+                }
+            }
+        },
+        .playing => {
+            // HUD text lane (top terminal row); the glowing widget lane
+            // below it is drawn into the frame by game.renderHud. Columns
+            // are laid out so the labels never overlap down to a 110-wide
+            // terminal: SCORE left, PHASE left-centre, WEAPON centred over
+            // its pips, SHIELD + difficulty anchored to the right.
+            const w_u: usize = @intCast(cfg.view_w);
+
+            // SCORE — left
+            const score_s = std.fmt.bufPrint(
+                &hud_buf,
+                "SCORE {d:0>6}",
+                .{game.score},
+            ) catch "SCORE";
+            _ = tty.screen.output_surface.putStrXYTransparent(
+                score_s,
+                tty.col0 + 1,
+                tty.row0,
+                TXT_BRIGHT,
+                TXT_BG,
+            );
+
+            // WEAPON name — centred over the pip row
+            var wbuf: [12]u8 = undefined;
+            const wlabel: []const u8 = if (game.cur_weapon == .rail)
+                std.fmt.bufPrint(&wbuf, "RAIL x{d}", .{game.cells}) catch "RAIL"
+            else
+                game.cur_weapon.name();
+            _ = tty.screen.output_surface.putStrXYTransparent(
+                wlabel,
+                tty.col0 + (w_u -| wlabel.len) / 2,
+                tty.row0,
+                TXT_BRIGHT,
+                TXT_BG,
+            );
+
+            // DIFFICULTY (+ GOD) — far-right corner, dim
+            var dbuf: [20]u8 = undefined;
+            const dlabel = std.fmt.bufPrint(&dbuf, "{s}{s}", .{
+                cfg.active.difficulty.label(),
+                if (game.god and ov.show_god) " [GOD]" else "",
+            }) catch cfg.active.difficulty.label();
+            const dx: usize = w_u -| (dlabel.len + 1);
+            _ = tty.screen.output_surface.putStrXYTransparent(
+                dlabel,
+                tty.col0 + dx,
+                tty.row0,
+                TXT_DIM,
+                TXT_BG,
+            );
+
+            // SECTOR n/N — persistent sector progress, gold, just left of
+            // the difficulty tag (anchored to dx so god-mode can't collide)
+            var lbuf: [16]u8 = undefined;
+            const lstr = std.fmt.bufPrint(&lbuf, "SECTOR {d}/{d}", .{
+                game.levelNumber(), game.levelCount(),
+            }) catch "SECTOR";
+            _ = tty.screen.output_surface.putStrXYTransparent(
+                lstr,
+                tty.col0 + (dx -| (lstr.len + 2)),
+                tty.row0,
+                TXT_GOLD,
+                TXT_BG,
+            );
+
+            // SHIELD count — green "SHIELD xN", sitting directly over its
+            // bar (both anchored at W - HUD_SHIELD_RX; see game.renderHud)
+            const sh_total: u8 = game.shields +
+                @as(u8, if (game.shield_timer > 0) 1 else 0);
+            if (sh_total > 0) {
+                var sbuf: [16]u8 = undefined;
+                const sstr = std.fmt.bufPrint(&sbuf, "SHIELD x{d}", .{sh_total}) catch "SHIELD";
+                const sx: usize = @intCast(cfg.view_w - cfg.HUD_SHIELD_RX);
+                _ = tty.screen.output_surface.putStrXYTransparent(
+                    sstr,
+                    tty.col0 + sx,
+                    tty.row0,
+                    if (game.shield_active) TXT_GREEN else TXT_GREEN_DIM,
+                    TXT_BG,
+                );
+            }
+
+            // PHASE — left-centre, colour-coded (FIREWALL sectors only)
+            if (game.lvl.uses_phase) {
+                const red = game.plr.phase == .red;
+                const lbl = if (red) "PHASE:RED" else "PHASE:BLUE";
+                const col = if (red)
+                    movy.core.types.Rgb{ .r = 0xff, .g = 0x9a, .b = 0x3a }
+                else
+                    movy.core.types.Rgb{ .r = 0x5a, .g = 0xd8, .b = 0xff };
+                _ = tty.screen.output_surface.putStrXYTransparent(
+                    lbl,
+                    tty.col0 + 15,
+                    tty.row0,
+                    col,
+                    TXT_BG,
+                );
+            }
+
+            // The PAUSED / GAME OVER / SYSTEM CLEAR headlines are now glowing
+            // pixel text (drawScreen, pre-composite); here we lay the stats
+            // and prompts beneath them. Blinks run off the free clock ov.ui_t.
+            const blink = (ov.ui_t / 26) % 2 == 0;
+            var sbuf2: [48]u8 = undefined;
+            var stbuf: [64]u8 = undefined;
+            if (ov.paused) {
+                if (blink) tty.center("PRESS P  -  RESUME", 20, TXT_GOLD);
+                tty.center("ESC quit    R restart    M music    X fx", 22, TXT_DIM);
+            }
+            // light level wrap-up: the SECTOR CLEARED card (pixel) gets a
+            // one-line per-sector recap under it before the next sector loads
+            if (game.state == .level_done and !game.isLastLevel() and game.state_t > 30) {
+                tty.center(sectorStats(&stbuf, game), 17, TXT_DIM);
+            }
+            if (game.state == .game_over and game.state_t > 40) {
+                const s = std.fmt.bufPrint(&hud_buf, "FINAL SCORE {d}", .{game.score}) catch "FINAL SCORE";
+                tty.center(s, 19, TXT_BRIGHT);
+                const s2 = std.fmt.bufPrint(&sbuf2, "SECTOR REACHED {d} / {d}", .{
+                    game.levelNumber(), game.levelCount(),
+                }) catch "";
+                tty.center(s2, 20, TXT_DIM);
+                tty.center(runStats(&stbuf, game), 21, TXT_DIM);
+                if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
+            }
+            if (game.state == .level_done and game.isLastLevel() and
+                game.state_t > 90)
+            {
+                // headline + the rolling FINAL SCORE are pixel text (pre-
+                // composite); the run stats + bonuses reveal in sequence here.
+                if (game.state_t > 110) tty.center(runStats(&stbuf, game), 23, TXT_DIM);
+                if (game.state_t > 130 and (game.bonus_nodeath > 0 or game.bonus_lives > 0)) {
+                    const bs = std.fmt.bufPrint(&sbuf2, "NO-DEATH +{d}    LIVES +{d}", .{
+                        game.bonus_nodeath, game.bonus_lives,
+                    }) catch "";
+                    tty.center(bs, 24, TXT_GOLD);
+                }
+                if (blink and game.state_t > 155)
+                    tty.center("PRESS SPACE  -  RETURN TO TITLE", 26, TXT_GOLD);
+            }
+        },
+    }
 }
 
 fn runTerminal(
@@ -429,7 +787,6 @@ fn runTerminal(
     var paused = false;
     var freeze = false; // undocumented backtick key: halt the sim w/o the PAUSED overlay (screenshots)
     var ui_t: u32 = 0; // free-running clock for screen anims (ticks while paused)
-    var hud_buf: [96]u8 = undefined;
 
     // perf overlay state (F1)
     var perf_on = false;
@@ -510,37 +867,15 @@ fn runTerminal(
         frame.beginFrame();
         game.render(frame);
         if (app == .title) title.render(frame, title_t);
-        // modal screen overlays — a dimming scrim + a glowing pixel headline,
-        // drawn into the frame (so they bloom + screenshot-verify); stats and
-        // prompts are layered on as tty text after compositing.
-        if (app == .playing) {
-            if (paused) {
-                drawScreen(frame, "PAUSED", pal.v3(0.55, 0.78, 1.00), 0.42, ui_t, 1.0);
-            } else if (game.state == .game_over and game.state_t > 22) {
-                const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 22)) / 16.0, 0.0, 1.0);
-                drawScreen(frame, "GAME OVER", pal.v3(1.00, 0.42, 0.36), 0.34, ui_t, b);
-            } else if (game.state == .level_done and game.isLastLevel() and game.state_t > 60) {
-                const gold = pal.v3(1.00, 0.86, 0.40);
-                const b = std.math.clamp(@as(f32, @floatFromInt(game.state_t - 60)) / 22.0, 0.0, 1.0);
-                drawScreen(frame, "SYSTEM CLEAR", gold, 0.30, ui_t, b);
-                // the centrepiece: a big FINAL SCORE that rolls up, scored by a
-                // rising tally tick and capped with the arp when it lands.
-                if (game.state_t >= SCORE_ROLL_START) {
-                    const roll = std.math.clamp(@as(f32, @floatFromInt(game.state_t - SCORE_ROLL_START)) / SCORE_ROLL_LEN, 0.0, 1.0);
-                    const shown: u32 = @intFromFloat(@as(f32, @floatFromInt(game.score)) * roll);
-                    var scb: [10]u8 = undefined;
-                    const ss = std.fmt.bufPrint(&scb, "{d:0>6}", .{shown}) catch "000000";
-                    const puls = 0.85 + 0.15 * @sin(@as(f32, @floatFromInt(ui_t)) * 0.18);
-                    _ = card.drawCentered(frame, ss, 30, 2, gold.scale(puls), gold.scale(0.16 * puls));
-                    if (!paused) {
-                        if (roll < 1.0 and game.state_t % 3 == 0)
-                            game.audio.playPitched(.tally, 0.90 + 1.05 * roll);
-                        if (game.state_t == SCORE_ROLL_START + @as(u32, @intFromFloat(SCORE_ROLL_LEN)))
-                            game.audio.playFlat(.bonus);
-                    }
-                }
-            }
-        }
+        const ov = Overlay{
+            .app = app,
+            .sel_diff = sel_diff,
+            .title_t = title_t,
+            .paused = paused,
+            .ui_t = ui_t,
+            .kitty = kitty,
+        };
+        drawFrameOverlays(frame, game, ov);
         frame.composite();
 
         try screen.renderInit();
@@ -550,188 +885,7 @@ fn runTerminal(
         const t_gfx_done = std.time.nanoTimestamp();
 
         // ---------------- render text overlays
-        switch (app) {
-            .title => {
-                if (title.assembled(title_t)) {
-                    tty.center("R U N      G U N      F L I P", 19, TXT_GOLD);
-
-                    // difficulty selector — up/down to choose, space to run
-                    tty.center("-  D I F F I C U L T Y  -", 22, TXT_DIM);
-                    for ([_]cfg.Difficulty{ .easy, .normal, .hard }, 0..) |d, di| {
-                        const row: usize = 24 + di;
-                        if (d == sel_diff) {
-                            var lb: [24]u8 = undefined;
-                            const s = std.fmt.bufPrint(&lb, "[ {s} ]", .{d.label()}) catch d.label();
-                            tty.center(s, row, TXT_GOLD);
-                        } else {
-                            tty.center(d.label(), row, TXT_DIM);
-                        }
-                    }
-                    // live flavour line for the highlighted difficulty
-                    var dd: [40]u8 = undefined;
-                    const flav: []const u8 = switch (sel_diff) {
-                        .easy => "a gentle warm-up",
-                        .normal => "the intended run",
-                        .hard => "no mercy",
-                    };
-                    const desc = std.fmt.bufPrint(&dd, "{d} LIVES  -  {s}", .{
-                        sel_diff.params().start_lives, flav,
-                    }) catch flav;
-                    tty.center(desc, 27, TXT_DIM);
-
-                    if ((title_t / 26) % 2 == 0) {
-                        tty.center(">>  PRESS SPACE TO RUN  <<", 29, TXT_GOLD);
-                    }
-                    tty.center("up/down: difficulty    move A/D - arrows    jump W/K/up", 31, TXT_DIM);
-                    tty.center("fire SPACE/J    flip F    down: shield    weapon 1-5", 33, TXT_DIM);
-                    if (kitty) {
-                        tty.center("[ kitty keyboard: exact key events ]", 35, TXT_DIM);
-                    } else {
-                        tty.center("a movy engine game", 35, TXT_DIM);
-                    }
-                }
-            },
-            .playing => {
-                // HUD text lane (top terminal row); the glowing widget lane
-                // below it is drawn into the frame by game.renderHud. Columns
-                // are laid out so the labels never overlap down to a 110-wide
-                // terminal: SCORE left, PHASE left-centre, WEAPON centred over
-                // its pips, SHIELD + difficulty anchored to the right.
-                const w_u: usize = @intCast(cfg.view_w);
-
-                // SCORE — left
-                const score_s = std.fmt.bufPrint(
-                    &hud_buf,
-                    "SCORE {d:0>6}",
-                    .{game.score},
-                ) catch "SCORE";
-                _ = screen.output_surface.putStrXYTransparent(
-                    score_s,
-                    tty.col0 + 1,
-                    tty.row0,
-                    TXT_BRIGHT,
-                    TXT_BG,
-                );
-
-                // WEAPON name — centred over the pip row
-                var wbuf: [12]u8 = undefined;
-                const wlabel: []const u8 = if (game.cur_weapon == .rail)
-                    std.fmt.bufPrint(&wbuf, "RAIL x{d}", .{game.cells}) catch "RAIL"
-                else
-                    game.cur_weapon.name();
-                _ = screen.output_surface.putStrXYTransparent(
-                    wlabel,
-                    tty.col0 + (w_u -| wlabel.len) / 2,
-                    tty.row0,
-                    TXT_BRIGHT,
-                    TXT_BG,
-                );
-
-                // DIFFICULTY (+ GOD) — far-right corner, dim
-                var dbuf: [20]u8 = undefined;
-                const dlabel = std.fmt.bufPrint(&dbuf, "{s}{s}", .{
-                    cfg.active.difficulty.label(),
-                    if (game.god) " [GOD]" else "",
-                }) catch cfg.active.difficulty.label();
-                const dx: usize = w_u -| (dlabel.len + 1);
-                _ = screen.output_surface.putStrXYTransparent(
-                    dlabel,
-                    tty.col0 + dx,
-                    tty.row0,
-                    TXT_DIM,
-                    TXT_BG,
-                );
-
-                // SECTOR n/N — persistent sector progress, gold, just left of
-                // the difficulty tag (anchored to dx so god-mode can't collide)
-                var lbuf: [16]u8 = undefined;
-                const lstr = std.fmt.bufPrint(&lbuf, "SECTOR {d}/{d}", .{
-                    game.levelNumber(), game.levelCount(),
-                }) catch "SECTOR";
-                _ = screen.output_surface.putStrXYTransparent(
-                    lstr,
-                    tty.col0 + (dx -| (lstr.len + 2)),
-                    tty.row0,
-                    TXT_GOLD,
-                    TXT_BG,
-                );
-
-                // SHIELD count — green "SHIELD xN", sitting directly over its
-                // bar (both anchored at W - HUD_SHIELD_RX; see game.renderHud)
-                const sh_total: u8 = game.shields +
-                    @as(u8, if (game.shield_timer > 0) 1 else 0);
-                if (sh_total > 0) {
-                    var sbuf: [16]u8 = undefined;
-                    const sstr = std.fmt.bufPrint(&sbuf, "SHIELD x{d}", .{sh_total}) catch "SHIELD";
-                    const sx: usize = @intCast(cfg.view_w - cfg.HUD_SHIELD_RX);
-                    _ = screen.output_surface.putStrXYTransparent(
-                        sstr,
-                        tty.col0 + sx,
-                        tty.row0,
-                        if (game.shield_active) TXT_GREEN else TXT_GREEN_DIM,
-                        TXT_BG,
-                    );
-                }
-
-                // PHASE — left-centre, colour-coded (FIREWALL sectors only)
-                if (game.lvl.uses_phase) {
-                    const red = game.plr.phase == .red;
-                    const lbl = if (red) "PHASE:RED" else "PHASE:BLUE";
-                    const col = if (red)
-                        movy.core.types.Rgb{ .r = 0xff, .g = 0x9a, .b = 0x3a }
-                    else
-                        movy.core.types.Rgb{ .r = 0x5a, .g = 0xd8, .b = 0xff };
-                    _ = screen.output_surface.putStrXYTransparent(
-                        lbl,
-                        tty.col0 + 15,
-                        tty.row0,
-                        col,
-                        TXT_BG,
-                    );
-                }
-
-                // The PAUSED / GAME OVER / SYSTEM CLEAR headlines are now glowing
-                // pixel text (drawScreen, pre-composite); here we lay the stats
-                // and prompts beneath them. Blinks run off the free clock ui_t.
-                const blink = (ui_t / 26) % 2 == 0;
-                var sbuf2: [48]u8 = undefined;
-                var stbuf: [64]u8 = undefined;
-                if (paused) {
-                    if (blink) tty.center("PRESS P  -  RESUME", 20, TXT_GOLD);
-                    tty.center("ESC quit    R restart    M music    X fx", 22, TXT_DIM);
-                }
-                // light level wrap-up: the SECTOR CLEARED card (pixel) gets a
-                // one-line per-sector recap under it before the next sector loads
-                if (game.state == .level_done and !game.isLastLevel() and game.state_t > 30) {
-                    tty.center(sectorStats(&stbuf, game), 17, TXT_DIM);
-                }
-                if (game.state == .game_over and game.state_t > 40) {
-                    const s = try std.fmt.bufPrint(&hud_buf, "FINAL SCORE {d}", .{game.score});
-                    tty.center(s, 19, TXT_BRIGHT);
-                    const s2 = std.fmt.bufPrint(&sbuf2, "SECTOR REACHED {d} / {d}", .{
-                        game.levelNumber(), game.levelCount(),
-                    }) catch "";
-                    tty.center(s2, 20, TXT_DIM);
-                    tty.center(runStats(&stbuf, game), 21, TXT_DIM);
-                    if (blink) tty.center("PRESS SPACE  -  RETURN TO TITLE", 22, TXT_GOLD);
-                }
-                if (game.state == .level_done and game.isLastLevel() and
-                    game.state_t > 90)
-                {
-                    // headline + the rolling FINAL SCORE are pixel text (pre-
-                    // composite); the run stats + bonuses reveal in sequence here.
-                    if (game.state_t > 110) tty.center(runStats(&stbuf, game), 23, TXT_DIM);
-                    if (game.state_t > 130 and (game.bonus_nodeath > 0 or game.bonus_lives > 0)) {
-                        const bs = std.fmt.bufPrint(&sbuf2, "NO-DEATH +{d}    LIVES +{d}", .{
-                            game.bonus_nodeath, game.bonus_lives,
-                        }) catch "";
-                        tty.center(bs, 24, TXT_GOLD);
-                    }
-                    if (blink and game.state_t > 155)
-                        tty.center("PRESS SPACE  -  RETURN TO TITLE", 26, TXT_GOLD);
-                }
-            },
-        }
+        drawOverlays(&tty, game, ov);
 
         // perf overlay (averaged over the previous window)
         if (perf_on) {

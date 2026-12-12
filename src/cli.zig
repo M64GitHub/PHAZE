@@ -17,6 +17,7 @@ pub const Command = union(enum) {
     gen_sfx: GenSfx,
     bench: Bench,
     export_levels: ExportLevels,
+    export_video: ExportVideo,
 
     pub const Shot = struct { frames: u32, path: [:0]const u8, spawn_x: ?i32 };
     pub const TitleShot = struct { frames: u32, path: [:0]const u8 };
@@ -26,6 +27,12 @@ pub const Command = union(enum) {
     pub const GenSfx = struct { dir: [:0]const u8 };
     pub const Bench = struct { frames: u32 };
     pub const ExportLevels = struct { dir: [:0]const u8 };
+    pub const ExportVideo = struct {
+        dir: [:0]const u8,
+        frames: u32,
+        cols: usize, // terminal columns of the recorded screen (rows are fixed)
+        title_frames: u32, // title-screen frames before the bot starts the run
+    };
 };
 
 pub const Result = struct {
@@ -55,6 +62,9 @@ pub const USAGE =
     \\  --levelshot <idx> <frames> <out>   demo-bot on a sector -> PNG
     \\  --map <out.png> [levelIndex]       whole level in one wide PNG
     \\  --export-levels <dir>              dump the built-in levels -> editable pack
+    \\  --export-video <dir> <frames> [cols]  record title + demo-bot play as
+    \\                                     PNG frames + audio.txt (cols 110-160,
+    \\                                     default 132; --title-frames N, 220)
     \\  --gate-shot <out.png>              resize-gate animation -> PNG
     \\  --gen-sfx [dir]                    regenerate assets/sounds/*.wav
     \\  --audio-test                       init audio, play SFX, exit
@@ -143,6 +153,25 @@ fn parseCommand(args: [][:0]u8) Error!Command {
     if (eql(a, "--export-levels")) {
         if (args.len < 3) return usageErr("phaze --export-levels <dir>");
         return .{ .export_levels = .{ .dir = args[2] } };
+    }
+    if (eql(a, "--export-video")) {
+        const use = "phaze --export-video <dir> <frames> [cols] [--title-frames N]";
+        if (args.len < 4) return usageErr(use);
+        const frames = parseInt(u32, args[3]) orelse return usageErr(use);
+        // optional cols; a trailing flag (e.g. --start 2) is not a number
+        const cols: usize = if (args.len >= 5) (parseInt(usize, args[4]) orelse 132) else 132;
+        if (cols < cfg.MIN_VIEW_W or cols > cfg.MAX_VIEW_W) return usageErr(use);
+        var title_frames: u32 = 220;
+        var j: usize = 4;
+        while (j + 1 < args.len) : (j += 1) {
+            if (eql(args[j], "--title-frames")) title_frames = parseInt(u32, args[j + 1]) orelse 220;
+        }
+        return .{ .export_video = .{
+            .dir = args[2],
+            .frames = frames,
+            .cols = cols,
+            .title_frames = title_frames,
+        } };
     }
     if (eql(a, "--gen-sfx")) {
         const dir: [:0]const u8 = if (args.len >= 3) args[2] else "assets/sounds";
