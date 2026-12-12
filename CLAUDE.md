@@ -73,6 +73,10 @@ zig-out/bin/phaze --export-levels DIR        # dump built-in LEVELS -> editable 
 zig-out/bin/phaze --export-video DIR 1500 [cols] [--start N] [--title-frames N]
                                              # record title + bot play: DIR/frame_NNNNNN.png
                                              # (WITH the tty text) + DIR/audio.txt cue sheet
+                                             # teaser scenes: [--at X Y] [--bot run|phase|arsenal|roto|boss]
+                                             # [--warmup N] [--unlock]  (src/main.zig sceneBotInput)
+python3 tools/teaser.py all                  # 60 s 1080p60 teaser -> teaser/teaser.mp4 (scenes in SCENES;
+                                             # render N / sheet N / audio / video steps; teaser/ gitignored)
 zig-out/bin/phaze --levels DIR               # play a custom pack (level-N.txt)
 python3 tools/reach.py LEVEL_5 [--map]       # is a level beatable? (no rebuild needed)
 python3 tools/reach.py --all                 # check every level

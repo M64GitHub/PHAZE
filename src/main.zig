@@ -186,6 +186,65 @@ fn exportBotInput(in: *input.Input, i: u32, game: *game_mod.Game) void {
     if (wall or !floor) in.jump_buf = 5;
 }
 
+/// Teaser scenes (`--export-video ... --bot STYLE`, driven by tools/teaser.py):
+/// scripted showcase behaviours. All play in god mode (the HUD tag is hidden).
+fn sceneBotInput(in: *input.Input, i: u32, game: *game_mod.Game, style: cli.Command.ExportVideo.Bot) void {
+    if (i == 0) in.god = true;
+    switch (style) {
+        // the export bot: run right, hop ledges/walls, shoot, flip now and then
+        .run => exportBotInput(in, i, game),
+        // run + flip polarity on a fast beat (FIREWALL palette swap + chroma)
+        .phase => {
+            exportBotInput(in, i, game);
+            in.flip = (i % 40 == 20);
+            in.fire = 2;
+        },
+        // run + cycle pulse -> disc -> rail -> seeker, firing in bursts
+        .arsenal => {
+            exportBotInput(in, i, game);
+            in.flip = false;
+            const order = [_]u8{ 0, 1, 2, 3 };
+            if (i % 70 == 0) in.weapon = order[(i / 70) % order.len];
+            in.fire = if (i % 70 < 50) 2 else 0;
+            game.cells = cfg.RAIL_CELLS_MAX;
+        },
+        // plant and sweep the ROTO beam left/right over the upper hemisphere
+        .roto => {
+            if (i == 0) in.weapon = 4;
+            in.fire = 2;
+            // ~2 s per sweep, starting toward the right
+            if ((i / 110) % 2 == 0) in.right = 2 else in.left = 2;
+            game.roto_meter = cfg.active.difficulty.params().roto_meter_max; // a video, not a fight
+        },
+        // boss arena: strafe, hop, flip, rail/seeker/disc in rotation. The boss
+        // starts worn down (35%) and its split cores are fragile, so the kill
+        // + the SYSTEM CLEAR land inside a teaser-length scene.
+        .boss => {
+            const b = &game.boss;
+            if (i == 0) b.nodes[0].hp = @divTrunc(b.total_max * 35, 100);
+            if (b.did_split) {
+                for (b.nodes[1..]) |*n| if (n.alive and n.hp > 2) {
+                    n.hp = 2;
+                };
+            }
+            if ((i / 70) % 2 == 0) in.right = 2 else in.left = 2;
+            if (i % 36 == 0) in.jump_buf = 5;
+            in.flip = (i % 50 == 25);
+            const order = [_]u8{ 2, 3, 1, 0 };
+            if (i % 60 == 0) in.weapon = order[(i / 60) % order.len];
+            if (b.did_split) { // homing seekers; flip whenever a live core is immune
+                in.weapon = 3;
+                in.flip = false;
+                for (b.nodes) |n| if (n.alive and !b.exposed and n.phase == game.plr.phase) {
+                    in.flip = true;
+                };
+            }
+            in.fire = 2;
+            game.cells = cfg.RAIL_CELLS_MAX;
+        },
+    }
+}
+
 fn runHeadless(
     allocator: std.mem.Allocator,
     frames: u32,
@@ -290,6 +349,28 @@ fn runExport(allocator: std.mem.Allocator, opt: cli.Command.ExportVideo, start_l
             try game.restartLevel();
             if (start_level > 1) try game.devGoto(start_level - 1);
             app = .playing;
+            if (opt.unlock) game.unlocked = @splat(true);
+            if (opt.spawn) |sp| {
+                game.plr.spawnAt(sp[0], sp[1]);
+                game.respawn_x = sp[0];
+                game.respawn_y = sp[1];
+            }
+            // teaser scene: settle the sim off-camera, with the cue sheet off
+            if (opt.warmup > 0) {
+                game.audio.rec = null;
+                var w: u32 = 0;
+                while (w < opt.warmup) : (w += 1) {
+                    in.newFrame();
+                    sceneBotInput(&in, bot_i, game, opt.bot);
+                    bot_i += 1;
+                    try game.update(&in);
+                    frame.beginFrame(); // keep the persistent glow buffer warm
+                    game.render(frame);
+                    frame.composite();
+                }
+                game.audio.rec = &rec;
+                in.newFrame();
+            }
         }
         switch (app) {
             .title => {
@@ -297,7 +378,7 @@ fn runExport(allocator: std.mem.Allocator, opt: cli.Command.ExportVideo, start_l
                 try game.update(&in);
             },
             .playing => {
-                exportBotInput(&in, bot_i, game);
+                sceneBotInput(&in, bot_i, game, opt.bot);
                 bot_i += 1;
                 try game.update(&in);
             },

@@ -32,6 +32,13 @@ pub const Command = union(enum) {
         frames: u32,
         cols: usize, // terminal columns of the recorded screen (rows are fixed)
         title_frames: u32, // title-screen frames before the bot starts the run
+        // teaser scenes (tools/teaser.py): where + how the bot plays
+        spawn: ?[2]i32 = null, // --at X Y: spawn the player here (world px)
+        bot: Bot = .run, // --bot STYLE: the scripted showcase behaviour
+        warmup: u32 = 0, // --warmup N: sim N frames before recording starts
+        unlock: bool = false, // --unlock: all weapons (seeker + ROTO too)
+
+        pub const Bot = enum { run, phase, arsenal, roto, boss };
     };
 };
 
@@ -155,23 +162,32 @@ fn parseCommand(args: [][:0]u8) Error!Command {
         return .{ .export_levels = .{ .dir = args[2] } };
     }
     if (eql(a, "--export-video")) {
-        const use = "phaze --export-video <dir> <frames> [cols] [--title-frames N]";
+        const use = "phaze --export-video <dir> <frames> [cols] [--title-frames N] [--at X Y] [--bot run|phase|arsenal|roto|boss] [--warmup N] [--unlock]";
         if (args.len < 4) return usageErr(use);
         const frames = parseInt(u32, args[3]) orelse return usageErr(use);
         // optional cols; a trailing flag (e.g. --start 2) is not a number
         const cols: usize = if (args.len >= 5) (parseInt(usize, args[4]) orelse 132) else 132;
         if (cols < cfg.MIN_VIEW_W or cols > cfg.MAX_VIEW_W) return usageErr(use);
-        var title_frames: u32 = 220;
+        var ev: Command.ExportVideo = .{ .dir = args[2], .frames = frames, .cols = cols, .title_frames = 220 };
         var j: usize = 4;
-        while (j + 1 < args.len) : (j += 1) {
-            if (eql(args[j], "--title-frames")) title_frames = parseInt(u32, args[j + 1]) orelse 220;
+        while (j < args.len) : (j += 1) {
+            const f = args[j];
+            const has1 = j + 1 < args.len;
+            if (eql(f, "--title-frames") and has1) {
+                ev.title_frames = parseInt(u32, args[j + 1]) orelse 220;
+            } else if (eql(f, "--warmup") and has1) {
+                ev.warmup = parseInt(u32, args[j + 1]) orelse 0;
+            } else if (eql(f, "--bot") and has1) {
+                ev.bot = std.meta.stringToEnum(Command.ExportVideo.Bot, args[j + 1]) orelse return usageErr(use);
+            } else if (eql(f, "--at") and j + 2 < args.len) {
+                const x = parseInt(i32, args[j + 1]) orelse return usageErr(use);
+                const y = parseInt(i32, args[j + 2]) orelse return usageErr(use);
+                ev.spawn = .{ x, y };
+            } else if (eql(f, "--unlock")) {
+                ev.unlock = true;
+            }
         }
-        return .{ .export_video = .{
-            .dir = args[2],
-            .frames = frames,
-            .cols = cols,
-            .title_frames = title_frames,
-        } };
+        return .{ .export_video = ev };
     }
     if (eql(a, "--gen-sfx")) {
         const dir: [:0]const u8 = if (args.len >= 3) args[2] else "assets/sounds";

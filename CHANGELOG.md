@@ -3,6 +3,27 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.34.0] — 2026-12-12
+
+**Teaser video.** A 60 s 1080p60 trailer, rendered by the game itself.
+
+### Added
+- **`tools/teaser.py`** — scenes (sector, spawn, bot style, length) rendered by
+  `--export-video`, laid end to end; the SFX cue sheets mixed over one music bed
+  (musicB) in pure Python with a soft limiter; ffmpeg -> `teaser/teaser.mp4`.
+  `sheet N` makes a 3x4 contact sheet of a scene for quick review.
+- **`--export-video` scene flags:** `--at X Y`, `--bot run|phase|arsenal|roto|boss`,
+  `--warmup N`, `--unlock`. The bots (`sceneBotInput`) plant + sweep the ROTO,
+  flip on a beat, cycle the arsenal with rail kept charged, and fight the boss
+  (starts at 35 %, fragile cores, flips whenever a live core is immune) so the
+  kill + SYSTEM CLEAR land inside the scene.
+
+### Learned
+70. **The view is only ~26 tiles wide.** A scene spawn must put the action
+    within ~13 tiles of the player, or it happens (and dies) off-camera.
+71. **Warmup eats set-pieces:** a swarm that engages at once is dead before
+    recording starts. Warm up only where nothing is waiting for the player.
+
 ## [0.33.0] — 2026-12-12
 
 **Release packaging.** PHAZE ships as downloadable tarballs for macOS and Linux.

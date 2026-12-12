@@ -12,3 +12,6 @@ assets/music/*
 
 # release build output
 dist/
+
+# teaser video renders (tools/teaser.py)
+teaser/
