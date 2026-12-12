@@ -126,6 +126,7 @@ fn runAudioTest() !void {
     var mgr = audio.Manager{};
     mgr.start(MUSIC_PATH);
     std.debug.print("audio live: {}\n", .{mgr.live});
+    audio.report(MUSIC_PATH);
     const seq = [_]audio.Sound{
         .pulse,     .bolt,          .disc,  .rail,    .stomp,
         .explosion, .explosion_big, .slam,  .jump,    .land,

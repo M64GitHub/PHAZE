@@ -36,6 +36,16 @@ cut a new tag, bump the url+hash here. Often you can instead work around a missi
 movy effect **in-game** by touching the public framebuffer before `composite()` —
 e.g. the chromatic split shifts `f.solid`'s R/B channels itself (movy has no chroma).
 
+## Release
+
+`tools/release.sh 0.9.0` → `dist/phaze-v0.9.0-{macos-arm64,macos-x86_64,linux-x86_64,linux-arm64}.tgz`
++ `SHA256SUMS` (gitignored). Ships only the 7 wired tracks — never `assets/music/album/`
+(the user's soundtrack-album copies, gitignored). Player README for the package:
+`tools/release/README.md`. Assets resolve next to the binary (`audio.zig`
+`findAssetRoot`), so any new asset loader must go through `audio.resolve`-style rooting.
+Publishing = tag + GitHub Release with the tgz files attached; the repo is private
+until the user says go.
+
 ## The dev loop — you can SEE the game (use this constantly)
 
 The game runs **headless** and writes a 6x PNG you can `Read`. This is the

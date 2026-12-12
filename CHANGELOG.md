@@ -3,6 +3,40 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [0.33.0] — 2026-12-12
+
+**Release packaging.** PHAZE ships as downloadable tarballs for macOS and Linux.
+
+### Added
+- **`tools/release.sh <version>`** — cross-builds game + editor from a Mac for
+  macOS 13+ (arm64, x86_64) and Linux glibc 2.28+ (x86_64, arm64) and packs
+  `dist/phaze-v<ver>-<os>-<arch>.tgz` + `SHA256SUMS`. Each holds the binaries,
+  the sfx + the 7 wired music tracks, the built-in sectors as an editable pack
+  (`levels/`, exported fresh), `custom-levels/`, a player README
+  (`tools/release/README.md`), EDITOR.md and LICENSE.
+- **Assets resolve next to the binary.** When the cwd has no `assets/sounds`
+  but the executable's dir does, audio roots every relative asset path there
+  (`audio.zig` `findAssetRoot`/`resolve`), so `~/phaze/phaze` has sound from
+  anywhere. User paths (`--levels`, PNG outputs) stay cwd-relative: no chdir.
+- `--audio-test` prints where assets resolve and whether the files open.
+- `build.zig`: `-Dmacos-sdk=<path>`; explicit macOS targets get the SDK's
+  framework/include/lib paths.
+
+### Changed
+- Only the 7 wired music tracks are tracked; candidate tracks and the
+  `assets/music/album/` dir are gitignored. `dist/` is gitignored.
+
+### Learned
+67. **A native macOS build is stamped with the host OS as its minimum**
+    (`minos 26.6`): it won't start on older macOS. Release builds need an
+    explicit `-Dtarget=aarch64-macos.13.0`.
+68. **The macOS 26 SDK's `.tbd` stubs list only `arm64e`**, which zig 0.15's
+    linker won't match to an `arm64` target (undefined CoreAudio symbols). A
+    15.x SDK lists `arm64-macos` and links fine; the native build silently
+    picks 15.x, which is why it never showed up there.
+69. **Linux release = dynamic glibc, not static musl**: miniaudio dlopens
+    ALSA/PulseAudio, which a static binary can't load.
+
 ## [0.32.0] — 2026-10-18
 
 **Video export.** PHAZE can record itself as a frame-perfect video, for the m64

@@ -170,6 +170,41 @@ pub const Recorder = struct {
     }
 };
 
+/// Where `assets/` lives. null = the cwd (dev: `zig build run` from the repo).
+/// A release unpacks to a dir holding the binary + `assets/`; when the cwd has
+/// no `assets/sounds` but the executable's dir does, every relative asset path
+/// is resolved against that dir, so `~/phaze/phaze` works from anywhere.
+/// Only audio opens asset files, so this is the one place paths get rooted.
+var asset_root_buf: [std.fs.max_path_bytes]u8 = undefined;
+var asset_root: ?[]const u8 = null;
+
+fn findAssetRoot() void {
+    if (std.fs.cwd().access("assets/sounds", .{})) |_| return else |_| {}
+    const exe_dir = std.fs.selfExeDirPath(&asset_root_buf) catch return;
+    var d = std.fs.openDirAbsolute(exe_dir, .{}) catch return;
+    defer d.close();
+    d.access("assets/sounds", .{}) catch return;
+    asset_root = exe_dir;
+}
+
+/// Root a relative asset path at `asset_root` (if set) into `buf`.
+fn resolve(path: [:0]const u8, buf: []u8) [:0]const u8 {
+    const root = asset_root orelse return path;
+    if (std.fs.path.isAbsolute(path)) return path;
+    return std.fmt.bufPrintZ(buf, "{s}/{s}", .{ root, path }) catch path;
+}
+
+/// `--audio-test` diagnostic: where assets resolve + whether the files open.
+pub fn report(music_path: [:0]const u8) void {
+    std.debug.print("assets: {s}\n", .{asset_root orelse "(current dir)"});
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    for ([_][:0]const u8{ music_path, Sound.pulse.file() }) |p| {
+        const r = resolve(p, &buf);
+        const ok = if (std.fs.cwd().access(r, .{})) |_| true else |_| false;
+        std.debug.print("  {s} {s}\n", .{ if (ok) "ok     " else "MISSING", r });
+    }
+}
+
 pub const Manager = struct {
     live: bool = false,
     muted: bool = false,
@@ -185,8 +220,10 @@ pub const Manager = struct {
         if (!enabled) return;
         if (c.smb_audio_init() != 0) return;
         self.live = true;
+        findAssetRoot();
         c.smb_audio_set_master_volume(0.9);
-        if (music_path) |p| _ = c.smb_audio_music_play(p, MUSIC_VOL);
+        var buf: [std.fs.max_path_bytes]u8 = undefined;
+        if (music_path) |p| _ = c.smb_audio_music_play(resolve(p, &buf).ptr, MUSIC_VOL);
     }
 
     pub fn deinit(self: *Manager) void {
@@ -201,7 +238,8 @@ pub const Manager = struct {
         if (self.rec) |r| if (self.music_on and !self.muted) r.music(path, MUSIC_VOL);
         if (!enabled) return;
         if (!self.live) return;
-        _ = c.smb_audio_music_play(path, if (self.music_on) MUSIC_VOL else 0.0);
+        var buf: [std.fs.max_path_bytes]u8 = undefined;
+        _ = c.smb_audio_music_play(resolve(path, &buf).ptr, if (self.music_on) MUSIC_VOL else 0.0);
     }
 
     pub fn play(self: *Manager, s: Sound) void {
@@ -214,7 +252,8 @@ pub const Manager = struct {
         // small random pitch wobble so rapid repeats don't sound robotic
         const r = self.rng.random().float(f32);
         const pitch = 0.94 + r * 0.12;
-        c.smb_audio_play(s.file().ptr, s.baseVolume(), pitch);
+        var buf: [std.fs.max_path_bytes]u8 = undefined;
+        c.smb_audio_play(resolve(s.file(), &buf).ptr, s.baseVolume(), pitch);
     }
 
     /// Same sound, exact pitch (no wobble) — for UI/confirmation blips.
@@ -222,7 +261,8 @@ pub const Manager = struct {
         if (self.rec) |rec| if (!self.muted and self.sfx_on) rec.sfx(s, 1.0);
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;
-        c.smb_audio_play(s.file().ptr, s.baseVolume(), 1.0);
+        var buf: [std.fs.max_path_bytes]u8 = undefined;
+        c.smb_audio_play(resolve(s.file(), &buf).ptr, s.baseVolume(), 1.0);
     }
 
     /// Exact `pitch` multiplier — for the debrief tally roll (rising blips).
@@ -230,7 +270,8 @@ pub const Manager = struct {
         if (self.rec) |rec| if (!self.muted and self.sfx_on) rec.sfx(s, pitch);
         if (!enabled) return;
         if (!self.live or self.muted or !self.sfx_on) return;
-        c.smb_audio_play(s.file().ptr, s.baseVolume(), pitch);
+        var buf: [std.fs.max_path_bytes]u8 = undefined;
+        c.smb_audio_play(resolve(s.file(), &buf).ptr, s.baseVolume(), pitch);
     }
 
     pub fn toggleMute(self: *Manager) void {

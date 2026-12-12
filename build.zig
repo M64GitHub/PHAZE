@@ -14,6 +14,8 @@ pub fn build(b: *std.Build) void {
         "build with miniaudio sound (default: true)",
     ) orelse true;
 
+    const macos_sdk = b.option([]const u8, "macos-sdk", "macOS SDK path for explicit macOS targets (default: xcrun)");
+
     const dep_movy = b.dependency("movy", .{ .target = target, .optimize = optimize });
     const mod_movy = dep_movy.module("movy");
 
@@ -43,6 +45,18 @@ pub fn build(b: *std.Build) void {
             .flags = &.{"-std=c99"},
         });
         if (target.result.os.tag == .macos) {
+            // An explicit macOS target (`-Dtarget=aarch64-macos.13.0`, used by
+            // tools/release.sh to set the minimum OS + cross-arch) makes zig
+            // skip the native SDK lookup, so point it at the frameworks.
+            // `-Dmacos-sdk=<path>` picks the SDK: the macOS 26 SDK's .tbd stubs
+            // list only arm64e, which zig's linker won't match to arm64, so
+            // release.sh passes a 15.x SDK (they list arm64-macos).
+            if (!target.query.isNative() and b.graph.host.result.os.tag == .macos) {
+                const sdk = macos_sdk orelse std.mem.trimRight(u8, b.run(&.{ "xcrun", "--show-sdk-path" }), "\n");
+                exe_mod.addSystemFrameworkPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "System/Library/Frameworks" }) });
+                exe_mod.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/include" }) });
+                exe_mod.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
+            }
             exe.linkFramework("CoreFoundation");
             exe.linkFramework("CoreAudio");
             exe.linkFramework("AudioToolbox");
