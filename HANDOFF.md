@@ -4,44 +4,54 @@
 > *— m64 & Claude's motto. RUN · GUN · FLIP. Bring the energy.*
 
 A bridge for a fresh session that starts with **zero prior context**. Current as
-of the **public launch + a content & juice pass** — PHAZE is live at
-**github.com/M64GitHub/PHAZE**; the editor's adopted; L1–4 gained new foes + cube
-runs; L2 has the ROTO-swarm set-piece; pickups trail an aura (2026-06-16, `main`).
-Authoritative detail lives in `CLAUDE.md`
-(auto-loaded project notes), `CHANGELOG.md` (per-version, with **Learned**
-sections — the condensed lessons), `README.md` (player pitch), and
-`IDEAZ*.md` / `NEXT-STEPS-QUESTIONS.md` (design backlog). This file is the *map*
-+ the roadmap. Continue as if nothing happened.
+of **v1.0.0 — the PUBLIC RELEASE** (2026-12-12, `main`). PHAZE is public at
+**github.com/M64GitHub/PHAZE** with downloads for macOS + Linux and a 60 s teaser.
+Authoritative detail lives in `CLAUDE.md` (auto-loaded project notes),
+`CHANGELOG.md` (per-version, with **Learned** sections), `README.md` (player
+pitch), **`RELEASING.md`** (the release flow), `EDITOR.md`, and `IDEAZ*.md` /
+`NEXT-STEPS-QUESTIONS.md` (design backlog). This file is the *map* + the roadmap.
 
 > Auto-loaded each session: `CLAUDE.md` + the memory index (`MEMORY.md`).
-> Memories that matter most: **smb-preserve-level-content** (never re-author
-> levels — transpose/insert, keep all content), **brainstorm-embrace-then-filter**
-> (in open ideation collect ALL ideas first; don't force a narrowing choice),
-> **smb-phaze-rename-direction** (the rename — now DONE in-game + docs).
+> Memories that matter most: **smb-release-plan** (v1.0.0 out, repo PUBLIC: ask
+> before pushes/releases), **smb-music-rights-album** (the music is m64's own,
+> Suno Pro; `assets/music/album/` is gitignored, never packaged),
+> **smb-preserve-level-content** (never re-author levels — transpose/insert, keep
+> all content), **brainstorm-embrace-then-filter**.
 
 ---
 
-> ## 🚀 LIVE — and shaping up beautifully
-> PHAZE is **public** at **github.com/M64GitHub/PHAZE** (MIT) — all merged to
-> `main` + pushed. Recent: the **editor** adoption (`zig build edit`, `--levels`,
-> `T` playtest, `--export-levels`); **new foes + a secret nook + cube runs** across
-> L1–4; the **ROTO-swarm set-piece** guarding L2's exit; an elegant **pickup
-> aura**; `--start` is **1-based**; black terminal margins. Detail: CHANGELOG
-> **`0.31.0`** + `0.30.0`, **EDITOR.md**.
+> ## 🚀 v1.0.0 — RELEASED & PUBLIC (2026-12-12)
+> - **Release:** github.com/M64GitHub/PHAZE/releases/tag/v1.0.0 — 4 tarballs
+>   (macOS arm64/x86_64 13+, Linux x86_64/arm64 glibc 2.28+), `SHA256SUMS`, and
+>   `phaze-v1.0.0-teaser-1080p.mp4`. The repo is **public**: pushes to `main`
+>   are visible to everyone — use branches for experiments, ask before pushing.
+> - **Release flow:** `RELEASING.md` + `tools/release.sh <ver>` (cross-builds,
+>   packs, checksums; the player README is `tools/release/README.md`). Assets
+>   resolve next to the binary (`audio.zig findAssetRoot`).
+> - **Teaser:** `python3 tools/teaser.py all` → `teaser/teaser.mp4` (gitignored).
+>   Scenes in `SCENES`; bots in `main.zig sceneBotInput` (`smartMove` lookahead
+>   lands its jumps; the boss bot uses shield + ROTO + phase flips).
+>   `teaser/teaser-720p.mp4` (6.8 MB) is the one embedded in the README.
+> - **README** reworked: two phases up front, a 30-second how-to, arsenal + sector
+>   galleries (`docs/img/`), the teaser video embedded by m64 via GitHub.
+> - Session detail: CHANGELOG `1.0.0`, `0.34.0` (teaser), `0.33.0` (packaging),
+>   `0.32.0` (video export).
 >
-> ## ▶ NEXT: a local HIGHSCORE, woven into the UI
-> Add a persistent **local high-score** (best run scores), surfaced at cool
-> spots — the **title screen**, the **victory debrief** (FINAL SCORE vs **BEST**,
-> a **"NEW RECORD!"** flourish), maybe a HUD **BEST** readout. Persist locally
-> (a small file in cwd / a config dir; handle first-run + missing file). Lean on
-> **`card.zig`** for the glowing pixel numbers + the existing debrief roll
-> (`main.zig` SYSTEM CLEAR / SCORE_ROLL). Then keep PHAZING. ⚡🌀
+> ## ▶ NEXT
+> 1. **More levels** — the next public updates are new sectors (and polishing the
+>    six; `reach.py` after every level edit). Then `tools/release.sh 1.1.0`.
+> 2. **Local HIGHSCORE**, woven into the UI: best run score on the title screen,
+>    FINAL SCORE vs **BEST** + a "NEW RECORD!" flourish in the victory debrief
+>    (`main.zig` SCORE_ROLL), maybe a HUD BEST. Persist locally (a small file next
+>    to the binary / a config dir; handle first run + missing file). Lean on
+>    `card.zig` for the glowing digits.
+> 3. **The soundtrack album** — release the music separately, starting from
+>    `assets/music/album/` (19 takes, named by their ID3 titles).
 >
-> Feel/balance still open from this pass (the user's to judge by playing): the
-> **ROTO-swarm fight** (count 8, drift/lunge speed, opt-in vs forced teleport),
-> the **L1–4 foe density**, and the **pickup-aura** radius/lifetime.
+> Feel/balance still open (m64's to judge by playing): the ROTO-swarm fight, the
+> L1–4 foe density, the pickup-aura radius.
 
-## 🛠️ The level editor — how it's wired (this session's work)
+## 🛠️ The level editor — how it's wired (an earlier session's work)
 
 `phaze-edit` was built on the separate **`level-editor`** branch and **adopted**
 here checkout-not-merge (3 new sources + EDITOR.md; one additive `build.zig`
