@@ -5,10 +5,22 @@ __pycache__/
 .DS_Store
 **/.DS_Store
 
-# music: only the 7 wired tracks (musicI, music1-5, musicB) are tracked;
+# music: only the 19 wired tracks (musicI, music1-5, musicB, the district tunes) are tracked;
 # candidate tracks + the album/ dir are the user's, kept out of git
 assets/music/*
 !assets/music/music*.mp3
+!assets/music/moonbyte-ruins.mp3
+!assets/music/moonbyte-ruins-take-2.mp3
+!assets/music/void-sprite-signal-take-2.mp3
+!assets/music/dungeon-flux.mp3
+!assets/music/moonlit-cartridge-take-2.mp3
+!assets/music/midnight-disk-vault.mp3
+!assets/music/moonlit-bitruin-take-2.mp3
+!assets/music/moonlit-byte-rite.mp3
+!assets/music/moonlit-byte-rite-take-2.mp3
+!assets/music/silver-solder-sky.mp3
+!assets/music/neon-sub-subwoofer.mp3
+!assets/music/doomware-heartbeat-take-2.mp3
 
 # release build output
 dist/
