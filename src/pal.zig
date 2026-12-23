@@ -51,6 +51,15 @@ pub const CORE_HAZE = v3(0.45, 0.10, 0.40); // ascension glow band
 // CORE grade (global tint): a static magenta optic. CORE is a NO-PHASE theme
 // (magenta is invariant under the R<->B phase swap, so phase levels stay gold).
 pub const CORE_TINT = v3(1.00, 0.72, 1.00);
+// ... and the open night above it: violet blue, with the core's light far below
+pub const NIGHT_TOP = v3(0.008, 0.012, 0.052);
+pub const NIGHT_MID = v3(0.030, 0.020, 0.092);
+pub const NIGHT_LOW = v3(0.115, 0.024, 0.120);
+pub const NIGHT_TINT = v3(0.96, 0.95, 1.05);
+// The first thing a C64 shows: colour 14 on colour 6, border in 14
+pub const C64_BLUE = v3(0.150, 0.130, 0.500);
+pub const C64_LIGHT = v3(0.470, 0.440, 0.930);
+pub const MOONLIGHT = v3(0.62, 0.72, 1.00);
 
 // UNDERNET — the deep data-sprawl (L5). A NO-PHASE sector: a vast green
 // labyrinth beneath the system, distinct from cyan/gold/magenta. (The warmth

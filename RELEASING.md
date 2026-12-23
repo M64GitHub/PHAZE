@@ -21,7 +21,7 @@ Each tarball unpacks to `phaze-v<ver>-<os>-<arch>/`:
 ```
 phaze  phaze-edit            game + level editor
 assets/sounds/*.wav          procedural sfx
-assets/music/                only the 7 wired tracks (musicI, music1-5, musicB)
+assets/music/                only the 19 wired tracks (musicI, music1-5, musicB, the district tunes)
 levels/                      the 6 built-in sectors as an editable pack (exported fresh)
 custom-levels/               the sample packs from the repo
 README.md                    player README  <- tools/release/README.md
@@ -99,5 +99,5 @@ visible together with the repo.
 
 All tracks are m64's (made with Suno, Pro license; m64 holds the copyright).
 Code is MIT; the music is not, and the README, release notes and package README
-say so. Only the 7 wired tracks ship. `assets/music/album/` (gitignored) holds
+say so. Only the 19 wired tracks ship. `assets/music/album/` (gitignored) holds
 every take for a separate soundtrack release and must never go into a package.

@@ -310,7 +310,8 @@ pub const Toast = struct {
         if (self.t >= TOAST_LIFE) self.active = false;
     }
 
-    pub fn render(self: *const Toast, f: *movy.Frame) void {
+    /// `under` is what the text pulses against and fades into: black, or the blue of the C64.
+    pub fn render(self: *const Toast, f: *movy.Frame, under: pal.V3) void {
         if (!self.active) return;
         const cols = @as(i32, @intCast(self.len)) * ADV - 1;
         const x0 = @divTrunc(cfg.view_w - cols * TOAST_CELL, 2);
@@ -340,7 +341,7 @@ pub const Toast = struct {
                     if (((bits >> shift) & 1) == 0) continue;
                     const px = x0 + (@as(i32, @intCast(gi)) * ADV + c) * TOAST_CELL;
                     const py = TOAST_Y + r * TOAST_CELL;
-                    f.rect(px, py, TOAST_CELL, TOAST_CELL, col.scale(b));
+                    f.rect(px, py, TOAST_CELL, TOAST_CELL, under.lerp(col, b));
                     f.gpx(px, py, glow.scale(0.6 * b));
                 }
             }

@@ -7,7 +7,7 @@
 #   dist/phaze-v<ver>-<os>-<arch>.tgz   +  dist/SHA256SUMS
 #
 # Each tarball unpacks to phaze-v<ver>-<os>-<arch>/ with the binaries, the
-# assets the game actually loads (sfx + the 7 wired music tracks), the built-in
+# assets the game actually loads (sfx + the 19 wired music tracks), the built-in
 # sectors as an editable pack (levels/), the sample packs (custom-levels/), and
 # the player README / EDITOR.md / LICENSE.
 #
@@ -47,7 +47,14 @@ TARGETS=(
     "linux-arm64    aarch64-linux-gnu.2.28"
 )
 
-MUSIC=(musicI music1 music2 music3 music4 music5 musicB)
+MUSIC=(
+    musicI music1 music2 music3 music4 music5 musicB
+    # the tunes of the districts (music zones)
+    moonbyte-ruins moonbyte-ruins-take-2 void-sprite-signal-take-2
+    dungeon-flux moonlit-cartridge-take-2 midnight-disk-vault
+    moonlit-bitruin-take-2 moonlit-byte-rite moonlit-byte-rite-take-2
+    silver-solder-sky neon-sub-subwoofer doomware-heartbeat-take-2
+)
 
 rm -rf "$DIST"
 mkdir -p "$DIST/build"
@@ -56,6 +63,11 @@ mkdir -p "$DIST/build"
 echo "== exporting built-in levels"
 zig build -p "$DIST/build/native"
 "$DIST/build/native/bin/phaze" --export-levels "$DIST/build/levels" >/dev/null 2>&1
+
+# Every tune a sector names must ship (a missing one is silence, not an error).
+for t in $(sed -n -E 's/^(music|zone):.*assets\/music\/([^ ]+)\.mp3.*/\2/p' "$DIST"/build/levels/level-*.txt | sort -u); do
+    [[ " ${MUSIC[*]} " == *" $t "* && -f "assets/music/$t.mp3" ]] || { echo "error: tune '$t' is used by a sector but not packed" >&2; exit 1; }
+done
 
 for entry in "${TARGETS[@]}"; do
     read -r name triple <<<"$entry"

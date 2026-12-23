@@ -67,12 +67,15 @@ const T_IDLE: u8 = 0;
 const T_CHARGE: u8 = 1;
 const T_RECOVER: u8 = 2;
 
+/// Every spawn of a sector, plus the minis that splitters leave.
+const POOL = level.MAX_ENEMIES + 32;
+
 pub const Enemies = struct {
-    pool: [32]Enemy = [_]Enemy{.{}} ** 32,
+    pool: [POOL]Enemy = [_]Enemy{.{}} ** POOL,
     count: usize = 0,
 
     pub fn loadFrom(self: *Enemies, lvl: *const level.Level) void {
-        self.pool = [_]Enemy{.{}} ** 32;
+        self.pool = [_]Enemy{.{}} ** POOL;
         self.count = 0;
         const dp = cfg.active.difficulty.params();
         for (lvl.enemy_spawns[0..lvl.enemy_spawn_count]) |sp| {

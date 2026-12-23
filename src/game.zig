@@ -79,8 +79,14 @@ pub const Game = struct {
     phase_warm: f32 = 0, // eased palette warmth (0 blue .. 1 red)
     flip_cd: u32 = 0,
 
+    music: [:0]const u8 = "", // the tune playing now
+    boot: f32 = 0, // 1 on the C64's power-up screen
+    sky: f32 = 0, // 0 inside the core .. 1 under the open sky
+    zone_t: u32 = 0, // frames spent where another tune belongs
+
     respawn_x: i32 = 0,
     respawn_y: i32 = 0,
+    look_down: f32 = 0, // px the camera looks below the player
 
     pending_flash: f32 = 0,
     pending_flash_col: pal.V3 = pal.WHITE,
@@ -134,6 +140,51 @@ pub const Game = struct {
         return leveldata.active[self.level_index].music;
     }
 
+    /// The tune that belongs to where the player is.
+    fn musicHere(self: *const Game) [:0]const u8 {
+        return leveldata.active[self.level_index].musicAt(
+            @divFloor(self.plr.centerX(), cfg.TILE),
+            @divFloor(self.plr.centerY(), cfg.TILE),
+        );
+    }
+
+    fn bootHere(self: *const Game) bool {
+        return leveldata.active[self.level_index].bootAt(
+            @divFloor(self.plr.centerX(), cfg.TILE),
+            @divFloor(self.plr.centerY(), cfg.TILE),
+        );
+    }
+
+    fn skyHere(self: *const Game) bool {
+        return leveldata.active[self.level_index].skyAt(
+            @divFloor(self.plr.centerX(), cfg.TILE),
+            @divFloor(self.plr.centerY(), cfg.TILE),
+        );
+    }
+
+    /// Start the sector's music from the top (a fresh sector or a new run).
+    fn startMusic(self: *Game) void {
+        self.music = self.musicHere();
+        self.zone_t = 0;
+        self.audio.playMusic(self.music);
+    }
+
+    /// Music zones: walk into another district and its tune fades in.
+    fn updateMusic(self: *Game) void {
+        self.sky = std.math.clamp(self.sky + (if (self.skyHere()) @as(f32, 0.007) else -0.012), 0, 1);
+        self.boot = std.math.clamp(self.boot + (if (self.bootHere()) @as(f32, 0.02) else -0.02), 0, 1);
+        const want = self.musicHere();
+        if (std.mem.eql(u8, want, self.music)) {
+            self.zone_t = 0;
+            return;
+        }
+        self.zone_t += 1;
+        if (self.zone_t < cfg.ZONE_DWELL) return;
+        self.zone_t = 0;
+        self.music = want;
+        self.audio.fadeMusic(want);
+    }
+
     pub fn isLastLevel(self: *const Game) bool {
         return self.level_index + 1 >= leveldata.active.len;
     }
@@ -141,6 +192,7 @@ pub const Game = struct {
     /// Dev/headless: jump straight to a level (keeps stats).
     pub fn devGoto(self: *Game, idx: usize) !void {
         try self.loadLevel(idx);
+        self.startMusic();
     }
 
     /// Swap in a fresh copy of LEVELS[idx]. Keeps run stats.
@@ -161,24 +213,35 @@ pub const Game = struct {
         self.fxs = .{};
         self.parts = particles.Particles.init(0xbada55);
         self.wpn = .{};
-        self.audio.playMusic(def.music); // switch to this level's track
-        self.beginLevel();
+        self.beginLevel(); // the caller starts the music (startMusic)
     }
 
     /// Place the player + reset per-level transient state for self.lvl.
     fn beginLevel(self: *Game) void {
         self.foes.loadFrom(self.lvl);
+        self.lvl.glows = leveldata.active[self.level_index].glows;
+        const arenas = leveldata.active[self.level_index].arenas;
+        self.lvl.arena = if (arenas.len > 0) arenas[0] else null;
         if (self.lvl.boss_tx >= 0) {
+            const a: level.SkyZone = self.lvl.arena orelse .{ .tx = 0, .ty = 0, .w = self.lvl.w, .h = self.lvl.h };
+            // the ground of the arena: the first solid tile below the boss
+            var fy = self.lvl.boss_ty;
+            while (fy < self.lvl.h - 1 and self.lvl.tileAt(self.lvl.boss_tx, fy) != .solid) fy += 1;
             self.boss.spawn(
                 self.lvl.boss_tx * cfg.TILE,
                 self.lvl.boss_ty * cfg.TILE,
-                self.lvl.w * cfg.TILE,
+                a.tx * cfg.TILE,
+                (a.tx + a.w) * cfg.TILE,
+                fy * cfg.TILE,
+                self.lvl.arena != null,
             );
         } else {
             self.boss.active = false;
         }
         self.plr.spawnAt(self.lvl.spawn_x, self.lvl.spawn_y);
         self.plr.phase = .blue;
+        self.sky = if (self.skyHere()) 1 else 0;
+        self.boot = if (self.bootHere()) 1 else 0;
         self.phase_warm = 0;
         self.flip_cd = 0;
         self.keys = .{ false, false }; // keys are per-level
@@ -294,9 +357,9 @@ pub const Game = struct {
             self.fxs = .{};
             self.parts = particles.Particles.init(0xbada55);
             self.wpn = .{};
-            self.audio.playMusic(def.music);
         }
         self.resetRun();
+        self.startMusic();
     }
 
     fn deps(self: *Game) weapons.Deps {
@@ -432,7 +495,7 @@ pub const Game = struct {
                     found = true;
                 }
             }
-            if (self.boss.active) {
+            if (self.boss.active and !self.boss.asleep) {
                 for (&self.boss.nodes) |*nd| {
                     if (!nd.alive) continue;
                     const ddx: f32 = nd.cx - @as(f32, @floatFromInt(sx));
@@ -483,6 +546,7 @@ pub const Game = struct {
 
     fn updatePlaying(self: *Game, in: *input.Input) void {
         self.run_frames += 1; // active-play time, for the debrief
+        self.updateMusic();
         const pcx = self.plr.centerX();
         const pcy = self.plr.centerY();
 
@@ -615,8 +679,7 @@ pub const Game = struct {
         self.lvl.stepMovers();
         if (self.plr.on_ground) {
             if (ride) |idx| {
-                const m = &self.lvl.movers[idx];
-                self.plr.carryBy(m.vx, m.vy, self.lvl);
+                self.plr.rideOn(idx, self.lvl);
             }
         }
 
@@ -663,6 +726,19 @@ pub const Game = struct {
         // enemies think & act
         const volleys = self.foes.update(self.lvl, &self.wpn, &self.cam, pcx, pcy);
         if (volleys > 0) self.audio.play(.bolt);
+
+        // somebody lands in the arena: the boss wakes up
+        if (self.boss.asleep and self.boss.active and self.plr.on_ground) {
+            const a = self.lvl.arena.?;
+            if (a.holds(@divFloor(pcx, cfg.TILE), @divFloor(pcy, cfg.TILE))) {
+                self.boss.wake();
+                const c = &self.boss.nodes[0];
+                self.fxs.addRing(c.cx, c.cy, pal.BOSS_EDGE, 2.4, 40);
+                self.cam.addTrauma(0.6);
+                self.audio.play(.explosion_big);
+                self.card.show(self.levelName(), self.cardColor());
+            }
+        }
 
         // boss thinks & acts
         if (self.boss.active) {
@@ -815,6 +891,7 @@ pub const Game = struct {
                 if (!p.active or p.kind == .bolt) continue;
                 const dmg: i32 = if (p.kind == .disc) 2 else 1;
                 const single = p.kind == .pulse or p.kind == .seeker;
+                if (p.kind == .disc and self.boss.justHit(p.pxX(), p.pxY())) continue;
                 const res = self.boss.hitAt(p.pxX(), p.pxY(), self.plr.phase, dmg);
                 if (res == .hit or res == .killed) {
                     if (single) p.active = false;
@@ -1063,9 +1140,18 @@ pub const Game = struct {
     }
 
     fn camUpdate(self: *Game) void {
+        // above the sleeping boss the camera sinks a little: there it is
+        var down: f32 = 0;
+        if (self.boss.active and self.boss.asleep) {
+            const c = &self.boss.nodes[0];
+            const dx = c.cx - @as(f32, @floatFromInt(self.plr.centerX()));
+            const dy = c.cy - @as(f32, @floatFromInt(self.plr.centerY()));
+            if (@abs(dx) < 85 and dy > 0 and dy < 65) down = 17;
+        }
+        self.look_down += (down - self.look_down) * 0.04;
         self.cam.update(
             @floatFromInt(self.plr.centerX()),
-            @floatFromInt(self.plr.centerY()),
+            @as(f32, @floatFromInt(self.plr.centerY())) + self.look_down,
             self.plr.facing,
             self.lvl.w * cfg.TILE,
             self.lvl.h * cfg.TILE,
@@ -1231,7 +1317,7 @@ pub const Game = struct {
         // never re-split). TODO: let fast shard-collection cancel the split.
         if (e.kind == .splitter and e.state == 0) {
             const mx = e.centerX();
-            const my = e.pxY();
+            const my = e.pxY() + e.h - 3; // feet on the ground (minis are 3 px high), or they cannot walk
             self.foes.spawnSplitterMini(mx - 4, my, -1);
             self.foes.spawnSplitterMini(mx + 1, my, 1);
         }
@@ -1476,6 +1562,7 @@ pub const Game = struct {
         if (self.state_t >= 55) {
             if (self.lives > 0) {
                 self.lives -= 1;
+                self.lvl.rebuildBridges();
                 self.plr.spawnAt(self.respawn_x, self.respawn_y);
                 self.hp = cfg.active.difficulty.params().hp_max; // refill on respawn
                 self.plr.invuln = cfg.active.difficulty.params().invuln_frames;
@@ -1497,7 +1584,8 @@ pub const Game = struct {
         self.updateIdle();
         // not the last level? auto-advance to the next sector after a beat
         if (!self.isLastLevel() and self.state_t >= cfg.LEVEL_DONE_DWELL) {
-            self.loadLevel(self.level_index + 1) catch {};
+            self.loadLevel(self.level_index + 1) catch return;
+            self.startMusic();
             self.addFlash(0.5, pal.WHITE);
             return;
         }
@@ -1520,8 +1608,21 @@ pub const Game = struct {
     pub fn render(self: *Game, f: *movy.Frame) void {
         const t = @as(f32, @floatFromInt(self.time_f)) / 60.0;
 
-        bg.draw(f, self.cam.x, self.cam.y, t, self.lvl.theme);
+        if (self.sky < 1) bg.draw(f, self.cam.x, self.cam.y, t, self.lvl.theme);
+        if (self.sky > 0) {
+            const s = self.sky * self.sky * (3 - 2 * self.sky);
+            bg.drawNight(f, self.cam.x, self.cam.y, t, s, 0);
+            for (self.lvl.glows) |m| bg.drawMoonlight(f, self.cam.sx(m.tx * cfg.TILE + 2), self.cam.sy(m.ty * cfg.TILE + 2), @floatFromInt(m.r * cfg.TILE * 2), s);
+        }
         self.lvl.render(f, &self.cam, t);
+        if (self.boot > 0) {
+            bg.bootScreen(f, self.boot);
+            // READY. and the portal is the cursor
+            if (self.lvl.portal_tx >= 0 and @mod(t, 0.9) < 0.5) {
+                const c = self.lvl.portalCenter();
+                f.rect(self.cam.sx(c.x - 4), self.cam.sy(c.y - 15), 9, 16, pal.C64_BLUE.lerp(pal.C64_LIGHT, self.boot));
+            }
+        }
         self.foes.draw(f, &self.cam, self.plr.phase, t);
         self.boss.draw(f, &self.cam, self.plr.phase, t);
         self.parts.draw(f, &self.cam);
@@ -1533,10 +1634,11 @@ pub const Game = struct {
         if (self.roto_active and self.state == .playing) self.drawRotoBeam(f);
         self.fxs.draw(f, &self.cam);
 
-        bg.drawFg(f, self.cam.x, t, self.lvl.theme);
+        if (self.boot < 1) bg.drawFg(f, self.cam.x, t, self.lvl.theme);
+        if (self.boot > 0) bg.bootBorder(f, cfg.HUD_H, self.boot);
         self.renderHud(f);
         self.card.render(f);
-        self.toast.render(f);
+        self.toast.render(f, pal.C64_BLUE.scale(self.boot));
         self.drawDamageVignette(f);
 
         // grading
@@ -1557,9 +1659,9 @@ pub const Game = struct {
         // magenta is invariant under the R<->B swap, so the phase flip wouldn't
         // read on it — phase levels stay on the cyan/gold FIREWALL theme.
         const base_tint = if (self.lvl.theme == .core)
-            pal.CORE_TINT
+            pal.CORE_TINT.lerp(pal.NIGHT_TINT, self.sky)
         else if (self.lvl.theme == .undernet)
-            pal.UNDERNET_TINT
+            pal.UNDERNET_TINT.lerp(pal.WHITE, self.boot)
         else
             pal.WHITE;
         f.tint = switch (self.state) {

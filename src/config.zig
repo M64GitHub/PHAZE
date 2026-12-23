@@ -71,7 +71,9 @@ pub const P_FRICTION_NUM: i32 = 210; // vel *= 210/256 when no input
 // Air drag with NO direction held: how fast a mid-air tap's drift dies.
 // Held-direction jumps are unaffected. Higher = floatier (max 256).
 pub const P_AIR_DRAG_NUM: i32 = 238;
-pub const P_JUMP_V: i32 = -616; // ~2.4 px/frame up
+// ~2.4 px/frame up. Rises 19 px (3 tiles) on every frame. At -616 the sub-pixel
+// rest position decided between 19 and 20 px, so 2 of 3 jumps cleared 4 tiles.
+pub const P_JUMP_V: i32 = -611;
 pub const P_GRAV_UP: i32 = 41; // rising gravity
 pub const P_GRAV_DOWN: i32 = 52; // falling gravity (heavier = snappy)
 pub const P_MAX_FALL: i32 = 717; // ~2.8 px/frame
@@ -141,6 +143,9 @@ pub const SHIELD_MAX: u8 = 9; // most shields you can stockpile
 pub const SHIELD_DRAIN: i32 = 1; // shield frames spent per active frame
 
 // ---------------------------------------------------------------- game
+// A new music zone must hold the player this long before its tune fades in
+// (longer than the fade itself, so a border never flickers).
+pub const ZONE_DWELL: u32 = 66;
 pub const START_LIVES: u8 = 4; // NORMAL; easy/hard scale in Difficulty.params
 // Frames the "SECTOR CLEARED" card holds on the portal before the next sector
 // auto-loads (its own title card then takes over). Long enough to read.

@@ -337,6 +337,11 @@ pub const Editor = struct {
             .music = self.lvl.music,
             .rows = view,
             .movers = self.lvl.moverSlice(),
+            .zones = self.lvl.zoneSlice(),
+            .skies = self.lvl.skies[0..self.lvl.sky_count],
+            .boots = self.lvl.boots[0..self.lvl.boot_count],
+            .arenas = self.lvl.arenas[0..self.lvl.arena_count],
+            .glows = self.lvl.glows[0..self.lvl.glow_count],
         }) catch {
             self.notify("SAVE FAILED");
             return;
@@ -1776,6 +1781,11 @@ pub fn selfTest(allocator: std.mem.Allocator, src_path: []const u8) !void {
             .music = p.music,
             .rows = view,
             .movers = p.moverSlice(),
+            .zones = p.zoneSlice(),
+            .skies = p.skies[0..p.sky_count],
+            .boots = p.boots[0..p.boot_count],
+            .arenas = p.arenas[0..p.arena_count],
+            .glows = p.glows[0..p.glow_count],
         });
     }
 

@@ -100,6 +100,11 @@ fn exportLevels(allocator: std.mem.Allocator, dir: []const u8) !void {
             .music = def.music,
             .rows = def.data,
             .movers = def.movers,
+            .zones = def.zones,
+            .skies = def.skies,
+            .boots = def.boots,
+            .arenas = def.arenas,
+            .glows = def.glows,
         });
         std.debug.print("  exported {s}  ->  {s}\n", .{ def.name, path });
     }
@@ -598,6 +603,17 @@ const Tty = struct {
         const col = (w -| str.len) / 2;
         self.put(str, col, row, fg);
     }
+
+    /// A centred line that types itself, t frames in, at the cursor of a C64: a
+    /// space in reverse, solid while it types and blinking when it waits.
+    fn typeIn(self: *Tty, str: []const u8, t: u32, row: usize, fg: movy.core.types.Rgb) void {
+        const w: usize = @intCast(cfg.view_w);
+        const col = (w -| (str.len + 1)) / 2;
+        const n = @min(t / 3, str.len);
+        self.put(str[0..n], col, row, fg);
+        if (n < str.len or (t / 20) % 2 == 0)
+            _ = self.screen.output_surface.putStrXY(" ", self.col0 + col + n, self.row0 + row, fg, fg);
+    }
 };
 
 const MUSIC_PATH = "assets/music/music1.mp3"; // --audio-test bed track
@@ -605,6 +621,8 @@ const MUSIC_PATH = "assets/music/music1.mp3"; // --audio-test bed track
 // is restored when a run ends and we return to the title.
 const TITLE_MUSIC = "assets/music/musicI.mp3";
 
+const MOTTO = "10 PRINT \"AND WHAT ELSE COULD IT DO?\"";
+const CREDIT_TURN: u32 = 300; // frames each last line of the title screen stays
 const HEADLINE_Y: i32 = 12; // screen-y of a modal headline's top row
 const SCORE_ROLL_START: u32 = 95; // victory state_t when the FINAL SCORE starts rolling
 const SCORE_ROLL_LEN: f32 = 55.0; // frames the roll takes
@@ -722,10 +740,13 @@ fn drawOverlays(tty: *Tty, game: *game_mod.Game, ov: Overlay) void {
                 }
                 tty.center("up/down: difficulty    move A/D - arrows    jump W/K/up", 31, TXT_DIM);
                 tty.center("fire SPACE/J    flip F    down: shield    weapon 1-5", 33, TXT_DIM);
-                if (ov.kitty) {
-                    tty.center("[ ov.kitty keyboard: exact key events ]", 35, TXT_DIM);
-                } else {
-                    tty.center("a movy engine game", 35, TXT_DIM);
+                // last line, taking turns: the engine, the makers, the motto, the keyboard
+                const turn = (ov.title_t / CREDIT_TURN) % @as(u32, if (ov.kitty) 4 else 3);
+                switch (turn) {
+                    0 => tty.center("built on movy, the terminal graphics engine    -    github.com/M64GitHub/movy", 35, TXT_DIM),
+                    1 => tty.center("a game by m64    -    code: Claude    -    music: m64 x Suno", 35, TXT_DIM),
+                    2 => tty.typeIn(MOTTO, ov.title_t % CREDIT_TURN, 35, TXT_DIM),
+                    else => tty.center("[ kitty keyboard: exact key events ]", 35, TXT_DIM),
                 }
             }
         },

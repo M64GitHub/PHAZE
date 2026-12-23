@@ -356,6 +356,116 @@ fn drawCoreBg(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32) void {
     }
 }
 
+/// The night sky over CORE, blended over what is there: `s` 0..1. Clocks are
+/// stepped so that a still picture stays still between two steps (terminal rows).
+/// `sparkle` 0..1 lets the stars flare up (0 in the game; made for videos).
+pub fn drawNight(f: *movy.Frame, cam_x: f32, cam_y: f32, t: f32, s: f32, sparkle: f32) void {
+    const w: usize = @intCast(f.w);
+    var y: i32 = 0;
+    while (y < f.h) : (y += 1) {
+        const ty = ff(y) / ff(f.h - 1);
+        const base = if (ty < 0.55) pal.NIGHT_TOP.lerp(pal.NIGHT_MID, ty / 0.55) else pal.NIGHT_MID.lerp(pal.NIGHT_LOW, (ty - 0.55) / 0.45);
+        for (0..w) |x| {
+            // drifting veils, very faint
+            const wx = ff(@intCast(x)) + cam_x * 0.10;
+            const wy = ff(y) + cam_y * 0.10;
+            const veil = @max(0, @sin(wx * 0.045 + @sin(wy * 0.09) * 1.3) * @sin(wy * 0.075 - wx * 0.018));
+            const c = base.add(pal.v3(0.020, 0.010, 0.040).scale(veil));
+            const o = @as(usize, @intCast(y)) * w + x;
+            f.solid[o] = f.solid[o].lerp(c, s);
+        }
+    }
+    const ts = @floor(t * 6.0) / 6.0;
+    const layers = [_][3]f32{ .{ 0.05, 8, 0.30 }, .{ 0.12, 13, 0.55 }, .{ 0.24, 21, 1.00 } }; // parallax, spacing, light
+    for (layers, 0..) |l, li| {
+        const ox = cam_x * l[0];
+        const oy = cam_y * l[0];
+        var gy = fi(@floor(oy / l[1])) - 1;
+        while (ff(gy) * l[1] < oy + ff(f.h)) : (gy += 1) {
+            var gx = fi(@floor(ox / l[1])) - 1;
+            while (ff(gx) * l[1] < ox + ff(f.w)) : (gx += 1) {
+                const seed = hash(@as(u32, @bitCast(gx)) *% 7919 +% @as(u32, @bitCast(gy)) *% 104729 +% @as(u32, @intCast(li)) *% 31);
+                if (seed % 100 > 62) continue;
+                const px = fi(ff(gx) * l[1] - ox + hashf(seed +% 1) * l[1]);
+                const py = fi(ff(gy) * l[1] - oy + hashf(seed +% 2) * l[1]);
+                const tw = 0.62 + 0.38 * @sin(ts * (0.8 + 2.2 * hashf(seed +% 3)) + hashf(seed +% 4) * 6.28);
+                const hue = switch (seed % 7) {
+                    0 => pal.v3(1.0, 0.72, 0.92),
+                    1, 2 => pal.v3(0.70, 0.82, 1.0),
+                    else => pal.v3(0.95, 0.96, 1.0),
+                };
+                const b = l[2] * tw * s * (0.8 + 0.7 * sparkle);
+                addSolid(f, px, py, hue.scale(b));
+                if (li == 2) {
+                    f.gpx(px, py, hue.scale(b * 0.30));
+                    if (seed % 5 == 0) for ([_][2]i32{ .{ 1, 0 }, .{ -1, 0 }, .{ 0, 1 }, .{ 0, -1 } }) |d| // a few big ones
+                        addSolid(f, px + d[0], py + d[1], hue.scale(b * 0.35));
+                }
+            }
+        }
+    }
+    // now and then a shooting star
+    const every: f32 = 8.0;
+    const k = @floor(t / every);
+    const p = (t - k * every) / 0.85;
+    if (p < 1) {
+        const seed = hash(@as(u32, @intFromFloat(k)) *% 97 +% 5);
+        const x0 = 12 + hashf(seed) * (ff(f.w) - 70);
+        const y0 = 5 + hashf(seed +% 1) * 16;
+        const fade = @sin(p * std.math.pi) * s;
+        for (0..18) |i| {
+            const back = p * 62 - ff(@intCast(i)) * 1.5;
+            if (back < 0) continue;
+            const a = fade * (1 - ff(@intCast(i)) / 18);
+            const hx = fi(x0 + back);
+            const hy = fi(y0 + back * 0.38);
+            addSolid(f, hx, hy, pal.WHITE.scale(a * 0.9));
+            if (i < 5) f.gpx(hx, hy, pal.MOONLIGHT.scale(a * 0.5));
+        }
+    }
+}
+
+/// Turn what has been drawn so far into a C64 screen: two colours by brightness.
+pub fn bootScreen(f: *movy.Frame, s: f32) void {
+    for (f.solid, f.glow) |*c, *g| {
+        const l = @max(c.r, @max(c.g, c.b));
+        const k = std.math.clamp((l - 0.10) / 0.45, 0, 1);
+        c.* = c.lerp(pal.C64_BLUE.lerp(pal.C64_LIGHT, k * k * (3 - 2 * k)), s);
+        const gl = @max(g.r, @max(g.g, g.b));
+        g.* = g.lerp(pal.C64_LIGHT.scale(gl * 0.55), s);
+    }
+}
+
+/// ... and its border, sliding in from the edges.
+pub fn bootBorder(f: *movy.Frame, top: i32, s: f32) void {
+    const side = fi(@round(7 * s));
+    const flat = fi(@round(4 * s));
+    f.rect(0, top, side, f.h - top, pal.C64_LIGHT);
+    f.rect(f.w - side, top, side, f.h - top, pal.C64_LIGHT);
+    f.rect(0, top, f.w, flat, pal.C64_LIGHT);
+    f.rect(0, f.h - flat, f.w, flat, pal.C64_LIGHT);
+}
+
+/// Light around a moon, behind the level. Screen coordinates, radius in px.
+pub fn drawMoonlight(f: *movy.Frame, cx: i32, cy: i32, r: f32, s: f32) void {
+    var y: i32 = @max(0, cy - fi(r));
+    while (y < @min(f.h, cy + fi(r))) : (y += 1) {
+        var x: i32 = @max(0, cx - fi(r));
+        while (x < @min(f.w, cx + fi(r))) : (x += 1) {
+            const dx = ff(x - cx);
+            const dy = ff(y - cy);
+            const d = @sqrt(dx * dx + dy * dy) / r;
+            if (d < 1) addSolid(f, x, y, pal.MOONLIGHT.scale((1 - d) * (1 - d) * 0.42 * s));
+        }
+    }
+}
+
+fn addSolid(f: *movy.Frame, x: i32, y: i32, c: pal.V3) void {
+    if (x < 0 or y < 0 or x >= f.w or y >= f.h) return;
+    const o = @as(usize, @intCast(y)) * @as(usize, @intCast(f.w)) + @as(usize, @intCast(x));
+    f.solid[o] = f.solid[o].add(c);
+}
+
 // ============================================================ UNDERNET (sprawl)
 // L5's background: a vast green data-labyrinth seen from deep inside. A receding
 // lattice scrolls in BOTH axes (it's a wide AND tall maze), colossal far slabs

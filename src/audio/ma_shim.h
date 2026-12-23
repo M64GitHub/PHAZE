@@ -13,6 +13,10 @@ void smb_audio_play(const char *path, float volume, float pitch);
 
 // Streaming, looping background music. Returns 0 on success.
 int smb_audio_music_play(const char *path, float volume);
+// Crossfade to another track over `ms`. The old one remembers where it was: fade
+// back to it later and it goes on from there (until smb_audio_music_play, which
+// starts fresh and forgets). No-op if `path` is already playing.
+int smb_audio_music_fade(const char *path, float volume, int ms);
 void smb_audio_music_stop(void);
 void smb_audio_music_set_volume(float v);
 

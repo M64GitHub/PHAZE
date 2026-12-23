@@ -182,6 +182,9 @@ theme: transit          # transit | firewall | core | undernet
 phase: false            # polarity (FLIP) mechanic on/off
 music: assets/music/music1.mp3
 mover: 30 18 6 1 6 0 120 none   # tx ty w h dx dy period phase(none|blue|red)
+zone: 60 0 40 24 assets/music/dungeon-flux.mp3   # tx ty w h tune
+sky: 80 0 400 60                 # tx ty w h: open night sky (core theme)
+glow: 240 21 20                  # tx ty radius: a moon that shines
 ---
 ..........#####.....
 ...P......#...#....X
@@ -189,7 +192,20 @@ mover: 30 18 6 1 6 0 120 none   # tx ty w h dx dy period phase(none|blue|red)
 ```
 
 - Header lines are `key: value`; blank lines and `#` comments are ignored.
-- `mover:` may repeat (up to 16).
+- `mover:` may repeat (up to 64).
+- `zone:` gives a part of the level its own tune (up to 32; tiles; the first one that
+  holds the player wins, everywhere else `music:` plays). The tune fades in after
+  about a second and goes on where it was when you come back. The file name must not
+  contain spaces. The editor keeps zones when it saves; edit them in a text editor.
+- `sky:` (theme `core` only) opens the reactor shaft into a starry night while the
+  player is inside the zone; `glow:` makes everything around a spot shine, and the
+  sky behind it. Up to 32 of each.
+- `boot:` turns the world into a freshly switched-on C64 while the player is inside:
+  two colours, the border around it, and the portal is the blinking cursor.
+- `arena: tx ty w h` (one per level): the boss sleeps until the player stands in this rectangle, then
+  stays inside it. Without it the boss is awake from the start and has the whole level.
+- One level holds up to 768 pickups, 240 enemies, 96 checkpoints, 32 pads and
+  512 crumble tiles.
 - A line that is exactly `---` ends the header; every line after it is a grid
   row, right-padded to the widest row. Width/height come from the rows.
 

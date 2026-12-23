@@ -70,6 +70,9 @@ const FORMS = [_][9][]const u8{
     },
 };
 
+const MAIN_HP: i32 = 132; // 1.0: 44
+const SPLIT_HP: i32 = 48; // 1.0: 16
+
 pub const HitResult = enum { miss, fizzle, hit, killed };
 
 const Node = struct {
@@ -118,7 +121,9 @@ pub const Boss = struct {
     active: bool = false,
     nodes: [2]Node = .{ .{}, .{} },
     home_y: f32 = 0,
-    arena_w: f32 = 0,
+    x0: f32 = 0, // it stays between these two
+    x1: f32 = 0,
+    asleep: bool = false, // a cloud of blocks, until somebody comes in
 
     form_idx: usize = 0,
     form_t: u32 = 0,
@@ -146,15 +151,20 @@ pub const Boss = struct {
 
     const Mode = enum { hover, telegraph, dive, grounded, rise };
 
-    pub fn spawn(self: *Boss, cx: i32, cy: i32, arena_px_w: i32) void {
+    /// `x0`..`x1` is the arena, `floor` the top of its ground (px).
+    pub fn spawn(self: *Boss, cx: i32, cy: i32, x0: i32, x1: i32, floor: i32, asleep: bool) void {
         self.* = .{};
         self.active = true;
-        self.arena_w = @floatFromInt(arena_px_w);
+        self.asleep = asleep;
+        self.x0 = @floatFromInt(x0);
+        self.x1 = @floatFromInt(x1);
         self.home_y = @floatFromInt(cy);
         const dp = cfg.active.difficulty.params();
         // a recurring chapter-end boss — tuned a bit softer than the original
-        // 60 so players get to enjoy the morph/split fight more often.
-        const main_hp = cfg.scaleHp(44, dp.boss_hp_mul);
+        // 60 so players get to enjoy the morph/split fight more often. Since 1.1 it
+        // stands at the end of a long way: three times the health of 1.0, so that
+        // the fight lasts about as long as its tune.
+        const main_hp = cfg.scaleHp(MAIN_HP, dp.boss_hp_mul);
         self.nodes[0] = .{
             .alive = true,
             .big = true,
@@ -165,8 +175,16 @@ pub const Boss = struct {
         };
         self.total_max = main_hp;
         self.intro_t = 60;
-        // arena floor top sits ~2 tiles from the bottom of a 14-tall level
-        self.floor_y = @as(f32, @floatFromInt(cfg.PLAY_H - 2 * cfg.TILE)) - 2;
+        self.floor_y = @as(f32, @floatFromInt(floor)) - 2;
+    }
+
+    /// Somebody is here: pull the cloud together and begin.
+    pub fn wake(self: *Boss) void {
+        self.asleep = false;
+        self.intro_t = 45;
+        self.morphing = true;
+        self.morph_t = 0;
+        self.next_form = 0;
     }
 
     pub fn alive(self: *const Boss) bool {
@@ -198,6 +216,7 @@ pub const Boss = struct {
         if (!self.active) return ev;
         const rnd = self.prng.random();
 
+        if (self.asleep) return ev;
         if (self.intro_t > 0) {
             self.intro_t -= 1;
             return ev;
@@ -298,14 +317,14 @@ pub const Boss = struct {
                 // horizontal: track player while hovering/telegraphing,
                 // lock once committed to the dive
                 if (self.mode == .hover or self.mode == .telegraph) {
-                    const tx = std.math.clamp(pcxf, 30, self.arena_w - 30);
+                    const tx = std.math.clamp(pcxf, self.x0 + 30, self.x1 - 30);
                     n.cx += std.math.clamp(tx - n.cx, -0.7, 0.7);
                 }
             } else {
                 // split cores: bob + flank the player
                 n.cy += (self.home_y + 10 + bob - n.cy) * 0.08;
                 const want_dx: f32 = if (i == 0) -26 else 26;
-                const tx = std.math.clamp(pcxf + want_dx, 30, self.arena_w - 30);
+                const tx = std.math.clamp(pcxf + want_dx, self.x0 + 30, self.x1 - 30);
                 n.cx += std.math.clamp(tx - n.cx, -0.95, 0.95);
             }
         }
@@ -456,6 +475,19 @@ pub const Boss = struct {
         return n.alive and (self.exposed or player_phase != n.phase);
     }
 
+    /// Did the node at (px,py) just take a hit? A piercing DISC waits for that,
+    /// as it does with enemies; otherwise it hits again on every frame inside.
+    pub fn justHit(self: *const Boss, px: i32, py: i32) bool {
+        for (&self.nodes) |*n| {
+            if (!n.alive or n.hit_flash == 0) continue;
+            const nx: i32 = @intFromFloat(n.cx);
+            const ny: i32 = @intFromFloat(n.cy);
+            if (px >= nx - n.halfW() and px <= nx + n.halfW() and
+                py >= ny - n.halfH() and py <= ny + n.halfH()) return true;
+        }
+        return false;
+    }
+
     /// A shot/beam at (px,py). Applies damage if it lands on a vulnerable
     /// node. Returns what happened (for fx/sound).
     pub fn hitAt(
@@ -538,7 +570,7 @@ pub const Boss = struct {
             .cx = cx - 18,
             .cy = cy,
             .phase = .blue,
-            .hp = cfg.scaleHp(16, dp.boss_hp_mul),
+            .hp = cfg.scaleHp(SPLIT_HP, dp.boss_hp_mul),
         };
         self.nodes[1] = .{
             .alive = true,
@@ -546,7 +578,7 @@ pub const Boss = struct {
             .cx = cx + 18,
             .cy = cy,
             .phase = .red,
-            .hp = cfg.scaleHp(16, dp.boss_hp_mul),
+            .hp = cfg.scaleHp(SPLIT_HP, dp.boss_hp_mul),
         };
         self.morphing = false;
         return true;
@@ -608,7 +640,9 @@ pub const Boss = struct {
         t: f32,
     ) void {
         const form = if (self.morphing) FORMS[self.next_form] else FORMS[self.form_idx];
-        const p: f32 = if (self.morphing)
+        const p: f32 = if (self.asleep or (self.morphing and self.intro_t > 0))
+            0.12 + 0.06 * @sin(t * 1.6) // breathing
+        else if (self.morphing)
             smooth(@as(f32, @floatFromInt(self.morph_t)) / 50.0)
         else
             1.0;
@@ -616,6 +650,10 @@ pub const Boss = struct {
         const flash: f32 = if (n.hit_flash > 0) 1.0 else 0.0;
         const cxs = cam.sx(@intFromFloat(n.cx));
         const cys = cam.sy(@intFromFloat(n.cy));
+
+        // asleep: a heart beats in the cloud, twice and a pause
+        const beat = @mod(t, 1.0);
+        const thump = if (self.asleep) @exp(-7 * beat) + 0.7 * @exp(-9 * @mod(beat + 0.72, 1.0)) else 0;
 
         var idx: u32 = 0;
         for (form, 0..) |row, my| {
@@ -636,7 +674,7 @@ pub const Boss = struct {
                     dx = txp + @as(i32, @intFromFloat(@cos(ang) * dist));
                     dy = typ + @as(i32, @intFromFloat(@sin(ang) * dist));
                 }
-                const bright = (0.5 + 0.5 * p);
+                const bright = if (self.asleep) 0.60 + 0.75 * thump else 0.5 + 0.5 * p;
                 if (is_core) {
                     const core_col = if (vuln)
                         pal.BOSS_CORE.scale((0.7 + 0.3 * @sin(t * 9.0)) * bright)
@@ -665,7 +703,7 @@ pub const Boss = struct {
             cys - 14,
             29,
             29,
-            pal.BOSS_GLOW.scale(0.25 + flash * 0.5),
+            pal.BOSS_GLOW.scale(0.25 + flash * 0.5 + thump * 0.9),
         );
     }
 

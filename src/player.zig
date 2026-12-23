@@ -207,6 +207,24 @@ pub const Player = struct {
         }
     }
 
+    /// Ride mover `i`, which has just moved. A lift sets its rider exactly on the deck: with
+    /// only its own step added, gravity pulls the rider in a little between two steps, and a
+    /// fast lift lost everybody who stood still. A shoulder under a ledge is pushed aside.
+    pub fn rideOn(self: *Player, i: usize, lvl: *const level.Level) void {
+        const m = &lvl.movers[i];
+        if (m.dy == 0) return self.carryBy(m.vx, m.vy, lvl);
+        const y = m.pxY() - cfg.P_H;
+        const x = self.pxX();
+        for ([_]i32{ 0, -1, 1, -2, 2, -3, 3 }) |off| {
+            if (lvl.rectHitsBodyBut(x + off, y, cfg.P_W, cfg.P_H, i)) continue;
+            if (off != 0) self.x = (x + off) * cfg.SUB;
+            self.y = y * cfg.SUB;
+            break;
+        }
+        // sideways only now: still inside the deck, every step to the side would be blocked
+        self.carryBy(m.vx, 0, lvl);
+    }
+
     fn platformUnderFeet(
         self: *const Player,
         lvl: *const level.Level,

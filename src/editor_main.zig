@@ -36,6 +36,11 @@ pub fn main() !void {
             .music = def.music,
             .rows = def.data,
             .movers = def.movers,
+            .zones = def.zones,
+            .skies = def.skies,
+            .boots = def.boots,
+            .arenas = def.arenas,
+            .glows = def.glows,
         });
         std.debug.print("exported LEVELS[{d}] \"{s}\" -> {s}\n", .{ idx, def.name, args[3] });
         return;

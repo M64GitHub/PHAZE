@@ -9,6 +9,11 @@
 //!   phase: false            # polarity (FLIP) mechanic on/off
 //!   music: assets/music/music1.mp3
 //!   mover: 30 18 6 1 6 0 120 none   # tx ty w h dx dy period phase(none|blue|red)
+//!   zone: 40 0 80 24 assets/music/dungeon-flux.mp3   # tx ty w h tune: a music zone
+//!   sky: 80 0 400 60            # tx ty w h: open night sky (core theme)
+//!   glow: 320 23 24             # tx ty radius: a moon that shines
+//!   boot: 2 90 80 28            # tx ty w h: the C64 power-up screen, light blue on blue
+//!   arena: 300 40 130 14        # tx ty w h: the boss sleeps in here until you come in
 //!   ---
 //!   ..........#####.....
 //!   ...P......#...#....X
@@ -16,7 +21,8 @@
 //!
 //! Rules: header lines are `key: value`; blank lines and `#` comments are
 //! ignored; trailing `# ...` on theme/phase/mover values is tolerated (they are
-//! token-parsed); `mover:` may repeat. A line that is exactly `---` ends the
+//! token-parsed); `mover:` and `zone:` may repeat (the first zone that holds the
+//! player wins). A line that is exactly `---` ends the
 //! header. Every line after `---` is a grid row, taken verbatim and right-padded
 //! with '.' to the widest row. Width/height are derived from the rows; trailing
 //! blank lines (e.g. a final newline) are dropped.
@@ -26,7 +32,8 @@ const level = @import("level.zig");
 const cfg = @import("config.zig");
 
 pub const DEFAULT_MUSIC = "assets/music/music1.mp3";
-const MAX_MOVERS = 16; // matches level.Level.movers capacity
+const MAX_MOVERS = level.MAX_MOVERS; // matches level.Level.movers capacity
+const MAX_ZONES = 32;
 
 /// An owned, mutable parsed level. The editor edits `rows` in place. Call
 /// `deinit` to free everything.
@@ -41,11 +48,22 @@ pub const Parsed = struct {
     height: usize,
     movers: [MAX_MOVERS]level.MoverSpec = undefined, // editable in place
     mover_count: usize = 0,
+    zones: [MAX_ZONES]level.MusicZone = undefined, // each owns its `music`
+    zone_count: usize = 0,
+    skies: [MAX_ZONES]level.SkyZone = undefined,
+    sky_count: usize = 0,
+    boots: [MAX_ZONES]level.SkyZone = undefined,
+    boot_count: usize = 0,
+    arenas: [1]level.SkyZone = undefined,
+    arena_count: usize = 0,
+    glows: [MAX_ZONES]level.Glow = undefined,
+    glow_count: usize = 0,
 
     pub fn deinit(self: *Parsed) void {
         const a = self.allocator;
         a.free(self.name);
         a.free(self.music);
+        for (self.zones[0..self.zone_count]) |z| a.free(z.music);
         for (self.rows) |row| a.free(row);
         a.free(self.rows);
     }
@@ -53,6 +71,10 @@ pub const Parsed = struct {
     /// The active movers as a slice (for Level.init / serialize).
     pub fn moverSlice(self: *const Parsed) []const level.MoverSpec {
         return self.movers[0..self.mover_count];
+    }
+
+    pub fn zoneSlice(self: *const Parsed) []const level.MusicZone {
+        return self.zones[0..self.zone_count];
     }
 
     /// Allocate a `[]const []const u8` view of the rows for passing to
@@ -123,6 +145,11 @@ pub fn loadPack(arena: std.mem.Allocator, dir_path: []const u8) ![]const level.L
             .uses_phase = p.uses_phase,
             .movers = try arena.dupe(level.MoverSpec, p.moverSlice()),
             .music = p.music,
+            .zones = try arena.dupe(level.MusicZone, p.zoneSlice()),
+            .skies = try arena.dupe(level.SkyZone, p.skies[0..p.sky_count]),
+            .boots = try arena.dupe(level.SkyZone, p.boots[0..p.boot_count]),
+            .arenas = try arena.dupe(level.SkyZone, p.arenas[0..p.arena_count]),
+            .glows = try arena.dupe(level.Glow, p.glows[0..p.glow_count]),
         };
     }
     return defs;
@@ -188,6 +215,17 @@ pub fn parse(allocator: std.mem.Allocator, text: []const u8) !Parsed {
     var music_src: []const u8 = DEFAULT_MUSIC;
     var movers_buf: [MAX_MOVERS]level.MoverSpec = undefined;
     var mover_count: usize = 0;
+    var zones_buf: [MAX_ZONES]level.MusicZone = undefined;
+    var zone_count: usize = 0;
+    var skies: [MAX_ZONES]level.SkyZone = undefined;
+    var sky_count: usize = 0;
+    var boots: [MAX_ZONES]level.SkyZone = undefined;
+    var boot_count: usize = 0;
+    var arenas: [1]level.SkyZone = undefined;
+    var arena_count: usize = 0;
+    var glows: [MAX_ZONES]level.Glow = undefined;
+    var glow_count: usize = 0;
+    errdefer for (zones_buf[0..zone_count]) |z| allocator.free(z.music);
     {
         var it = std.mem.splitScalar(u8, text[0..goff], '\n');
         while (it.next()) |raw| {
@@ -210,6 +248,30 @@ pub fn parse(allocator: std.mem.Allocator, text: []const u8) !Parsed {
                     movers_buf[mover_count] = try parseMover(val);
                     mover_count += 1;
                 }
+            } else if (eql(key, "sky")) {
+                if (sky_count >= MAX_ZONES) return error.TooManyZones;
+                var it4 = std.mem.tokenizeAny(u8, val, " \t");
+                skies[sky_count] = .{ .tx = try nextI32(&it4), .ty = try nextI32(&it4), .w = try nextI32(&it4), .h = try nextI32(&it4) };
+                sky_count += 1;
+            } else if (eql(key, "boot")) {
+                if (boot_count >= MAX_ZONES) return error.TooManyZones;
+                var it4 = std.mem.tokenizeAny(u8, val, " \t");
+                boots[boot_count] = .{ .tx = try nextI32(&it4), .ty = try nextI32(&it4), .w = try nextI32(&it4), .h = try nextI32(&it4) };
+                boot_count += 1;
+            } else if (eql(key, "arena")) {
+                if (arena_count >= arenas.len) return error.TooManyZones;
+                var it4 = std.mem.tokenizeAny(u8, val, " \t");
+                arenas[arena_count] = .{ .tx = try nextI32(&it4), .ty = try nextI32(&it4), .w = try nextI32(&it4), .h = try nextI32(&it4) };
+                arena_count += 1;
+            } else if (eql(key, "glow")) {
+                if (glow_count >= MAX_ZONES) return error.TooManyZones;
+                var it3 = std.mem.tokenizeAny(u8, val, " \t");
+                glows[glow_count] = .{ .tx = try nextI32(&it3), .ty = try nextI32(&it3), .r = @max(1, try nextI32(&it3)) };
+                glow_count += 1;
+            } else if (eql(key, "zone")) {
+                if (zone_count >= MAX_ZONES) return error.TooManyZones;
+                zones_buf[zone_count] = try parseZone(allocator, val);
+                zone_count += 1;
             }
             // unknown keys are ignored (forward-compatible)
         }
@@ -281,6 +343,16 @@ pub fn parse(allocator: std.mem.Allocator, text: []const u8) !Parsed {
         .height = height,
         .movers = movers_buf,
         .mover_count = mover_count,
+        .zones = zones_buf,
+        .zone_count = zone_count,
+        .skies = skies,
+        .sky_count = sky_count,
+        .boots = boots,
+        .boot_count = boot_count,
+        .arenas = arenas,
+        .arena_count = arena_count,
+        .glows = glows,
+        .glow_count = glow_count,
     };
 }
 
@@ -293,12 +365,19 @@ pub const SerInput = struct {
     music: []const u8,
     rows: []const []const u8,
     movers: []const level.MoverSpec,
+    zones: []const level.MusicZone = &.{},
+    skies: []const level.SkyZone = &.{},
+    boots: []const level.SkyZone = &.{},
+    arenas: []const level.SkyZone = &.{},
+    glows: []const level.Glow = &.{},
 };
 
 /// Serialize to a freshly-allocated byte buffer (caller frees).
 pub fn serializeAlloc(allocator: std.mem.Allocator, in: SerInput) ![]u8 {
     var cap: usize = 1024 + in.name.len + in.music.len + in.movers.len * 80;
     for (in.rows) |r| cap += r.len + 1;
+    for (in.zones) |z| cap += z.music.len + 64;
+    cap += (in.skies.len + in.boots.len + in.arenas.len + in.glows.len) * 64;
     const buf = try allocator.alloc(u8, cap);
     errdefer allocator.free(buf);
 
@@ -312,6 +391,13 @@ pub fn serializeAlloc(allocator: std.mem.Allocator, in: SerInput) ![]u8 {
             m.tx, m.ty, m.w, m.h, m.dx, m.dy, m.period, phaseName(m.phase),
         })).len;
     }
+    for (in.zones) |z| {
+        n += (try std.fmt.bufPrint(buf[n..], "zone: {d} {d} {d} {d} {s}\n", .{ z.tx, z.ty, z.w, z.h, z.music })).len;
+    }
+    for (in.skies) |z| n += (try std.fmt.bufPrint(buf[n..], "sky: {d} {d} {d} {d}\n", .{ z.tx, z.ty, z.w, z.h })).len;
+    for (in.boots) |z| n += (try std.fmt.bufPrint(buf[n..], "boot: {d} {d} {d} {d}\n", .{ z.tx, z.ty, z.w, z.h })).len;
+    for (in.arenas) |z| n += (try std.fmt.bufPrint(buf[n..], "arena: {d} {d} {d} {d}\n", .{ z.tx, z.ty, z.w, z.h })).len;
+    for (in.glows) |z| n += (try std.fmt.bufPrint(buf[n..], "glow: {d} {d} {d}\n", .{ z.tx, z.ty, z.r })).len;
     n += (try std.fmt.bufPrint(buf[n..], "---\n", .{})).len;
     for (in.rows) |r| {
         @memcpy(buf[n .. n + r.len], r);
@@ -385,6 +471,17 @@ fn parseMover(s: []const u8) !level.MoverSpec {
     const phase: ?cfg.Phase =
         if (eql(ph_tok, "none")) null else if (eql(ph_tok, "blue")) .blue else if (eql(ph_tok, "red")) .red else return error.BadMover;
     return .{ .tx = tx, .ty = ty, .w = w, .h = h, .dx = dx, .dy = dy, .period = period, .phase = phase };
+}
+
+/// `tx ty w h file`: the file name is one token (no spaces in tune files).
+fn parseZone(allocator: std.mem.Allocator, s: []const u8) !level.MusicZone {
+    var it = std.mem.tokenizeAny(u8, s, " \t");
+    const tx = nextI32(&it) catch return error.BadZone;
+    const ty = nextI32(&it) catch return error.BadZone;
+    const w = nextI32(&it) catch return error.BadZone;
+    const h = nextI32(&it) catch return error.BadZone;
+    const file = it.next() orelse return error.BadZone;
+    return .{ .tx = tx, .ty = ty, .w = w, .h = h, .music = try allocator.dupeZ(u8, file) };
 }
 
 fn nextI32(it: anytype) !i32 {

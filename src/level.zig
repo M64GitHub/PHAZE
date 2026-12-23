@@ -105,6 +105,35 @@ pub const MovingBlock = struct {
     }
 };
 
+/// A part of a sector with its own tune (tiles). The first zone that holds the
+/// player wins; outside every zone the sector's `music` plays.
+pub const MusicZone = struct {
+    tx: i32,
+    ty: i32,
+    w: i32,
+    h: i32,
+    music: [:0]const u8,
+
+    pub fn holds(self: *const MusicZone, tx: i32, ty: i32) bool {
+        return tx >= self.tx and tx < self.tx + self.w and ty >= self.ty and ty < self.ty + self.h;
+    }
+};
+
+/// A part of a CORE sector that lies under the open sky (tiles).
+pub const SkyZone = struct {
+    tx: i32,
+    ty: i32,
+    w: i32,
+    h: i32,
+
+    pub fn holds(self: *const SkyZone, tx: i32, ty: i32) bool {
+        return tx >= self.tx and tx < self.tx + self.w and ty >= self.ty and ty < self.ty + self.h;
+    }
+};
+
+/// Something that shines in the sky (a moon): centre and radius in tiles.
+pub const Glow = struct { tx: i32, ty: i32, r: i32 };
+
 pub const LevelDef = struct {
     name: []const u8,
     data: []const []const u8,
@@ -112,6 +141,30 @@ pub const LevelDef = struct {
     uses_phase: bool,
     movers: []const MoverSpec = &.{},
     music: [:0]const u8 = "assets/music/music1.mp3", // looping track for this level
+    zones: []const MusicZone = &.{}, // districts with a tune of their own
+
+    skies: []const SkyZone = &.{}, // where the core opens into the night
+    boots: []const SkyZone = &.{}, // where the world is a C64 that was just switched on
+    glows: []const Glow = &.{}, // moons
+    arenas: []const SkyZone = &.{}, // where the boss sleeps until you come (at most one)
+
+    /// Is this spot under the open sky?
+    pub fn skyAt(self: *const LevelDef, tx: i32, ty: i32) bool {
+        for (self.skies) |*z| if (z.holds(tx, ty)) return true;
+        return false;
+    }
+
+    /// Is this spot on the power-up screen?
+    pub fn bootAt(self: *const LevelDef, tx: i32, ty: i32) bool {
+        for (self.boots) |*z| if (z.holds(tx, ty)) return true;
+        return false;
+    }
+
+    /// The tune for a spot in this sector.
+    pub fn musicAt(self: *const LevelDef, tx: i32, ty: i32) [:0]const u8 {
+        for (self.zones) |*z| if (z.holds(tx, ty)) return z.music;
+        return self.music;
+    }
 };
 
 /// Quest key/door colours. Extensible; indexed into `keys_held` by ordinal.
@@ -169,6 +222,14 @@ pub const Checkpoint = struct { tx: i32, ty: i32, active: bool = false };
 /// the cell stays empty/walkable; a floor below it is authored separately.
 pub const Pad = struct { tx: i32, ty: i32, id: u8 };
 
+// What one sector can hold. Whatever does not fit is counted in `dropped`.
+pub const MAX_PICKUPS = 768;
+pub const MAX_ENEMIES = 240;
+pub const MAX_CHECKPOINTS = 96;
+pub const MAX_PADS = 32;
+pub const MAX_MOVERS = 64;
+pub const MAX_CRUMBLES = 512;
+
 pub const Level = struct {
     allocator: std.mem.Allocator,
     w: i32, // tiles
@@ -179,10 +240,10 @@ pub const Level = struct {
     spawn_x: i32 = 10, // px
     spawn_y: i32 = 10,
 
-    checkpoints: [12]Checkpoint = undefined,
+    checkpoints: [MAX_CHECKPOINTS]Checkpoint = undefined,
     checkpoint_count: usize = 0,
 
-    pads: [16]Pad = undefined,
+    pads: [MAX_PADS]Pad = undefined,
     pad_count: usize = 0,
 
     portal_tx: i32 = -1,
@@ -190,22 +251,23 @@ pub const Level = struct {
 
     boss_tx: i32 = -1, // boss spawn (DUALITY-CORE arena)
     boss_ty: i32 = -1,
+    arena: ?SkyZone = null, // the boss stays in here and sleeps until the player is in, too
 
     theme: Theme = .transit,
     uses_phase: bool = false,
     active_phase: cfg.Phase = .blue, // set each frame from player phase
     keys_held: [KEY_COLORS]bool = .{ false, false }, // synced from game each frame
 
-    pickups: [96]Pickup = undefined,
+    pickups: [MAX_PICKUPS]Pickup = undefined,
     pickup_count: usize = 0,
 
-    enemy_spawns: [32]EnemySpawn = undefined,
+    enemy_spawns: [MAX_ENEMIES]EnemySpawn = undefined,
     enemy_spawn_count: usize = 0,
 
     pulses: [24]Pulse = undefined,
     pulse_count: usize = 0,
 
-    movers: [16]MovingBlock = undefined,
+    movers: [MAX_MOVERS]MovingBlock = undefined,
     mover_count: usize = 0,
 
     // crumble state, per tile (only meaningful where tile == .crumble):
@@ -213,13 +275,16 @@ pub const Level = struct {
     //    0 intact (solid)
     //   <0 gone (not solid), counting back up to intact
     crumb: []i16,
-    crumble_idx: [64]usize = undefined,
+    crumble_idx: [MAX_CRUMBLES]usize = undefined,
     crumble_count: usize = 0,
 
     laser_t: u32 = 0, // global laser blink clock (frames)
 
     roto_charge: i16 = 0, // beam charge on the ROTO node(s)
     roto_open: bool = false, // ROTO gates open once a node is fully charged
+
+    glows: []const Glow = &.{}, // moons: their tiles shine
+    dropped: u32 = 0, // things authored beyond the limits above (must be 0)
 
     pub fn init(
         allocator: std.mem.Allocator,
@@ -282,7 +347,7 @@ pub const Level = struct {
                         if (self.checkpoint_count < self.checkpoints.len) {
                             self.checkpoints[self.checkpoint_count] = .{ .tx = tx, .ty = ty };
                             self.checkpoint_count += 1;
-                        }
+                        } else self.dropped += 1;
                     },
                     'X' => {
                         self.portal_tx = tx;
@@ -316,7 +381,7 @@ pub const Level = struct {
                         if (self.crumble_count < self.crumble_idx.len) {
                             self.crumble_idx[self.crumble_count] = i;
                             self.crumble_count += 1;
-                        }
+                        } else self.dropped += 1;
                     },
                     'v' => self.addKey(tx, ty, .violet),
                     'a' => self.addKey(tx, ty, .amber),
@@ -333,7 +398,10 @@ pub const Level = struct {
 
         // moving platforms (authored in tile units → sub-px runtime blocks)
         for (movers) |m| {
-            if (self.mover_count >= self.movers.len) break;
+            if (self.mover_count >= self.movers.len) {
+                self.dropped += 1;
+                continue;
+            }
             self.movers[self.mover_count] = .{
                 .x = m.tx * cfg.TILE * cfg.SUB,
                 .y = m.ty * cfg.TILE * cfg.SUB,
@@ -359,7 +427,10 @@ pub const Level = struct {
     }
 
     fn addPickup(self: *Level, tx: i32, ty: i32, kind: PickupKind) void {
-        if (self.pickup_count >= self.pickups.len) return;
+        if (self.pickup_count >= self.pickups.len) {
+            self.dropped += 1;
+            return;
+        }
         self.pickups[self.pickup_count] = .{
             .x = tx * cfg.TILE + 1,
             .y = ty * cfg.TILE + 1,
@@ -369,7 +440,10 @@ pub const Level = struct {
     }
 
     fn addKey(self: *Level, tx: i32, ty: i32, color: KeyColor) void {
-        if (self.pickup_count >= self.pickups.len) return;
+        if (self.pickup_count >= self.pickups.len) {
+            self.dropped += 1;
+            return;
+        }
         self.pickups[self.pickup_count] = .{
             .x = tx * cfg.TILE + 1,
             .y = ty * cfg.TILE + 1,
@@ -380,13 +454,19 @@ pub const Level = struct {
     }
 
     fn addPad(self: *Level, tx: i32, ty: i32, id: u8) void {
-        if (self.pad_count >= self.pads.len) return;
+        if (self.pad_count >= self.pads.len) {
+            self.dropped += 1;
+            return;
+        }
         self.pads[self.pad_count] = .{ .tx = tx, .ty = ty, .id = id };
         self.pad_count += 1;
     }
 
     fn addEnemy(self: *Level, kind: EnemyKind, tx: i32, ty: i32, phase: cfg.Phase) void {
-        if (self.enemy_spawn_count >= self.enemy_spawns.len) return;
+        if (self.enemy_spawn_count >= self.enemy_spawns.len) {
+            self.dropped += 1;
+            return;
+        }
         self.enemy_spawns[self.enemy_spawn_count] = .{
             .kind = kind,
             .tx = tx,
@@ -435,6 +515,11 @@ pub const Level = struct {
 
     /// Does a pixel rect overlap any solid tile or solid mover (phase-aware)?
     pub fn rectHitsBody(self: *const Level, x: i32, y: i32, w: i32, h: i32) bool {
+        return self.rectHitsBodyBut(x, y, w, h, null);
+    }
+
+    /// The same, but mover `skip` does not count (the lift one stands on).
+    pub fn rectHitsBodyBut(self: *const Level, x: i32, y: i32, w: i32, h: i32, skip: ?usize) bool {
         const tx0 = @divFloor(x, cfg.TILE);
         const ty0 = @divFloor(y, cfg.TILE);
         const tx1 = @divFloor(x + w - 1, cfg.TILE);
@@ -446,8 +531,9 @@ pub const Level = struct {
                 if (self.solidTile(tx, ty)) return true;
             }
         }
-        for (self.movers[0..self.mover_count]) |*m| {
+        for (self.movers[0..self.mover_count], 0..) |*m, i| {
             if (!m.isSolid(self.active_phase)) continue;
+            if (skip) |k| if (k == i) continue;
             const mx = m.pxX();
             const my = m.pxY();
             if (x < mx + m.w and x + w > mx and y < my + m.h and y + h > my)
@@ -673,6 +759,14 @@ pub const Level = struct {
         }
     }
 
+    /// One-way bridges stand again when the player starts over from a checkpoint:
+    /// the way on may lead across them.
+    pub fn rebuildBridges(self: *Level) void {
+        for (self.crumble_idx[0..self.crumble_count]) |ci| {
+            if (self.tiles[ci] == .collapse) self.crumb[ci] = 0;
+        }
+    }
+
     fn crumbleHitsRect(self: *const Level, ci: usize, px: i32, py: i32, w: i32, h: i32) bool {
         const wi: usize = @intCast(self.w);
         const tx: i32 = @intCast(ci % wi);
@@ -688,6 +782,12 @@ pub const Level = struct {
         var e = self.energy[self.tidx(tx, ty)];
         const cx = @as(f32, @floatFromInt(tx * cfg.TILE + cfg.TILE / 2));
         const cy = @as(f32, @floatFromInt(ty * cfg.TILE + cfg.TILE / 2));
+        for (self.glows) |m| {
+            const dx: f32 = @floatFromInt(tx - m.tx);
+            const dy: f32 = @floatFromInt(ty - m.ty);
+            const d = @sqrt(dx * dx + dy * dy) / @as(f32, @floatFromInt(m.r));
+            if (d < 1) e += 0.55 * (1 - d * d * 0.5);
+        }
         for (self.pulses[0..self.pulse_count]) |p| {
             const dx = cx - p.cx;
             const dy = cy - p.cy;

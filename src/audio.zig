@@ -113,6 +113,8 @@ pub const Sound = enum {
 
 /// Background-music volume when on (0 = off). Toggled by M / toggleMusic.
 const MUSIC_VOL: f32 = 0.55;
+/// Crossfade between two music zones.
+const FADE_MS = 900;
 
 /// Cue sheet for `--export-video`: headless there is no audio device, so the
 /// Manager instead logs every music switch and SFX trigger with the frame it
@@ -240,6 +242,16 @@ pub const Manager = struct {
         if (!self.live) return;
         var buf: [std.fs.max_path_bytes]u8 = undefined;
         _ = c.smb_audio_music_play(resolve(path, &buf).ptr, if (self.music_on) MUSIC_VOL else 0.0);
+    }
+
+    /// Crossfade to `path` (a music zone). A track faded out earlier in this
+    /// sector goes on where it was. No-op if it is already playing.
+    pub fn fadeMusic(self: *Manager, path: [:0]const u8) void {
+        if (self.rec) |r| if (self.music_on and !self.muted) r.music(path, MUSIC_VOL);
+        if (!enabled) return;
+        if (!self.live) return;
+        var buf: [std.fs.max_path_bytes]u8 = undefined;
+        _ = c.smb_audio_music_fade(resolve(path, &buf).ptr, if (self.music_on) MUSIC_VOL else 0.0, FADE_MS);
     }
 
     pub fn play(self: *Manager, s: Sound) void {

@@ -3,6 +3,82 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
+## [1.1.0] — UNRELEASED (draft)
+
+**The world gets big.** The sectors of 1.0.0 were samplers. They keep every room
+they had, and grow around them: new districts, new secrets, all 19 tunes.
+
+### Added
+- **TRANSIT-01, extended:** 1372 x 63 tiles (was 130 x 24), seven districts
+  between the original rooms, 29 checkpoints, two new secrets.
+- **FIREWALL-02, extended:** 2066 x 60 tiles (was 240 x 14), 41 checkpoints. The Phaze
+  Bridge, and a door at the back that somebody left open.
+- **QUEST-03, extended:** 1639 x 88 tiles (was 400 x 24), 63 checkpoints. A vault built like
+  the inside of a disk drive, with a wheel in the middle that you cross four times. A flip
+  turns everything round by one notch. Keys, doors, a night train, a getaway truck.
+- **CORE-04, extended:** 2008 x 93 tiles (was 130 x 30), 50 checkpoints. Up through the
+  tower, out onto the roof and into the night, and somewhere under the moon a room with
+  a maker's mark.
+- **UNDERNET-05, furnished:** the same 600 x 120 labyrinth, but now it is the memory of a
+  computer that is still switched on: a sound chip cut open, 10 PRINT in big letters and the
+  maze they print, a turbo tape, the whole keyboard, and READY. Every pickup can be reached
+  (54 of 89 could not), 92 enemies that all have room to walk, 18 checkpoints.
+- **DUALITY-CORE has a way in, HEARTBEAT:** 392 x 60 tiles (was 130 x 14). The ground is the
+  ECG of the machine, five beats remember the five sectors, a heart beats with every flip,
+  and the arena of 1.0 waits below, tile by tile the same.
+- **Music zones:** a district can have its own tune. It fades in when you stay
+  there, and a tune you come back to goes on where it was. In level files:
+  `zone: tx ty w h assets/music/<tune>.mp3`. Packs without zones play as before;
+  the editor keeps zones, it cannot edit them yet.
+- **The night sky:** a CORE sector can lead out into the open: stars in three depths,
+  shooting stars, moons that shine (`sky:` and `glow:` in level files).
+- **READY.** A part of a sector can be the C64's power-up screen: light blue on blue, with
+  the border, and the portal is the cursor (`boot:` in level files).
+- **The boss sleeps** until you come in, a cloud of blocks that breathes, and stays in its arena
+  (`arena:` in level files; without the line it is awake from the start, as before). Stand above
+  it and the camera looks down.
+- **All 19 tunes** of the soundtrack are in the game (was 7).
+- **Room for big sectors:** 768 pickups, 240 enemies, 96 checkpoints, 32 pads,
+  64 movers, 512 crumble tiles. `Level.dropped` counts what still does not fit.
+- The title screen's last line takes turns: movy, the makers, the motto, the keyboard.
+
+### Changed
+- **DUALITY-CORE has three times the health.** With the DISC fixed, a good player still beat it in
+  10 seconds; at the end of a long way the fight should last about as long as its tune.
+
+### Fixed
+- **UNDERNET-05 was missing 43 of its 75 enemies.** Only 32 fitted, the rest
+  never spawned: everything below row 38 was empty.
+- **Fast lifts lost their riders.** Who stood still on a lift going up sank into it, a fraction of
+  a pixel per frame, and fell through after about ten; on a diagonal ride one slid off to the side.
+  A rider now stands exactly on the deck, and a shoulder under a ledge is pushed aside.
+- **Jumps have one height.** They rose 19 or 20 px depending on the frame, so a
+  4-tile wall (TRANSIT's crates) could be jumped 2 times out of 3. Now 19 px,
+  3 tiles, always (`P_JUMP_V` -616 -> -611).
+- **The DISC hit the boss on every frame inside it:** one throw took it from full
+  health past the split. It now waits for the hit flash, as with enemies (8 HP a throw).
+- **A splitter's minis never walked:** they spawned 2 px above the ground, where
+  the edge check turns them around at every step.
+- **QUEST-03 could lock you out:** its one-way bridge never came back, so dying between
+  it and the next checkpoint left only pits ahead. Bridges stand again after a respawn.
+- **UNDERNET-05 could lock you in:** who fell through the gap at the bottom of the spine
+  without the violet key found a checkpoint and no way out. The gap has a violet lid now.
+- Title screen: "[ ov.kitty keyboard ..." is "[ kitty keyboard ..." again.
+
+### Learned
+73. **A full pool must say so.** `if (n >= len) return` hid 43 enemies in a public
+    release. Count what is dropped, and check it is 0 for every shipped sector.
+74. **Standing still is not a fixed state.** Gravity kept adding sub-pixels between
+    two floor hits, so the same jump had two heights. Test a jump on every frame of
+    the cycle, not once.
+75. **Everything that pierces needs a hit gate,** on every kind of target.
+76. **Spawn walkers with their feet on the ground:** the edge check looks right
+    below them, and in the air every step is an edge.
+77. **A clever bot hides bugs.** It hopped whenever a lift began to swallow it, and never said so.
+    The author stood still like a human, and fell. Test the lazy way, too.
+78. **A good player is the best test.** All these bugs surfaced while a bot learned to
+    clear the game honestly and a designer built rooms for it.
+
 ## [1.0.0] — 2026-12-12 — PUBLIC RELEASE
 
 **PHAZE v1.0.0** — the first public release: six sectors, five weapons, the
