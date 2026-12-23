@@ -21,7 +21,7 @@ too.
 **[⬇ Download for macOS / Linux](https://github.com/M64GitHub/PHAZE/releases)** ·
 built on the [movy](https://github.com/M64GitHub/movy) engine
 
-🎬 **[Watch the whole soundtrack](YOUTUBE_LINK)**: 51 minutes, all 19 tunes, one run from
+🎬 **[Watch the whole soundtrack](https://youtu.be/9I5zzZZLchA)**: 51 minutes, all 19 tunes, one run from
 the title screen to the boss.
 
 ---

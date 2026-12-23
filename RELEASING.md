@@ -41,7 +41,7 @@ resolve (the "no sound?" check).
    the terminal (feel, sound).
    `tools/reach.py` only knows walking, jumping and doors: it calls the big sectors of
    1.1 BLOCKED (lifts, trams, flips). They are proven by a bot that plays the real
-   physics, kept outside this repo. Look for `YOUTUBE_LINK` in the README: it must be gone.
+   physics, kept outside this repo.
 3. **Bump the version** in `build.zig.zon` (`.version = "1.0.0"`), and add a
    CHANGELOG entry that names the release.
    (The CHANGELOG's own `[0.x.0]` numbers are the dev log; release tags use
