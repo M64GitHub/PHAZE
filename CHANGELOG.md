@@ -3,7 +3,7 @@
 All notable changes to S.M.B. — SUPER MEGA BLASTER. The **Learned**
 sections are the point: findings worth more than the code.
 
-## [1.1.0] — UNRELEASED (draft)
+## [1.1.0] — 2026-12-23
 
 **The world gets big.** The sectors of 1.0.0 were samplers. They keep every room
 they had, and grow around them: new districts, new secrets, all 19 tunes.
