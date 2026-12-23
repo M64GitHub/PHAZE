@@ -2,7 +2,7 @@
 
 **A neon run'n'gun for your terminal — where you fight in two phases.**
 
-<img src="docs/img/hero-boss-roto.jpg" alt="The DUALITY-CORE boss, pierced by the ROTO beam" width="100%">
+<img src="docs/img/hero-phaze-roto.jpg" alt="The ROTO beam takes three at once, right above the PHAZE letters" width="100%">
 
 
 
@@ -12,14 +12,44 @@ https://github.com/user-attachments/assets/41d84859-43de-4d32-886e-fc33a5f4e13f
 
 
 
-**Mario's bones, Turrican's arms, Tron's skin.** Six glowing sectors, five
-weapons, a boss that splits in two, and one button that flips the whole world
-between **BLUE** and **RED**. Everything is made of glowing rectangles, because
+**Mario's bones, Turrican's arms, Tron's skin.** Six big glowing sectors, five
+weapons, a boss that splits in two, 19 tunes, and one button that flips the whole
+world between **BLUE** and **RED**. Everything is made of glowing rectangles, because
 in a terminal, pixels *are* rectangles. It comes with its own level editor,
 too.
 
 **[⬇ Download for macOS / Linux](https://github.com/M64GitHub/PHAZE/releases)** ·
 built on the [movy](https://github.com/M64GitHub/movy) engine
+
+🎬 **[Watch the whole soundtrack](YOUTUBE_LINK)**: 51 minutes, all 19 tunes, one run from
+the title screen to the boss.
+
+---
+
+## New in 1.1: the world gets big
+
+The sectors of 1.0 were samplers. They are all still in there, tile by tile, and have
+grown into worlds around them:
+
+| sector | 1.0 | 1.1 |
+| --- | --- | --- |
+| **TRANSIT-01** | 130 x 24 tiles | **1372 x 63** |
+| **FIREWALL-02** | 240 x 14 | **2066 x 60** |
+| **QUEST-03** | 400 x 24 | **1639 x 88** |
+| **CORE-04** | 130 x 30 | **2008 x 93** |
+| **UNDERNET-05** | 600 x 120 | same size, **completely furnished** |
+| **DUALITY-CORE** | 130 x 14 | **392 x 60**: the boss has a way in now |
+
+- **All 19 tunes** of the soundtrack are in the game. Districts have their own music: it
+  fades in when you stay, and goes on where it was when you come back.
+- **The boss sleeps** until you arrive, and lasts about as long as its tune.
+- **Bugs of 1.0 fixed:** enemies that never spawned, lifts that lost their riders, two jump
+  heights, and more. Everything is in the [CHANGELOG](CHANGELOG.md).
+- A handful of secrets. One of them would fit into 64 kilobytes.
+
+<img src="docs/img/heart-flip.jpg" alt="The heart: a small blue one, and after a flip a big golden one around it" width="100%">
+
+*On the way to the boss hangs a heart. Every flip is a beat.*
 
 ---
 
@@ -58,7 +88,8 @@ boss. The other sectors (like the magenta CORE-04) have no phases.
 
 ## How to play — in 30 seconds
 
-1. **Run and jump** to the exit **portal** in each of the six sectors.
+1. **Run and jump** to the exit **portal** in each of the six sectors. No way on? **Flip**
+   and look again.
 2. **Shoot** everything orange. **Stomp** the walkers by landing on them (not
    the spiky drones).
 3. **Flip** (`F`) to pass phase gates and to survive bolts and the boss.
@@ -120,6 +151,7 @@ and fewer lives.
 
 You start with **PULSE**, **DISC** and **RAIL**. **SEEKER** and **ROTO** are
 glowing pickups out in the sectors: grab one to unlock it (it auto-equips).
+Small violet blocks with a dot are **crates**: shoot them.
 
 - **PULSE** (`1`) — rapid cyan bolts, infinite ammo. Breaks one violet block
   per hit.
@@ -160,30 +192,34 @@ rest. In a game where most hits kill, it's your panic button.</td>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/sector-transit.jpg" alt="TRANSIT-01"><br>
-<b>TRANSIT-01</b> — the original TRON grid: striders, drones, turrets,
-destructible walls.</td>
-<td><img src="docs/img/sector-firewall.jpg" alt="FIREWALL-02"><br>
-<b>FIREWALL-02</b> — the phase sector: flip through the gates, soak bolts,
-grab the SEEKER, survive the ROTO swarm.</td>
+<td width="50%"><img src="docs/img/sector-transit.jpg" alt="TRANSIT-01: an old acquaintance made of crates"><br>
+<b>TRANSIT-01</b> — the original grid, now seven districts of it: trams, belts, a
+lift shaft, and an old acquaintance made of crates.</td>
+<td><img src="docs/img/sector-firewall.jpg" alt="FIREWALL-02: the PHAZE BRIDGE"><br>
+<b>FIREWALL-02</b> — the phase sector. Walk over the <b>PHAZE BRIDGE</b>, whose arcs
+swap whenever you flip, and grab the SEEKER and the ROTO.</td>
 </tr>
 <tr>
-<td><img src="docs/img/sector-quest.jpg" alt="QUEST-03"><br>
-<b>QUEST-03</b> — hunt the violet and amber keys to open their doors, with
-lasers, mirrors and phases in play.</td>
-<td><img src="docs/img/sector-core.jpg" alt="CORE-04"><br>
-<b>CORE-04</b> — the ascent: a vertical climb through a magenta core of
-moving and crumbling platforms.</td>
+<td><img src="docs/img/sector-quest.jpg" alt="QUEST-03: climbing through a floppy disk"><br>
+<b>QUEST-03</b> — a vault built like the inside of a disk drive. Two keys, a wheel you
+cross four times, and a floppy you climb by turning it. A flip turns everything round.</td>
+<td><img src="docs/img/sector-core.jpg" alt="CORE-04: a balloon carries you into the night sky"><br>
+<b>CORE-04</b> — the ascent: up through a magenta tower, out onto the roof, and then
+into the night. Yes, that is a balloon.</td>
 </tr>
 <tr>
-<td><img src="docs/img/sector-undernet.jpg" alt="UNDERNET-05"><br>
-<b>UNDERNET-05</b> — the biggest sector: a deep green labyrinth with teleport
-pads, ROTO gates, a health bar and new foes.</td>
+<td><img src="docs/img/sector-undernet.jpg" alt="UNDERNET-05: running along the keyboard"><br>
+<b>UNDERNET-05</b> — the memory of a computer that is still switched on: a sound chip cut
+open, the maze that <code>10 PRINT</code> prints, a turbo tape, and the whole keyboard.</td>
 <td><img src="docs/img/sector-boss.jpg" alt="DUALITY-CORE"><br>
-<b>DUALITY-CORE</b> — the boss morphs, flips its phase, slams the floor, and
-at low HP splits into a blue and a red core.</td>
+<b>DUALITY-CORE</b> — follow the heartbeat to the boss. It morphs, flips its phase, slams
+the floor, and at low HP splits into a blue and a red core.</td>
 </tr>
 </table>
+
+<img src="docs/img/sector-undernet-ready.jpg" alt="A blue screen that says READY." width="60%">
+
+*Some places look like home.*
 
 ## The Living Grid
 
@@ -224,7 +260,8 @@ what you place is exactly what you play.
 
 Paint tiles, hazards, phase and ROTO gates, pickups, enemies, teleport pads and
 moving platforms from a palette; set each level's theme, phase and music; then
-press **`T`** to playtest right there. Full guide: **[EDITOR.md](EDITOR.md)**.
+press **`T`** to playtest right there. In a text editor a level can also get music
+zones, a night sky, moons, a blue screen and a sleeping boss. Full guide: **[EDITOR.md](EDITOR.md)**.
 
 ## Build from source
 
@@ -266,7 +303,8 @@ zig-out/bin/phaze --map out.png 1           # a whole level in one image
 zig-out/bin/phaze --bench 1200              # sim timing (~0.08 ms/frame)
 zig-out/bin/phaze --export-video DIR 1500   # record title + bot play as PNG frames
 python3 tools/teaser.py all                 # render the 60 s teaser video
-python3 tools/reach.py --all                # verify every level is beatable
+python3 tools/reach.py                      # quick reachability model for small levels
+python3 tools/import_level.py level-3.txt   # make a level file a built-in sector
 ```
 
 In-game, **`N`** skips to the next sector and **`F1`** shows the timing overlay.
@@ -300,7 +338,7 @@ frame instead of freezing. The `F1` overlay shows it live.
 
 ## Roadmap
 
-- **More sectors** — new levels are the next updates
+- ~~more and bigger sectors~~ — that's 1.1!
 - a local **high score**, shown on the title and the victory screen
 - **community levels** — share `level-N.txt` packs built in the editor
 - more enemies, set-pieces and a recurring boss
@@ -314,15 +352,15 @@ make things.
 The vision, the design calls, the level-craft, the endless playtesting and every
 final *"yes — that feels right"* are **m64's**. The execution (engine work, game
 code, the procedural sound effects, the level editor, the release tooling and
-the teaser) was written by **Claude** (Anthropic's **Opus 4.8**, **Fable 5** and
-**Opus 5.5**, driven through **Claude Code**). The soundtrack was composed with
+the teaser) was written by **Claude** (Anthropic's **Opus 4.8**, **Fable 5**,
+**Opus 5.5** and **Opus 5.6**, driven through **Claude Code**). The soundtrack was composed with
 **[Suno](https://suno.com/)**. Every machine here worked from m64's prompts,
 notes and feedback.
 
 | role | by |
 |------|----|
 | **Direction · design · playtesting** | m64 |
-| **Code, level editor, tooling** | Claude Code — Opus 4.8 · Fable 5 · Opus 5.5 |
+| **Code, level editor, tooling** | Claude Code — Opus 4.8 · Fable 5 · Opus 5.5 · Opus 5.6 |
 | **Music** | m64 (m64_overdrive), made with [Suno](https://suno.com/) |
 | **Sound effects** | procedurally synthesized in-engine |
 | **Engine** | [movy](https://github.com/M64GitHub/movy) |

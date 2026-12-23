@@ -1,7 +1,7 @@
 # PHAZE — RUN · GUN · FLIP
 
-A neon block run'n'gun for the terminal. Six sectors, a polarity-flip combat
-mechanic, a duality-core boss, and a WYSIWYG level editor.
+A neon block run'n'gun for the terminal. Six big sectors, a polarity-flip combat
+mechanic, a duality-core boss, 19 tunes, and a WYSIWYG level editor.
 
 https://github.com/M64GitHub/PHAZE
 
@@ -29,6 +29,8 @@ xattr -dr com.apple.quarantine .
 ```
 
 (inside the unpacked folder), then `./phaze` starts normally.
+
+No way on? Flip (`F`) and look again. Violet blocks with a dot are crates: shoot them.
 
 ## Controls
 

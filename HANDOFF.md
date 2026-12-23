@@ -20,6 +20,18 @@ pitch), **`RELEASING.md`** (the release flow), `EDITOR.md`, and `IDEAZ*.md` /
 
 ---
 
+> ## 🌍 v1.1.0 — THE WORLD GETS BIG (branch `release-1.1.0`, December 2026)
+> - **Levels:** all six sectors extended by inserting, never re-authored; the originals are in
+>   there tile by tile. Built by scripts from text files, brought in with
+>   `tools/import_level.py level-N.txt` (export and compare afterwards).
+> - **Engine:** music zones, night sky + moons, the C64 screen, the sleeping boss (`arena:`),
+>   bigger limits; header lines in `EDITOR.md`. **Fixed bugs + lessons:** CHANGELOG `1.1.0`.
+> - **Proof of play:** a bot with the game's real physics clears every sector; it lives outside this
+>   repo, as do the level scripts, the design notes, the soundtrack video and the X teaser
+>   (m64's workspace `phaze-ost`, its README is the map). `tools/reach.py` is too simple for these sectors.
+> - **Lesson of the release:** m64 stood still on a lift and fell through. The bot had hopped over that
+>   bug for hours of play without a word. Let people play.
+>
 > ## 🚀 v1.0.0 — RELEASED & PUBLIC (2026-12-12)
 > - **Release:** github.com/M64GitHub/PHAZE/releases/tag/v1.0.0 — 4 tarballs
 >   (macOS arm64/x86_64 13+, Linux x86_64/arm64 glibc 2.28+), `SHA256SUMS`, and
@@ -38,8 +50,7 @@ pitch), **`RELEASING.md`** (the release flow), `EDITOR.md`, and `IDEAZ*.md` /
 >   `0.32.0` (video export).
 >
 > ## ▶ NEXT
-> 1. **More levels** — the next public updates are new sectors (and polishing the
->    six; `reach.py` after every level edit). Then `tools/release.sh 1.1.0`.
+> 1. ~~More levels~~ — done in 1.1.0. Next: listen to players, difficulty, more secrets.
 > 2. **Local HIGHSCORE**, woven into the UI: best run score on the title screen,
 >    FINAL SCORE vs **BEST** + a "NEW RECORD!" flourish in the victory debrief
 >    (`main.zig` SCORE_ROLL), maybe a HUD BEST. Persist locally (a small file next
